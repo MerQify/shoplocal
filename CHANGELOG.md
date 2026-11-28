@@ -6,6 +6,48 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Image prompts: "Baby Chicken" no longer blocked by the safety filter (#1783).** The rewording
+  kept the word "baby" ("fresh raw dressed whole baby poultry"), which the 8007 filter refuses.
+  "Baby" before meat or poultry now becomes "small"; baby corn, spinach and potatoes keep it. When
+  the filter still refuses, staff see a plain message instead of the API's JSON body.
+  - **Category fallback.** If the product's own wording is refused, product generation retries
+    with a prompt for its category and no product name ("food photography of Chicken products"),
+    so the product still gets a representative photo.
+
+- **Image prompts: the gaps left by #1777 and #1779 are closed (#1781).**
+  - **No more "no food" on food.** Products that the keyword lists missed, such as dal, ghee,
+    plantain, tahini and Weetabix, fell into a "general" bucket whose guardrails said "no food".
+    The food vocabulary now covers those staples. Anything still unplaced gets new
+    `GENERAL_PROMPT_GUARDRAILS`, which never say "no food".
+  - **Bundles and banners get the same treatment as products.** Bundle names and every item name,
+    and banner subjects and headlines, are reworded for the safety filter. Their guardrails follow
+    what is pictured, so "Medium Chicken" no longer reaches the model raw, and electronics bundles
+    are not called "appetising".
+  - **Heads are allowed where the goods have one** (lamb head, whole fish). A dressed whole chicken
+    is still pictured without one.
+  - **More rewording, and safer rewording.**
+    - **Added:** chicken wings, legs, feet and offal; whole birds and bird-only names (quail, duck,
+      poussin, turkey…); goat → goat meat.
+    - **Fixed:** sweetcorn niblets, moringa drumsticks and fruit or prawn cocktail are no longer
+      turned into poultry or a "party".
+    - **Idempotent:** the rewording is now idempotent; it used to rewrite its own drumsticks
+      output.
+  - **The 8007 retry** now runs only when rewording changes the prompt, and never sends a doubled
+    prompt.
+
+- **Domain-specific commercial photography prompts and anti-live-animal guardrails (#1779).**
+  - **Commercial Photography Steering (`detectPhotographyDomain`):** Added domain detection in `lib/ai-image-prompts.ts` classifying products into Food/Grocery (`"Commercial food photography of..."`), Electronics/Tech (`"Commercial electronic goods photography of..."`), Household/Cleaning (`"Commercial household goods photography of..."`), Health/Beauty (`"Commercial health and beauty product photography of..."`), and General Studio (`"Commercial studio product photography of..."`) based on category name, product description, and product name.
+  - **Culinary Dressed Cut Sanitization:** Refined `sanitizePromptForSafety` to convert butchery terms to explicit dressed cuts ready to cook (e.g., `baby chicken` -> `fresh raw dressed whole baby poultry ready to cook`, `chicken breasts` -> `fresh raw poultry fillets ready to cook`), eliminating trigger phrases like `"cornish game hens"` and `"on butcher block"` that caused diffusion models to render live farm birds standing on chopping boards.
+  - **Strict Negative Exclusions:** Appended domain-specific guardrails to all product studio prompts (`FOOD_PROMPT_GUARDRAILS` / `NON_FOOD_PROMPT_GUARDRAILS`) explicitly enforcing `"No live animals, strictly no living birds, no feathers, no heads, no people, no hands"` and restricting food imagery to goods ready to cook or in retail packaging.
+  - **Pipeline and Script Updates:** Extended `PipelineOptions` in `lib/product-image-pipeline.ts` to accept `categoryName` and `description`, and updated `scripts/generate-product-images-ai.ts` to pass category and description to `buildProductStudioPrompt`.
+
+
+- **AI image generation NSFW false-positive disambiguation and automatic retry (#1777).**
+  - **Butchery Cuts Sanitization (`sanitizePromptForSafety`):** Added pre-prompt sanitization in `lib/ai-image-prompts.ts` mapping collision-prone anatomical cuts (`chicken breasts`, `chicken thighs`, `baby chicken`, `drumsticks`, `cocktail sausages`, `pork butt`) to safe culinary synonyms, preventing Cloudflare Workers AI false-positive NSFW filter blocks (error 8007) while preserving non-butchery grocery products and non-food vendor items untouched.
+  - **Vendor-Neutral Commercial Studio Prompting (`buildProductStudioPrompt`):** Replaced hardcoded "food photography" assumptions with category-aware commercial packshots (`Studio product photograph of [Sanitized Product], [Category], clean plain white background, professional commercial lighting, crisp focus, centered, 4k`).
+  - **Automatic Transparent Filter Recovery:** Updated `getImageGenerationService().generateImage` in `lib/image-generation.ts` to intercept HTTP 400 code 8007 responses and immediately retry with sanitized prompt before failing.
+  - **UI and Pipeline Integration:** Pre-populated sanitized prompts in `/staff/image-library` (`components/staff/ImageAiGeneratorPanel.tsx`), `lib/product-image-pipeline.ts`, and batch generation CLI tools (`scripts/generate-product-images-ai.ts`, `scripts/backfill-visual-assets.ts`). Unit tested in `tests/image-prompt-safety.test.ts`.
+
 - **Docs: roadmap change-log rows for `#1771` and `#1773`** and their promotion (PR #1775), so
   `sdd:audit` stays clean after the promotion.
 - **The repository now carries a proprietary licence (#1773).** `MerQify/shoplocal` stays public
