@@ -6,6 +6,28 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Staff products: photo review, bulk prices, and a check before every bulk change (#1786).**
+  - **Photo column and quick view.** Each row on `/staff/products` shows its main photo, or "No
+    photo", with a "Needs review" strip on unchecked ones. Clicking it opens the photo large. From
+    there staff can:
+    - **Approve** the photo;
+    - **choose another from the library**;
+    - **generate one with AI**. Only a store admin can press "Use this image"; a staff account's
+      picture waits in the library for approval.
+  - **"Image needs review" quick view** lists the photos still to check, such as the AI images
+    added on 2026-11-29.
+  - **Change prices** for the ticked items or for every item matching the filters, up to 2,000.
+    The price can be set, raised or lowered by an amount in £, or raised or lowered by a percentage
+    rounded to the penny.
+    - A preview shows every current → new price before anything is saved.
+    - It warns about items on offer, in a multibuy, a promotion or a bundle. It says "offer ends"
+      where the was-price will be removed, and "no longer a saving" for a multibuy.
+    - Items that would reach £0 are skipped.
+    - Nothing is saved if a price changed after the preview.
+    - The unit price for sorting is recomputed from the new price.
+  - **Every sticky-bar change now asks first.** Stock counts, the low-stock alert, and labels and
+    visibility show each product's current → new value before Apply. Cancel changes nothing.
+
 - **Image prompts: "Baby Chicken" no longer blocked by the safety filter (#1783).** The rewording
   kept the word "baby" ("fresh raw dressed whole baby poultry"), which the 8007 filter refuses.
   "Baby" before meat or poultry now becomes "small"; baby corn, spinach and potatoes keep it. When
