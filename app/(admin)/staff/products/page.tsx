@@ -212,6 +212,35 @@ export default async function StaffProductsPage({
   if (query.needsFilter !== NEEDS_ALL) activeFilterCount++;
   if (query.search) activeFilterCount++;
 
+  // #1788 R6 — what is applied, in words, beside the Filters button. Sort and per page are not filters.
+  const appliedFilters: string[] = [];
+  if (query.status !== PRODUCT_STATUS_ALL) {
+    appliedFilters.push(`Status: ${query.status === "active" ? "Active" : "Archived"}`);
+  }
+  if (query.category !== CATEGORY_ALL) {
+    const category = categories.find((c) => c.id === query.category);
+    if (category) appliedFilters.push(`Category: ${category.name}`);
+  }
+  if (query.brand === BRAND_NONE) appliedFilters.push("Brand: No brand");
+  else if (query.brand !== BRAND_ALL) {
+    const brand = brands.find((b) => b.id === query.brand);
+    if (brand) appliedFilters.push(`Brand: ${brand.name}`);
+  }
+  if (query.restriction) {
+    appliedFilters.push(
+      `Restriction: ${
+        query.restriction === "any"
+          ? "Restricted"
+          : query.restriction === "none"
+            ? "Not restricted"
+            : RESTRICTION_LABELS[query.restriction]
+      }`,
+    );
+  }
+  if (query.stockMode) appliedFilters.push(`Stock: ${STOCK_MODE_LABELS[query.stockMode]}`);
+  if (query.needs) appliedFilters.push(`Needs attention: ${NEEDS_LABELS[query.needs]}`);
+  if (query.search) appliedFilters.push(`Search: “${query.search}”`);
+
   return (
     <PageContainer width="wide">
       {/* Dashboard Top Header */}
@@ -300,7 +329,7 @@ export default async function StaffProductsPage({
         </div>
       </header>
 
-      {/* Main Two-Column Layout: Sidebar Filters + Products Main Area */}
+      {/* #1788 — full-width product area; the filters open in a dialog */}
       <ProductCatalogLayout
         activeFilterCount={activeFilterCount}
         isFiltered={isFiltered}
@@ -576,7 +605,21 @@ export default async function StaffProductsPage({
                   );
                 })}
               </div>
-              <FilterToggleBtn />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {appliedFilters.length > 0 && (
+                  <p className="text-primary-muted">
+                    <span className="sr-only">Applied filters: </span>
+                    {appliedFilters.join(" · ")}{" "}
+                    <Link
+                      href="/staff/products"
+                      className="ml-1 font-semibold text-action hover:underline"
+                    >
+                      Clear all
+                    </Link>
+                  </p>
+                )}
+                <FilterToggleBtn />
+              </div>
             </div>
           </div>
 
@@ -621,7 +664,7 @@ export default async function StaffProductsPage({
                         <SelectAllHeaderCheckbox />
                       </th>
                       <th scope="col" className="w-16 px-2 py-3">
-                        Photo
+                        Image
                       </th>
                       <th scope="col" className="px-4 py-3 min-w-[220px]">
                         Product
