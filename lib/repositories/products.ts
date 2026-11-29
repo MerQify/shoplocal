@@ -2470,6 +2470,13 @@ export interface AdminProductListRow extends AdminProductRow {
   isGlutenFree: boolean;
   isFeatured: boolean;
   allowsCustomNote: boolean;
+  /** #1786 R1 — the primary image, or null when the product has none. */
+  primaryImage: {
+    id: string;
+    storageKey: string;
+    alt: string;
+    source: ProductImageSource;
+  } | null;
 }
 
 export interface AdminProductNumberedPage {
@@ -2640,11 +2647,18 @@ export async function listProductsForAdminPage(
       isGlutenFree: true,
       isFeatured: true,
       allowsCustomNote: true,
+      // #1786 R1 — the thumbnail and quick view.
+      images: {
+        where: { isPrimary: true },
+        take: 1,
+        select: { id: true, storageKey: true, alt: true, source: true },
+      },
     },
   });
 
   return {
     items: rows.map((row) => ({
+      primaryImage: row.images[0] ?? null,
       id: row.id,
       slug: row.slug,
       name: row.name,
