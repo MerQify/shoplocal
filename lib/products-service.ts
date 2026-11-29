@@ -63,7 +63,13 @@ import {
   type StaffInventoryPage,
   type TargetProductForImage,
   type FindTargetProductsForImageOptions,
+  previewBulkPriceChange as previewBulkPriceChangeRepo,
+  bulkSetProductPrices as bulkSetProductPricesRepo,
+  type BulkPriceApplyResult,
+  type BulkPricePreview,
+  type BulkPriceTarget,
 } from "@/lib/repositories/products";
+import type { PriceRule } from "@/lib/bulk-price";
 
 /**
  * Same extraction as `app/(storefront)/orders/lookup/page.tsx`'s `resolveClientIp()`, duplicated
@@ -623,6 +629,24 @@ export async function bulkSetInventoryQuantities(
   updates: readonly { productId: string; quantity: number }[],
 ): Promise<BulkQuantityResult> {
   return bulkSetInventoryQuantitiesRepo(getPrismaWs(), vendorId, updates);
+}
+
+/** #1786 R12 — preview a bulk price rule (reads only; HTTP client). */
+export async function previewBulkPriceChange(
+  vendorId: string,
+  rule: PriceRule,
+  target: BulkPriceTarget,
+): Promise<BulkPricePreview> {
+  return previewBulkPriceChangeRepo(getPrisma(), vendorId, rule, target);
+}
+
+/** #1786 R13 — apply a previewed bulk price rule; interactive transaction, WebSocket client. */
+export async function bulkSetProductPrices(
+  vendorId: string,
+  rule: PriceRule,
+  items: readonly { productId: string; expectedPence: number }[],
+): Promise<BulkPriceApplyResult> {
+  return bulkSetProductPricesRepo(getPrismaWs(), vendorId, rule, items);
 }
 
 /** #1753 — bulk low-stock alert thresholds for selected products; uses WebSocket client. */
