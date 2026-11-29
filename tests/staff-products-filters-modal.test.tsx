@@ -64,13 +64,13 @@ describe("staff products filters dialog (#1788)", () => {
   it("Cancel discards unapplied choices: reopening shows the URL's values again", () => {
     renderLayout();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    const select = screen.getByLabelText("Category") as HTMLSelectElement;
+    const select = screen.getByLabelText("Category") as unknown as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "rice" } });
     expect(select.value).toBe("rice");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-    expect((screen.getByLabelText("Category") as HTMLSelectElement).value).toBe("all");
+    expect((screen.getByLabelText("Category") as unknown as HTMLSelectElement).value).toBe("all");
   });
 
   it("hides Clear all when nothing is filtered", () => {
