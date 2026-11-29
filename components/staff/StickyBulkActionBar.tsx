@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { bulkProductAction } from "@/features/admin/product-restrictions";
 import { saveBulkQuantities } from "@/features/admin/product-quantities";
 import {
@@ -46,6 +46,20 @@ import {
   type BulkLabelsAndVisibilityFields,
 } from "@/lib/catalogue-form";
 import { Icon } from "@/components/icons/Icon";
+import { BulkConfirmDialog, type BulkConfirmRow } from "@/components/staff/BulkConfirmDialog";
+import { BulkPricePanel } from "@/components/staff/BulkPricePanel";
+
+/** #1786 R17 — the confirmation currently on screen, and the submit it is guarding. */
+interface PendingConfirm {
+  title: string;
+  summary: string;
+  rows: BulkConfirmRow[];
+  applyLabel: string;
+  submit: () => void;
+}
+
+const yesNo = (v: boolean) => (v ? "Yes" : "No");
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function quantityInputs(): HTMLInputElement[] {
   return [
@@ -95,11 +109,17 @@ export function StickyBulkActionBar({
   lowStockDefault = DEFAULT_LOW_STOCK_THRESHOLD,
   isStoreAdmin = false,
   products = [],
+  filterQuery = "",
+  filteredTotal = 0,
 }: {
   categories?: readonly CategoryOption[];
   lowStockDefault?: number;
   isStoreAdmin?: boolean;
   products?: readonly AdminProductListRow[];
+  /** #1786 R11 — the page's filter query string, for "all items matching the current filters". */
+  filterQuery?: string;
+  /** #1786 R11 — how many items the current filters match (the list's own total). */
+  filteredTotal?: number;
 }) {
   const [productState, productAction, productPending] = useActionState(
     bulkProductAction,
@@ -124,6 +144,12 @@ export function StickyBulkActionBar({
   const [changedQuantities, setChangedQuantities] = useState(0);
   const [setTo, setSetTo] = useState("");
   const [showLabelsModal, setShowLabelsModal] = useState(false);
+  const [showPricePanel, setShowPricePanel] = useState(false);
+  const [confirm, setConfirm] = useState<PendingConfirm | null>(null);
+  const cancelConfirm = useCallback(() => setConfirm(null), []);
+  // #1786 R17 — set just before a confirmed requestSubmit(), so the guarded onSubmit lets it pass.
+  const confirmedSubmit = useRef(false);
+  const nameOf = (id: string) => products.find((p) => p.id === id)?.name ?? "Product";
 
   const [singleLabelsState, setSingleLabelsState] = useState<
     Record<ProductLabelAttribute, boolean>
@@ -274,6 +300,90 @@ export function StickyBulkActionBar({
     }
   };
 
+  /** Ask first; on Apply, re-submit the same form so its action runs exactly as before (R18). */
+  const guardSubmit =
+    (build: (form: HTMLFormElement) => Omit<PendingConfirm, "submit"> | null) =>
+    (event: FormEvent<HTMLFormElement>) => {
+      if (confirmedSubmit.current) {
+        confirmedSubmit.current = false;
+        return;
+      }
+      event.preventDefault();
+      const form = event.currentTarget;
+      const details = build(form);
+      if (!details) return;
+      setConfirm({
+        ...details,
+        submit: () => {
+          setConfirm(null);
+          confirmedSubmit.current = true;
+          form.requestSubmit();
+        },
+      });
+    };
+
+  const confirmQuantities = guardSubmit(() => {
+    const rows: BulkConfirmRow[] = quantityInputs()
+      .filter((input) => {
+        const v = input.value.trim();
+        return v !== "" && v !== originalOf(input);
+      })
+      .map((input) => {
+        const id = input.name.slice(QTY_PREFIX.length);
+        return {
+          id,
+          name: nameOf(id),
+          change: `${originalOf(input) || "—"} → ${input.value.trim()}`,
+        };
+      });
+    if (rows.length === 0) return null;
+    return {
+      title: "Confirm stock counts",
+      summary: `Save stock counts for ${plural(rows.length, "item", "items")}. Each becomes tracked stock.`,
+      rows,
+      applyLabel: `Save ${plural(rows.length, "count", "counts")}`,
+    };
+  });
+
+  const confirmThreshold = guardSubmit((form) => {
+    const next = String(new FormData(form).get("lowStockThreshold") ?? "").trim();
+    const rows: BulkConfirmRow[] = Array.from(selectedIds).map((id) => {
+      const p = products.find((item) => item.id === id);
+      return { id, name: nameOf(id), change: `${p ? p.lowStockThreshold : "—"} → ${next}` };
+    });
+    if (rows.length === 0) return null;
+    return {
+      title: "Confirm low-stock alert",
+      summary: `Set the low-stock alert to ${next} on ${plural(rows.length, "item", "items")}.`,
+      rows,
+      applyLabel: `Apply to ${plural(rows.length, "item", "items")}`,
+    };
+  });
+
+  const confirmLabels = guardSubmit((form) => {
+    const data = new FormData(form);
+    const changes = LABEL_ITEMS.filter((item) => data.has(item.id)).map((item) => ({
+      ...item,
+      next: data.get(item.id) === "true",
+    }));
+    const rows: BulkConfirmRow[] = Array.from(selectedIds).map((id) => {
+      const p = products.find((item) => item.id === id);
+      const parts = changes
+        .filter((c) => !p || p[c.id] !== c.next)
+        .map((c) => `${c.label}: ${p ? yesNo(p[c.id]) : "?"} → ${yesNo(c.next)}`);
+      return { id, name: nameOf(id), change: parts.length > 0 ? parts.join(", ") : "No change" };
+    });
+    if (rows.length === 0 || changes.length === 0) return null;
+    return {
+      title: "Confirm labels & visibility",
+      summary: `Update ${changes
+        .map((c) => `${c.label} → ${yesNo(c.next)}`)
+        .join(", ")} on ${plural(rows.length, "item", "items")}.`,
+      rows,
+      applyLabel: `Save changes to ${plural(rows.length, "item", "items")}`,
+    };
+  });
+
   const hasSelection = selectedIds.size > 0;
   const hasChanges = changedQuantities > 0;
   const isVisible = hasSelection || hasChanges;
@@ -330,6 +440,16 @@ export function StickyBulkActionBar({
               name="chevron-down"
               className={`h-3 w-3 transition-transform ${showLabelsModal ? "rotate-180" : ""}`}
             />
+          </button>
+
+          {/* #1786 R11 — Change price */}
+          <button
+            type="button"
+            onClick={() => setShowPricePanel(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20 focus:outline-none focus:ring-2 focus:ring-action"
+          >
+            <Icon name="tag" className="h-3.5 w-3.5" />
+            <span>Change price</span>
           </button>
 
           {/* Divider */}
@@ -420,7 +540,12 @@ export function StickyBulkActionBar({
           {/* Save Changed Quantities Button */}
           {hasChanges && (
             <div className="flex items-center gap-1.5 pl-2">
-              <form id={BULK_QUANTITY_FORM_ID} action={quantityAction} className="inline">
+              <form
+                id={BULK_QUANTITY_FORM_ID}
+                action={quantityAction}
+                onSubmit={confirmQuantities}
+                className="inline"
+              >
                 <button
                   type="submit"
                   disabled={quantityPending}
@@ -444,7 +569,11 @@ export function StickyBulkActionBar({
 
           {/* Low-Stock Alert At Form for Selected Products */}
           <div className="hidden md:block h-5 w-px bg-white/20" />
-          <form action={thresholdAction} className="flex items-center gap-2">
+          <form
+            action={thresholdAction}
+            onSubmit={confirmThreshold}
+            className="flex items-center gap-2"
+          >
             {Array.from(selectedIds).map((id) => (
               <input key={id} type="hidden" name="productId" value={id} />
             ))}
@@ -529,7 +658,7 @@ export function StickyBulkActionBar({
             </div>
           </div>
 
-          <form action={labelsAction} className="space-y-4">
+          <form action={labelsAction} onSubmit={confirmLabels} className="space-y-4">
             {Array.from(selectedIds).map((id) => (
               <input key={id} type="hidden" name="productId" value={id} />
             ))}
@@ -743,6 +872,27 @@ export function StickyBulkActionBar({
             </div>
           </form>
         </div>
+      )}
+
+      {/* #1786 R17 — confirm before any sticky-bar write */}
+      {confirm && (
+        <BulkConfirmDialog
+          title={confirm.title}
+          summary={confirm.summary}
+          rows={confirm.rows}
+          applyLabel={confirm.applyLabel}
+          onApply={confirm.submit}
+          onCancel={cancelConfirm}
+        />
+      )}
+
+      {showPricePanel && (
+        <BulkPricePanel
+          selectedIds={Array.from(selectedIds)}
+          filteredTotal={filteredTotal}
+          filterQuery={filterQuery}
+          onClose={() => setShowPricePanel(false)}
+        />
       )}
 
       {/* Applied Feedback Notice */}

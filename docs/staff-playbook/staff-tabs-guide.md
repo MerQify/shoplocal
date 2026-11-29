@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.25.0"
-updated: "2026-11-22"
+version: "2.26.0"
+updated: "2026-11-29"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -566,12 +566,14 @@ or its **barcode**. Below it, the filters narrow the list by status, category, *
 stock and **Needs attention**, and **Sort** orders it by newest (the default), name, **brand**, or
 price either way. The brand filter has a **No brand** choice for products that still need one, and
 the brand sort puts products with no brand last. Press **Apply filters** to use them, or **Clear
-all** to start again. The **Quick views** under the filters open the four worklists in one click, and
+all** to start again. The **Quick views** under the filters open the five worklists in one click, and
 a second click turns one off:
 
 - **Price needed (£0):** products with no price yet. They cannot go on sale until they have one.
 - **Ready to switch on:** hidden products that have a price and no restriction.
 - **No photo:** products shoppers would see without a picture.
+- **Image needs review:** products whose photo was found or generated automatically and has not been
+  checked yet. Work through it with the quick view below.
 - **Low stock:** tracked products with at least one left but no more than their low-stock number.
   A product with none left is out of stock, not low.
 
@@ -601,6 +603,57 @@ and the button counts them ("Save 3 quantities"). Press it to save them all at o
 on the Inventory page. Counts must be whole numbers from 0 to 100,000. If any box is not, nothing is
 saved and the message names the value to fix. A row whose count is already that number is left
 alone. Every change is written to the stock audit log.
+
+**Checking and fixing photos from the list:** The **Photo** column shows each product's main photo.
+A product with no photo shows **No photo**, and one still to be checked carries a **Needs review**
+strip. Click or tap a photo (or tab to it and press Enter) to open the **quick view**: the photo
+large, with the product's name, category and where the photo came from. From there:
+
+- **Approve image** marks the photo as checked, and the Needs review strip goes.
+- **Choose from library** searches the approved photos in the image library, starting with the
+  product's name. Pick one to make it the main photo.
+- **Generate with AI** makes a new picture and shows it before anything changes. It counts towards
+  the store's daily AI allowance; when that is used up, the message says so and nothing is made. A
+  store admin can press **Use this image** to make it the main photo. In a staff account the picture
+  is saved to the image library for a store admin to approve, and the product keeps its photo.
+
+Press **Close** or Escape to go back to the list.
+
+**Checking before you save:** Every change from the bar at the bottom of the list now shows a
+**confirmation** first: how many products, and each product's current value and new value
+("3 → 10", "Halal: No → Yes"). Press **Apply** to save exactly that, or **Cancel** to change
+nothing. Your ticks and typed values stay as they were. This covers stock counts, the low-stock
+alert, labels and visibility, and prices. **With selected** keeps its own preview, described above.
+A long list shows the first 50 products and how many more; all of them are saved.
+
+**Changing prices for many products:** Press **Change prices** above the list, or **Change price**
+in the bar after ticking products. Choose how to change the price:
+
+- **Set price to (£)**, for example 2.49.
+- **Increase by (£)** or **Decrease by (£)**, for example 0.50.
+- **Increase by (%)** or **Decrease by (%)**, for example 10. A percentage is rounded to the nearest
+  penny: £2.49 plus 10% is £2.74.
+
+Then choose what it applies to: **Selected items** (the ticked rows), or **All items matching the
+current filters**, which uses the same search and filters as the list and shows how many that is.
+It works on up to 2,000 products at once; narrow the filters if there are more. Press **Preview
+changes** to see every product's current and new price. Nothing changes until you press **Apply**.
+
+The preview warns about products that need a second look, and the **Apply** button counts them
+("Apply to 40 items (6 with offers or promotions)"):
+
+- **On offer, was £X:** the product shows a was-price. If the new price is the same as or higher
+  than the was-price, it says **offer ends** and the was-price is removed, because the offer would
+  no longer be true.
+- **Multibuy:** the product has a deal such as "3 for £5". It says **no longer a saving** when three
+  at the new price would cost no more than the deal.
+- **In promotion** or **In bundle:** the product appears in a promotion banner or a bundle that is
+  running now.
+
+Multibuy deals, promotions and bundles themselves are not changed. A product whose new price would
+be £0.00 or less is listed under **Will be skipped**, and the rest are still changed. If any price
+changed after you pressed Preview (someone else saved it), nothing is saved and you are asked to
+preview again.
 
 **What happens after changes are saved:** The change is live immediately — the storefront, the
 department listing and the product's own page all update. Existing orders are unaffected: they keep

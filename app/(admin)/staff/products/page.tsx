@@ -51,6 +51,11 @@ import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { BackfillImagesButton } from "@/components/staff/BackfillImagesButton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
+import { ProductImageQuickView } from "@/components/staff/ProductImageQuickView";
+import { BulkPriceLauncher } from "@/components/staff/BulkPriceLauncher";
+import { getEnv } from "@/lib/config";
+import { composePublicUrl } from "@/lib/storage";
+import { PRODUCT_IMAGE_SOURCE_LABELS } from "@/lib/product-image";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 
 // Reads the session and this vendor's live catalogue — must render per-request.
@@ -184,6 +189,11 @@ export default async function StaffProductsPage({
     brandId: query.brandId,
   });
 
+  // #1786 R1 — thumbnails, composed here from relative keys (ADR-003), never stored as URLs.
+  const cdnBaseUrl = getEnv().CDN_BASE_URL ?? "";
+  // #1786 R11 — "all items matching the current filters" is re-resolved server side from this.
+  const filterQuery = staffProductsHref(query).split("?")[1] ?? "";
+
   const isFiltered =
     query.search !== null ||
     query.status !== PRODUCT_STATUS_ALL ||
@@ -275,6 +285,9 @@ export default async function StaffProductsPage({
               </div>
             </div>
           </details>
+
+          {/* #1786 R11 — bulk price rules without selecting first */}
+          <BulkPriceLauncher filteredTotal={total} filterQuery={filterQuery} />
 
           {/* Create Product CTA */}
           <Link
@@ -607,6 +620,9 @@ export default async function StaffProductsPage({
                       <th scope="col" className="w-10 px-4 py-3 text-center">
                         <SelectAllHeaderCheckbox />
                       </th>
+                      <th scope="col" className="w-16 px-2 py-3">
+                        Photo
+                      </th>
                       <th scope="col" className="px-4 py-3 min-w-[220px]">
                         Product
                       </th>
@@ -659,12 +675,30 @@ export default async function StaffProductsPage({
                             />
                           </td>
 
+                          {/* #1786 R1–R3 — thumbnail and quick view */}
+                          <td className="px-2 py-3 align-middle">
+                            <ProductImageQuickView
+                              productId={product.id}
+                              productName={product.name}
+                              categoryName={product.categoryName}
+                              imageUrl={
+                                product.primaryImage
+                                  ? composePublicUrl(cdnBaseUrl, product.primaryImage.storageKey)
+                                  : null
+                              }
+                              sourceLabel={
+                                product.primaryImage
+                                  ? PRODUCT_IMAGE_SOURCE_LABELS[product.primaryImage.source]
+                                  : null
+                              }
+                              needsReview={product.imageNeedsReview}
+                              isStoreAdmin={isStoreAdmin}
+                            />
+                          </td>
+
                           {/* Product Identification & Details */}
                           <td className="px-4 py-3 align-middle">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-primary-muted border border-black/5 font-semibold text-xs uppercase">
-                                {product.name.slice(0, 2)}
-                              </div>
                               <div className="min-w-0 flex-1">
                                 <Link
                                   href={`/staff/products/${product.id}`}
@@ -878,6 +912,8 @@ export default async function StaffProductsPage({
           lowStockDefault={lowStockDefault}
           isStoreAdmin={isStoreAdmin}
           products={items}
+          filterQuery={filterQuery}
+          filteredTotal={total}
         />
       )}
     </PageContainer>
