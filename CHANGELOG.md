@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Staff products: filters open in a window, and the table uses the full width (#1788).**
+  - The left filter sidebar and its "Show filter sidebar — Filters hidden to maximise table space"
+    bar are gone from `/staff/products`. A **Filters** button in the Quick views row, with the count
+    of filters on, opens the same filter form in a window like the image quick view: **Apply
+    filters**, **Cancel** or Escape, and **Clear all**. Nothing else about filtering, links or
+    paging changes.
+  - A line beside the button lists what is applied, by name ("Category: Rice & Grains · Search:
+    “rice”"), with **Clear all**.
+  - The thumbnail column header now reads **Image**.
+  - The `staff_products_filters_collapsed` browser preference is no longer used.
+  - Spec: `specs/2026-11-29-staff-products-filters-modal/`.
+
 - **Staff products: photo review, bulk prices, and a check before every bulk change (#1786).**
   - **Photo column and quick view.** Each row on `/staff/products` shows its main photo, or "No
     photo", with a "Needs review" strip on unchecked ones. Clicking it opens the photo large. From

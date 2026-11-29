@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.26.0"
+version: "2.27.0"
 updated: "2026-11-29"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -562,12 +562,16 @@ tracked never removes a restriction or makes a product visible.
 
 **Finding products in a large catalogue:** The search box has its own row at the top. It finds a
 product by any part of its **name**, its **PLU** (the till number on a shelf label or POS printout),
-or its **barcode**. Below it, the filters narrow the list by status, category, **brand**, restriction,
-stock and **Needs attention**, and **Sort** orders it by newest (the default), name, **brand**, or
-price either way. The brand filter has a **No brand** choice for products that still need one, and
-the brand sort puts products with no brand last. Press **Apply filters** to use them, or **Clear
-all** to start again. The **Quick views** under the filters open the five worklists in one click, and
-a second click turns one off:
+or its **barcode**. Press **Filters** (at the end of the Quick views row) to open the filters in a
+window over the list, so the table keeps the whole width of the page. The filters narrow the list by
+status, category, **brand**, restriction, stock and **Needs attention**, and **Sort** orders it by
+newest (the default), name, **brand**, or price either way. The brand filter has a **No brand**
+choice for products that still need one, and the brand sort puts products with no brand last. Press
+**Apply filters** to use them, **Cancel** (or Escape) to close the window without changing anything,
+or **Clear all** to start again. The Filters button shows how many filters are on, and a line beside
+it says which, for example "Category: Rice & Grains · Brand: Tilda", with its own **Clear all**. The
+**Quick views** under the search box open the five worklists in one click, and a second click turns
+one off:
 
 - **Price needed (£0):** products with no price yet. They cannot go on sale until they have one.
 - **Ready to switch on:** hidden products that have a price and no restriction.
@@ -604,7 +608,7 @@ on the Inventory page. Counts must be whole numbers from 0 to 100,000. If any bo
 saved and the message names the value to fix. A row whose count is already that number is left
 alone. Every change is written to the stock audit log.
 
-**Checking and fixing photos from the list:** The **Photo** column shows each product's main photo.
+**Checking and fixing photos from the list:** The **Image** column shows each product's main photo.
 A product with no photo shows **No photo**, and one still to be checked carries a **Needs review**
 strip. Click or tap a photo (or tab to it and press Enter) to open the **quick view**: the photo
 large, with the product's name, category and where the photo came from. From there:
