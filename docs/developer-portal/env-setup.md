@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.40.0"
-updated: 2026-11-13
+version: "1.41.0"
+updated: 2026-11-30
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -147,6 +147,14 @@ the Aheed Food Centre **demo** store (`specs/architecture.md`, "Where it runs").
   data and no client data. Its **primary** direct URL is `UK_LOCATION_REF_DIRECT_URL` (never a read
   replica, `#1123`) and its pooled URL is `UK_LOCATION_REF_DATABASE_URL`. Both go in **both**
   `merqify-*.vars` files.
+  - **Branch `stagin-dev`** (`ep-flat-recipe-…`, created 2026-11-30) is the non-production copy.
+    `.env`, `.dev.vars`, `secrets/merqify-staging.vars` and `secrets/staging.vars` point at it, so
+    local reference work never writes production. `secrets/afc-staging.vars`, the **deployed**
+    staging Worker and the GitHub `staging` secret still read and write production's reference
+    database (`ep-late-mud-…`), so a sync dispatched for
+    `staging` writes production. Reference data is public and read-only at runtime, so this is
+    blast radius, not exposure. The schedule does not refresh the branch; run the sync against it
+    by hand ("Bootstrapping the reference database" below) when it needs a newer dataset.
 - **`Aheed Food Centre`** and **`Aheed Food Centre Staging`** are **not used by this move**. They
   belong to the Aheed Food Centre **dedicated cell**: the independent business at
   `aheedfoodcentre.co.uk`, with its own Workers, bucket and secrets, built in its own slice. Never
@@ -447,7 +455,17 @@ need a manual first run — but nothing else in either deploy workflow does this
 That workflow needs **two differently-stored values** in the GitHub environment it targets, and
 they are not interchangeable: `UK_LOCATION_REF_DIRECT_URL` as a **secret**, and
 `UK_LOCATION_REF_POSTCODE_AREAS` as a **variable** (`vars.`, not `secrets.` — a coverage list is
-not a credential, and a variable's value is readable, which makes it verifiable). Check both:
+not a credential, and a variable's value is readable, which makes it verifiable).
+
+Before it migrates or imports, the workflow runs
+`npx tsx scripts/check-reference-write-target.ts --env-file <file>` (`#1123`). It refuses a direct
+URL with a `-pooler` host, or one naming a read replica (`pg_is_in_recovery()` is `true`). Without
+it, a replica passes every month in which neither dataset changed, because the sync then writes
+nothing, and fails only when real data arrives. It is safe to run by hand against any vars file:
+one read-only query, host printed, never the URL. `scripts/verify-reference-coverage.ts` checks
+the direct and the pooled URL separately, each labelled `primary` or `replica`.
+
+Check both stored values:
 
 ```bash
 gh api repos/MerQify/shoplocal/environments/<env>/variables --jq '.variables[] | "\(.name)=\(.value)"'

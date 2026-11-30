@@ -6,6 +6,22 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Reference database: the monthly sync refuses a read-only write target (#1123).**
+  - `.github/workflows/sync-reference-data.yml` now runs
+    `scripts/check-reference-write-target.ts` before it migrates or imports. It stops the run with
+    a clear message when `UK_LOCATION_REF_DIRECT_URL` is a `-pooler` host or names a read replica.
+    Before this, a replica passed every month in which neither dataset changed, because the sync
+    then writes nothing, and would have failed only when real data arrived.
+  - `scripts/verify-reference-coverage.ts` checks the direct URL (what the sync writes) and the
+    pooled URL (what the live site reads) separately, each labelled `primary` or `replica`.
+    Before, it checked only the direct one.
+  - The deploy workflows' "Generate Prisma clients" steps no longer read
+    `secrets.UK_LOCATION_REF_DATABASE_URL`, which exists in no GitHub environment and was blank.
+    They pass the direct secret for both, as the sync workflow does. No build change.
+  - `env-setup.md` documents the guard and the new non-production reference branch
+    `stagin-dev`, which `.env`, `.dev.vars` and `secrets/merqify-staging.vars` now use.
+  - Spec: `specs/2026-11-30-reference-write-guard/`.
+
 - **Docs: roadmap change-log rows for `#1786` and `#1788`** and their promotion (PR #1791), so
   `sdd:audit` stays clean, and a post-ship sanity check in the staff guide's Catalogue section.
 
