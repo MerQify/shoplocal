@@ -22,8 +22,8 @@ it would surface only on the first month a dataset changes. This slice adds that
 repository follow-ups `#1123` named. No schema change, no new dependency, no secret change.
 
 **Owner decision (2026-11-30):** a single non-production reference branch, `stagin-dev`
-(`ep-flat-recipe`), for local work; the owner pointed `.env`, `.dev.vars` and the staging vars files
-at it. Staging's deployed Worker and GitHub secret still read production's reference database; no
+(`ep-flat-recipe`), for local work; the owner pointed `.env`, `.dev.vars`, `secrets/merqify-staging.vars`
+and `secrets/staging.vars` at it (`secrets/afc-staging.vars` still names production's). Staging's deployed Worker and GitHub secret still read production's reference database; no
 separate staging branch.
 
 ## Approach

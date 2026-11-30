@@ -19,7 +19,7 @@ every branch merges.
     `secrets.UK_LOCATION_REF_DATABASE_URL`, which exists in no GitHub environment and was blank.
     They pass the direct secret for both, as the sync workflow does. No build change.
   - `env-setup.md` documents the guard and the new non-production reference branch
-    `stagin-dev`, which local files and the staging vars files now use.
+    `stagin-dev`, which `.env`, `.dev.vars` and `secrets/merqify-staging.vars` now use.
   - Spec: `specs/2026-11-30-reference-write-guard/`.
 
 - **Docs: roadmap change-log rows for `#1786` and `#1788`** and their promotion (PR #1791), so

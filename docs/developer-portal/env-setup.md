@@ -148,9 +148,10 @@ the Aheed Food Centre **demo** store (`specs/architecture.md`, "Where it runs").
   replica, `#1123`) and its pooled URL is `UK_LOCATION_REF_DATABASE_URL`. Both go in **both**
   `merqify-*.vars` files.
   - **Branch `stagin-dev`** (`ep-flat-recipe-…`, created 2026-11-30) is the non-production copy.
-    `.env`, `.dev.vars` and the staging vars files point at it, so local reference work never
-    writes production. The **deployed** staging Worker and the GitHub `staging` secret still read
-    and write production's reference database (`ep-late-mud-…`), so a sync dispatched for
+    `.env`, `.dev.vars`, `secrets/merqify-staging.vars` and `secrets/staging.vars` point at it, so
+    local reference work never writes production. `secrets/afc-staging.vars`, the **deployed**
+    staging Worker and the GitHub `staging` secret still read and write production's reference
+    database (`ep-late-mud-…`), so a sync dispatched for
     `staging` writes production. Reference data is public and read-only at runtime, so this is
     blast radius, not exposure. The schedule does not refresh the branch; run the sync against it
     by hand ("Bootstrapping the reference database" below) when it needs a newer dataset.
