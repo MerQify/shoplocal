@@ -45,6 +45,7 @@ const mockProducts: AdminProductListRow[] = [
     isGlutenFree: false,
     isFeatured: true,
     allowsCustomNote: true,
+    primaryImage: null,
   },
   {
     id: "prod-2",
@@ -69,6 +70,7 @@ const mockProducts: AdminProductListRow[] = [
     isGlutenFree: true,
     isFeatured: false,
     allowsCustomNote: false,
+    primaryImage: null,
   },
 ];
 

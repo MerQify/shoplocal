@@ -77,12 +77,13 @@ export const SORT_LABELS: Record<StaffProductsSort, string> = {
  * (lib/low-stock.ts).
  */
 export const NEEDS_ALL = "all";
-export const NEEDS_FILTERS = ["price", "ready", "image", "low"] as const;
+export const NEEDS_FILTERS = ["price", "ready", "image", "review", "low"] as const;
 export type NeedsFilter = (typeof NEEDS_FILTERS)[number];
 export const NEEDS_LABELS: Record<NeedsFilter, string> = {
   price: "Price needed (£0)",
   ready: "Ready to switch on",
   image: "No photo",
+  review: "Image needs review",
   low: "Low stock",
 };
 
