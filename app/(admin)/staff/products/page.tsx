@@ -656,7 +656,11 @@ export default async function StaffProductsPage({
             </div>
           ) : (
             <div className="rounded-2xl border border-black/10 bg-white shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* #1788 — `relative` makes this scroller the containing block of the table's
+                  absolutely positioned `sr-only` labels. Without it they anchor to <body>, sit past
+                  the table's right edge, and widen a phone's layout to the table's width, which
+                  pushes every fixed dialog off-screen. */}
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead className="border-b border-black/10 bg-surface-muted/40 text-[11px] font-bold uppercase tracking-wider text-primary-muted">
                     <tr>

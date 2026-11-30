@@ -14,3 +14,4 @@
 | R8  | Unit + E2E | Source test: the header reads "Image". Visible on staging. |
 | R9  | Docs | Guide and CHANGELOG diffs; `npm run kms:validate` exits 0. |
 | R10 | Regression | The commands in R10 exit 0. |
+| R11 | E2E (local preview) | Headless Chrome with mobile emulation at 360 and 390 px, signed in as a demo admin, on `npm run preview`: `document.documentElement.scrollWidth` equals the width; the Filters dialog and the image quick view have `left: 0` and the full width; the dialog's Apply filters and Cancel are reachable by scrolling it; `body.style.overflow` is `hidden` while it is open and restored after Escape; with one product ticked, the bulk bar fits the width. Source test pins the `relative overflow-x-auto` scroller. |

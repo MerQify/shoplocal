@@ -16,6 +16,11 @@ every branch merges.
     “rice”"), with **Clear all**.
   - The thumbnail column header now reads **Image**.
   - The `staff_products_filters_collapsed` browser preference is no longer used.
+  - **Phones:** the page no longer lays out wider than the screen. A screen-reader label inside
+    the table was anchored outside its scroll box and stretched a 390 px phone to 932 px, so the
+    Filters window and the image quick view opened off-screen. Those windows (and the bulk
+    confirm and price windows) now open as a bottom sheet sized to the visible screen, the page
+    behind stops scrolling, and the bulk bar wraps.
   - Spec: `specs/2026-11-29-staff-products-filters-modal/`.
 
 - **Staff products: photo review, bulk prices, and a check before every bulk change (#1786).**

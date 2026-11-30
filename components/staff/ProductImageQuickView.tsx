@@ -7,6 +7,7 @@ import { approveLibraryAction, generateAiImageAction } from "@/features/admin/im
 import { buildProductStudioPrompt } from "@/lib/ai-image-prompts";
 import type { HubAsset } from "@/lib/image-hub/client";
 import { ProductLibraryPicker } from "@/components/staff/ProductLibraryPicker";
+import { useBodyScrollLock } from "@/components/staff/use-body-scroll-lock";
 import { assignLibraryAsset, libraryContentUrl } from "@/components/staff/library-assign";
 
 /**
@@ -39,6 +40,7 @@ export function ProductImageQuickView({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useBodyScrollLock(open);
   const [reviewed, setReviewed] = useState(false);
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [generated, setGenerated] = useState<HubAsset | null>(null);
@@ -145,12 +147,12 @@ export function ProductImageQuickView({
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-5 text-primary shadow-2xl space-y-4"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 text-primary shadow-2xl space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

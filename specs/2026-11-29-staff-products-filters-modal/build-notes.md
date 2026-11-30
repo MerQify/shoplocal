@@ -34,3 +34,19 @@ None.
 
 - Not yet checked in a rendered page: the dialog's height on a phone with the full form, and the
   summary line wrapping beside the quick views on a narrow screen.
+
+## Fix after the staging merge (2026-11-30, R11)
+
+- **Root cause:** the product table holds `sr-only` labels, which are `position: absolute`. Their
+  scroller (`overflow-x-auto`) was not positioned, so they anchored to `<body>` at the table's
+  right edge (x = 932 at a 390 px phone). The page's layout width became 932 px, and every
+  `fixed inset-0` overlay centred its dialog in that width, off the right of the screen. This
+  predates #1788; the photo quick view from #1786 was affected the same way.
+- **Fix:** the scroller is `relative overflow-x-auto`. Proven by injecting `table{display:none}`
+  (page became 390 px) and then `table{position:relative}` (also 390 px) before changing code.
+- **Also:** the four dialogs are a bottom sheet below `sm` with `max-h-[90dvh]` (Safari 15.4
+  supports `dvh`, the browser floor), the page behind is locked by `useBodyScrollLock`, the
+  Filters header stays in view, and the bulk bar's forms wrap.
+- The worktree got its own `npm ci`: OpenNext's preview build cannot symlink through a
+  `node_modules` junction (`EPERM`). The workerd and esbuild install scripts were run by hand
+  because npm's `allowScripts` skipped them.
