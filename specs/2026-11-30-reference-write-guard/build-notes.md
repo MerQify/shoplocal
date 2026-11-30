@@ -32,7 +32,7 @@ Worktree: `E:\GitRepositories\aheed-wt-1123`, branch `feature/1123-reference-wri
   `secrets/afc-staging.vars` still names `ep-late-mud`. Previously `.dev.vars` had named the dev
   **app** database as its reference direct URL, and `.env` the old replica.
 
-## Changed
+## What changed and why
 
 - `scripts/lib/reference-target.ts` (R1), `scripts/check-reference-write-target.ts` (R2, R3).
 - `sync-reference-data.yml`: "Check the write target is a primary" step (R4).
@@ -42,7 +42,17 @@ Worktree: `E:\GitRepositories\aheed-wt-1123`, branch `feature/1123-reference-wri
 - `tests/reference-write-guard.test.ts` (R7): 8 tests.
 - `env-setup.md` v1.41.0, `CHANGELOG.md` (R8).
 
-## Proved against the dev branch
+## Decisions taken during the build
+
+- `checkDatabase` prefixes each problem with its role, so a drift report says which URL drifted.
+- The guard reads the file with `scripts/lib/env-file.ts` (tolerates the spaced `KEY = "value"` form, `#505`), not `dotenv`.
+- The guard also refuses `transaction_read_only = on`, a second read-only shape cheap to catch in the same query.
+
+## Deviations from the spec
+
+None.
+
+### Proved against the dev branch
 
 - Guard on `.dev.vars` → `ep-flat-recipe-zaemdkin… is a writable primary`, exit 0.
 - Guard on a scratch file holding the pooled URL as the direct one → `REFUSED … -pooler`, exit 1.
@@ -50,7 +60,8 @@ Worktree: `E:\GitRepositories\aheed-wt-1123`, branch `feature/1123-reference-wri
 - Verifier on `.dev.vars` → `=== direct -> … (primary) ===` and `=== pooled -> …-pooler… (primary) ===`,
   both MK/RG covered, exit 0.
 
-## Not proved
+## Known-shaky areas
+
 
 - The replica refusal against a real replica. No non-production replica exists; the branch is the
   same query's other value.
