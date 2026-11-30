@@ -1,17 +1,3 @@
----
-id: reference-write-guard-requirements
-title: "Reference database write guard (requirements)"
-audience: [dev]
-type: spec
-status: draft
-version: "1.0.0"
-updated: 2026-11-30
-visibility: internal
-summary: "Requirements R1-R8 for #1123: the write-target guard, its place in the sync workflow, per-URL coverage verification, the deploy-workflow secret fix and docs."
-tags: [reference-data, ci, p10]
-related: ["#1123"]
----
-
 # Reference database write guard (requirements)
 
 - **R1** `checkReferenceWriteUrl(url)` in `scripts/lib/reference-target.ts` is pure and returns

@@ -1,16 +1,3 @@
----
-id: reference-write-guard-validation
-title: "Reference database write guard (validation)"
-audience: [dev]
-type: spec
-status: draft
-version: "1.0.0"
-updated: 2026-11-30
-visibility: internal
-summary: "How #1123's guard is proved: unit tests, the guard against the dev reference branch, a pooled URL and a missing flag, and the coverage verifier against the dev branch."
-tags: [reference-data, ci, p10]
-related: ["#1123"]
----
 # Reference database write guard (validation)
 
 **Run 2026-11-30, in the building session (not independent).** The owner ran `/validate` in place

@@ -1,17 +1,3 @@
----
-id: reference-write-guard-build-notes
-title: "Reference database write guard (build notes)"
-audience: [dev]
-type: spec
-status: draft
-version: "1.0.0"
-updated: 2026-11-30
-visibility: internal
-summary: "What #1123's build changed, what was proved against the dev reference branch, and what stays unproved until the first live run."
-tags: [reference-data, ci, p10]
-related: ["#1123"]
----
-
 # Reference database write guard (build notes)
 
 Worktree: `E:\GitRepositories\aheed-wt-1123`, branch `feature/1123-reference-write-guard`.
