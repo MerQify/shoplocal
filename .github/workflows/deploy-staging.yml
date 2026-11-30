@@ -59,7 +59,7 @@ jobs:
       # to exist for the schema to parse.
       - name: Generate Prisma clients
         env:
-          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DATABASE_URL }}
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
           UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
         run: npm run db:generate
 
@@ -157,7 +157,7 @@ jobs:
       # Same as `deploy`: both Prisma clients from the schema files; no database is contacted.
       - name: Generate Prisma clients
         env:
-          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DATABASE_URL }}
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
           UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
         run: npm run db:generate
 

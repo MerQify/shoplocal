@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.27.0"
-updated: "2026-11-29"
+version: "2.27.1"
+updated: "2026-11-30"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -662,6 +662,26 @@ preview again.
 **What happens after changes are saved:** The change is live immediately — the storefront, the
 department listing and the product's own page all update. Existing orders are unaffected: they keep
 the price and details captured when the customer ordered.
+
+**Checking it still works (post-ship sanity check, `#1786`, `#1788`).** Last run: 2026-11-30, on
+production (commit `73acb07`).
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. Open `/staff/products` → the table fills the width, with no filter sidebar and no "Show filter
+   sidebar" bar, and the photo column is headed **Image**.
+3. Press **Filters** → a window opens with every filter. Change one and press **Apply filters** →
+   the list narrows, the button shows a count, and the applied filters are named beside it. Press
+   **Filters** again, change something and press **Cancel** → nothing changes.
+4. Click a photo → the quick view opens with **Approve image**, **Choose from library** and
+   **Generate with AI**. Escape closes it.
+5. Choose **Needs attention → Image needs review** in Filters → only products with a Needs review
+   strip are listed.
+6. Tick two products → **Change price** → **Increase by (%)** 10 → **Preview changes** → each row
+   shows current and new price, rounded to the penny. Press **Cancel**: nothing is saved.
+7. Tick a product, type a new count in **Set selected to**, press **Apply to selected**, then
+   **Save 1 quantity** → a confirmation lists "old → new" before anything saves. Press **Cancel**.
+8. On a phone (or a 390px-wide browser), repeat steps 3 and 4 → the windows open as sheets from the
+   bottom, fully on screen, and the page does not scroll sideways.
 
 
 
