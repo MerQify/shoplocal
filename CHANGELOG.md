@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: roadmap change-log rows for `#1786` and `#1788`** and their promotion (PR #1791), so
+  `sdd:audit` stays clean, and a post-ship sanity check in the staff guide's Catalogue section.
+
 - **Staff products: filters open in a window, and the table uses the full width (#1788).**
   - The left filter sidebar and its "Show filter sidebar — Filters hidden to maximise table space"
     bar are gone from `/staff/products`. A **Filters** button in the Quick views row, with the count
