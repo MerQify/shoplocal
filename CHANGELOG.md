@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: roadmap change-log rows for `#1123`** and its promotion (PR #1794), so `sdd:audit` stays
+  clean, and the post-ship sanity check in `env-setup.md`.
+
 - **Reference database: the monthly sync refuses a read-only write target (#1123).**
   - `.github/workflows/sync-reference-data.yml` now runs
     `scripts/check-reference-write-target.ts` before it migrates or imports. It stops the run with
