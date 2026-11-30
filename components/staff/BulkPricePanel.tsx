@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useBodyScrollLock } from "@/components/staff/use-body-scroll-lock";
 import { applyBulkPriceAction, previewBulkPriceAction } from "@/features/admin/bulk-price";
 import {
   MAX_BULK_PRICE_ITEMS,
@@ -55,6 +56,7 @@ export function BulkPricePanel({
 }) {
   const router = useRouter();
   const formTitleId = useId();
+  useBodyScrollLock(true);
   const [mode, setMode] = useState<PriceRuleMode>("SET");
   const [value, setValue] = useState("");
   const [scope, setScope] = useState<Scope>(selectedIds.length > 0 ? "SELECTED" : "FILTERED");
@@ -173,12 +175,12 @@ export function BulkPricePanel({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={formTitleId}
-        className="w-full max-w-md rounded-2xl bg-white p-6 text-primary shadow-2xl space-y-4"
+        className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-6 text-primary shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between">
           <h3 id={formTitleId} className="text-lg font-bold">

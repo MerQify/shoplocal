@@ -34,3 +34,9 @@ R9. The staff guide describes the Filters button and dialog, and the Image colum
 R10. `npm run lint`, `typecheck`, `format:check` and `npx vitest run --maxWorkers=4` are green;
      `tests/staff-products-sidebar-layout.test.ts` is updated to the new layout, and a component
      test covers R2–R5.
+
+R11. (Owner report after the staging merge, 2026-11-30: "model dialog is not opening properly on
+     mobile".) At phone widths (360 and 390 px) the page is no wider than the screen, and the
+     Filters dialog, the image quick view, the bulk confirm and the bulk price dialogs open fully
+     on screen — as a bottom sheet below `sm`, no taller than the visible screen (`dvh`), with the
+     page behind not scrolling. The bulk bar wraps instead of widening the page.

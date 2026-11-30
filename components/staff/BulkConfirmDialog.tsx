@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useBodyScrollLock } from "@/components/staff/use-body-scroll-lock";
 
 /** One item in a confirmation list: what it is, and what will change on it. */
 export interface BulkConfirmRow {
@@ -44,6 +45,7 @@ export function BulkConfirmDialog({
 }) {
   const titleId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  useBodyScrollLock(true);
 
   useEffect(() => {
     cancelRef.current?.focus();
@@ -58,12 +60,12 @@ export function BulkConfirmDialog({
   const hidden = rows.length - visible.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 text-primary shadow-2xl space-y-4"
+        className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-6 text-primary shadow-2xl space-y-4"
       >
         <div className="border-b border-black/10 pb-3">
           <h3 id={titleId} className="text-lg font-bold text-primary">

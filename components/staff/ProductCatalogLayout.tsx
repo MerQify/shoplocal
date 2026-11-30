@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/icons/Icon";
+import { useBodyScrollLock } from "@/components/staff/use-body-scroll-lock";
 
 interface FilterDialogContextValue {
   open: () => void;
@@ -66,6 +67,7 @@ export function ProductCatalogLayout({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+  useBodyScrollLock(isOpen);
 
   function close() {
     setIsOpen(false);
@@ -89,14 +91,14 @@ export function ProductCatalogLayout({
       <div className="mt-4 w-full min-w-0 space-y-4">{children}</div>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-5 text-primary shadow-2xl space-y-4"
+            className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 text-primary shadow-2xl space-y-4"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-black/10 pb-3">
+            <div className="sticky -top-5 z-10 -mx-5 -mt-5 flex items-center justify-between gap-3 border-b border-black/10 bg-white px-5 pt-5 pb-3">
               <h3 id={titleId} className="flex items-center gap-2 text-lg font-bold leading-tight">
                 <Icon name="sliders-horizontal" className="h-4 w-4 text-primary" />
                 <span>Filters</span>

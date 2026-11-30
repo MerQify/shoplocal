@@ -394,10 +394,10 @@ export function StickyBulkActionBar({
       {/* Sticky Bottom Floating Toolbar */}
       <aside
         aria-label="Bulk actions toolbar"
-        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-5xl rounded-2xl bg-primary text-white shadow-2xl px-5 py-3 border border-white/10 transition-all duration-300 ease-out flex flex-wrap items-center justify-between gap-4 ${
+        className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-[95%] max-w-5xl max-h-[60dvh] overflow-y-auto rounded-2xl bg-primary text-white shadow-2xl px-4 py-3 sm:px-5 border border-white/10 transition-all duration-300 ease-out flex flex-wrap items-center justify-between gap-4 ${
           isVisible
             ? "translate-y-0 opacity-100 pointer-events-auto"
-            : "translate-y-24 opacity-0 pointer-events-none"
+            : "invisible translate-y-24 opacity-0 pointer-events-none"
         }`}
       >
         {/* Selection Badge & Reset */}
@@ -422,7 +422,7 @@ export function StickyBulkActionBar({
         </div>
 
         {/* Action Controls Group */}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
           {/* Labels & Visibility Trigger */}
           <button
             type="button"
@@ -459,14 +459,14 @@ export function StickyBulkActionBar({
           <form
             id={BULK_PRODUCTS_FORM_ID}
             action={productAction}
-            className="flex items-center gap-2"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-2"
           >
             <input type="hidden" name="intent" value="preview" />
             <select
               name="bulkAction"
               value={selectedAction}
               onChange={(e) => setSelectedAction(e.target.value as BulkAction)}
-              className="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-action"
+              className="max-w-full rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none focus:ring-2 focus:ring-action"
             >
               {BULK_ACTIONS.map((value) => (
                 <option key={value} value={value} className="bg-primary text-white">
@@ -572,7 +572,7 @@ export function StickyBulkActionBar({
           <form
             action={thresholdAction}
             onSubmit={confirmThreshold}
-            className="flex items-center gap-2"
+            className="flex min-w-0 max-w-full flex-wrap items-center gap-2"
           >
             {Array.from(selectedIds).map((id) => (
               <input key={id} type="hidden" name="productId" value={id} />
@@ -607,8 +607,8 @@ export function StickyBulkActionBar({
 
       {/* Preview Confirmation Modal (if phase is preview) */}
       {productState.phase === "preview" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4">
+          <div className="w-full max-w-2xl rounded-t-2xl sm:rounded-2xl bg-white p-6 shadow-2xl space-y-4 max-h-[90dvh] overflow-y-auto">
             <PreviewPlan
               state={productState}
               action={productAction}
@@ -624,7 +624,7 @@ export function StickyBulkActionBar({
         <div
           role="dialog"
           aria-labelledby="labels-visibility-title"
-          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-80 max-h-[85vh] overflow-y-auto rounded-3xl border border-black/10 bg-white p-5 shadow-2xl text-primary space-y-4"
+          className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 w-80 max-w-[calc(100vw-2rem)] max-h-[70dvh] overflow-y-auto rounded-3xl border border-black/10 bg-white p-5 shadow-2xl text-primary space-y-4"
         >
           {/* Header */}
           <div className="flex items-center justify-between pb-1">

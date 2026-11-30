@@ -29,6 +29,13 @@ describe("Staff products sidebar filter layout and sticky action bar", () => {
     expect(pageSource).toMatch(/<th scope="col" className="w-16 px-2 py-3">\s*Image\s*<\/th>/);
   });
 
+  it("keeps the table's sr-only labels inside its scroller so a phone is not widened (#1788)", () => {
+    // Without `relative`, absolutely positioned sr-only labels anchor to <body> past the table's
+    // right edge; a 390px phone was laid out 932px wide and every fixed dialog opened off-screen.
+    expect(pageSource).toContain('<div className="relative overflow-x-auto">');
+    expect(pageSource).not.toContain('<div className="overflow-x-auto">');
+  });
+
   it("houses all 8 filter dimensions within the filters dialog form", () => {
     // Status
     expect(pageSource).toContain('name="status"');
