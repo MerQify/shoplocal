@@ -4,7 +4,7 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.41.0"
+version: "1.41.1"
 updated: 2026-11-30
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
@@ -464,6 +464,22 @@ it, a replica passes every month in which neither dataset changed, because the s
 nothing, and fails only when real data arrives. It is safe to run by hand against any vars file:
 one read-only query, host printed, never the URL. `scripts/verify-reference-coverage.ts` checks
 the direct and the pooled URL separately, each labelled `primary` or `replica`.
+
+**Checking it still works (post-ship sanity check, `#1123`).** Last run: 2026-11-30, on production
+(`d663d0b`, manual run 46450279916).
+
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `commit` is the deployed
+   merge, `reference.reachable` is `true` and `drift` is `false`.
+2. `npx tsx scripts/check-reference-write-target.ts --env-file .dev.vars` → "writable primary",
+   exit 0. The same with a pooled URL as the direct one → "names a pooled host", exit 1. With no
+   `--env-file` → exit 1.
+3. `npx tsx scripts/verify-reference-coverage.ts --env-file .dev.vars` → a `direct` and a `pooled`
+   section, each `(primary)` or `(replica)`, then `OK`.
+4. Owner, production: `node misc/probe-ref.mjs secrets/merqify-production.vars` (a gitignored
+   scratch probe) → `UK_LOCATION_REF_DIRECT_URL … PRIMARY (writable)`.
+5. Actions → `sync-reference-data` (scheduled on the 3rd, or dispatched with
+   `environment=production`) → "Check the write target is a primary" is green and comes before
+   "Apply reference-database migrations"; each source ends `SUCCEEDED`.
 
 Check both stored values:
 
