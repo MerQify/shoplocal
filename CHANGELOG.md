@@ -6,6 +6,14 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Tests: the assistant-launcher test no longer times out locally (#1796).** It loads the
+  help assistant's code before it starts, so its 5-second limit measures opening and closing
+  the assistant rather than vitest's first compile of that code. Test-only. Spec:
+  `specs/2026-11-30-assistant-launcher-test-warmup/`.
+
+- **Docs: roadmap change-log rows for `#1123`** and its promotion (PR #1794), so `sdd:audit` stays
+  clean, and the post-ship sanity check in `env-setup.md`.
+
 - **Reference database: the monthly sync refuses a read-only write target (#1123).**
   - `.github/workflows/sync-reference-data.yml` now runs
     `scripts/check-reference-write-target.ts` before it migrates or imports. It stops the run with
