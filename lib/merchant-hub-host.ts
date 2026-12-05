@@ -4,7 +4,7 @@ import { readEnv } from "@/lib/config";
 export function merchantHubHost(): string | undefined {
   const host = readEnv("MERCHANT_HUB_HOST")?.trim().toLowerCase();
   return host &&
-    /^(?:localhost|shoplocal(?:-staging)?\.merqify\.com|merchant-hub-staging\.merqifyhub\.workers\.dev)$/.test(
+    /^(?:localhost|(?:shoplocal(?:-staging)?\.|staging\.)?merqify\.com|merchant-hub-staging\.merqifyhub\.workers\.dev)$/.test(
       host,
     )
     ? host
@@ -15,7 +15,13 @@ export async function isMerchantHubRequest() {
   const host = merchantHubHost();
   if (!host) return false;
   const requestHost = (await headers()).get("host")?.toLowerCase();
+  const publicHost = readEnv("MERCHANT_HUB_PUBLIC_HOST");
+  const isPublicHost =
+    (publicHost === "merqify.com" || publicHost === "staging.merqify.com") &&
+    requestHost === publicHost;
   return (
-    requestHost === host || (host === "localhost" && /^localhost:\d+$/.test(requestHost ?? ""))
+    isPublicHost ||
+    requestHost === host ||
+    (host === "localhost" && /^localhost:\d+$/.test(requestHost ?? ""))
   );
 }
