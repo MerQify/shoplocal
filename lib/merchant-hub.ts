@@ -31,13 +31,13 @@ export const decisionSchema = z.object({
 
 export const demoStores = [
   {
-    name: "MerQFoods",
+    name: "FoodsLocal",
     description: "Grocery, fresh produce and speciality food.",
     url: "https://aheed.merqify.com/",
     storefrontName: "Aheed Food Centre",
   },
   {
-    name: "MerQMart",
+    name: "MartLocal",
     description: "Supermarket and general merchandise.",
     url: "https://srimart.merqify.com/",
     storefrontName: "SriMart",
