@@ -502,8 +502,9 @@ platform navigation. Existing MerQify platform admins can view applications and 
 ones. A decision is final in this initial workflow. It records the reviewer and time and creates
 no vendor, staff login or storefront. The review queue contains private applicant details.
 
-The public page is separate from store sites. MerQFoods and MerQMart are unlinked demo examples
-until their matching storefront URLs are verified. The form displays a receipt after storage.
+The hub links MerQFoods to the Aheed Food Centre storefront and MerQMart to the SriMart storefront.
+The cards identify both as demo examples and name the storefront each link opens.
+The form displays a receipt after storage.
 Staging deployment requires an approved custom hostname, TLS and the platform database migration.
 Set `MERCHANT_HUB_HOST` on the shared platform Worker only. For local preview use `localhost`
 and open `/merchant-hub`. Do not add the hub hostname to a vendor or dedicated client Worker.
