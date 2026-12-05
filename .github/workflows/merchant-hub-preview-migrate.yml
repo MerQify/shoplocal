@@ -19,7 +19,26 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Apply migrations to isolated preview
-        run: npx --no-install prisma migrate deploy
+        run: |
+          recovery=$(node <<'NODE'
+          const { neon } = require("@neondatabase/serverless");
+          const sql = neon(process.env.DIRECT_URL);
+          (async () => {
+            const [row] = await sql`SELECT finished_at IS NULL AND rolled_back_at IS NULL AS unresolved
+              FROM "_prisma_migrations" WHERE migration_name = '20261205180000_merchant_hub'
+              ORDER BY started_at DESC LIMIT 1`;
+            console.log(row?.unresolved ? "required" : "none");
+          })().catch((error) => {
+            if (error.code === "42P01") { console.log("none"); return; }
+            console.error(error.code || error.name);
+            process.exitCode = 1;
+          });
+          NODE
+          )
+          if [ "$recovery" = required ]; then
+            npx --no-install prisma migrate resolve --rolled-back 20261205180000_merchant_hub
+          fi
+          npx --no-install prisma migrate deploy
         env:
           DATABASE_URL: ${{ secrets.MERCHANT_HUB_DATABASE_URL }}
           DIRECT_URL: ${{ secrets.MERCHANT_HUB_DIRECT_URL }}
