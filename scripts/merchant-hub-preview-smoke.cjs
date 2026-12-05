@@ -44,6 +44,9 @@ async function decide(cookie,action,applicationId,status){
   assert.equal(p.status,200,"Preview homepage");
   const html=await p.text();
   assert.match(html,/MerQFoods/);assert.match(html,/MerQMart/);
+  assert.match(html, /href="https:\/\/aheed\.merqify\.com\/"[^>]*>Explore MerQFoods<\/a>/);
+  assert.match(html, /href="https:\/\/srimart\.merqify\.com\/"[^>]*>Explore MerQMart<\/a>/);
+  console.log("Both demo links point to distinct verified storefronts");
   const asset=html.match(/(?:src|href)="(\/_next\/static\/[^"]+)"/)?.[1];
   assert.ok(asset,"Preview static asset");
   assert.equal((await request(asset,{secure:false})).status,401,"Unauthenticated static asset should challenge");
