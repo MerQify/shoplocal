@@ -46,6 +46,18 @@ const nextConfig = {
     "@neondatabase/serverless",
   ],
 
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/",
+          has: [{ type: "host", value: "shoplocal(?:-staging)?\\.merqify\\.com" }],
+          destination: "/merchant-hub",
+        },
+      ],
+    };
+  },
+
   async headers() {
     return [
       {

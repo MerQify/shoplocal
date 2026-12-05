@@ -24,6 +24,15 @@ export type Classification = "copy" | "copy-filtered" | "skip";
  */
 export const MODEL_PLAN: Record<string, { class: Classification; reason: string }> = {
   // Identity: real people only, never the demo roster or @example.com test users (R14, #1356).
+  MerchantApplication: {
+    class: "skip",
+    reason: "private platform applicant data stays in its cell",
+  },
+  MerchantApplicationDecision: {
+    class: "skip",
+    reason: "private platform decision audit stays in its cell",
+  },
+  MerchantApplicationRateWindow: { class: "skip", reason: "ephemeral platform request throttling" },
   User: { class: "copy-filtered", reason: "only users isDemoEmail() does not match" },
   Account: { class: "copy-filtered", reason: "only for copied users (sign-in credentials)" },
   Session: { class: "skip", reason: "sessions are re-created at sign-in" },

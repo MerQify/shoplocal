@@ -494,3 +494,18 @@ Run after deploying changes to `/staff/feature-catalogue` or `features/feature-c
 | 3 | `curl.exe -sS -I https://aheed-staging.merqify.com/staff/feature-catalogue` | `307 Temporary Redirect` to `/login` |
 | 4 | Sign in as `demo-platform-admin@merqify.com`, open `/staff/feature-catalogue` | The catalogue renders; it is in the Platform menu |
 | 5 | Sign in as `demo-admin@merqify.com` (store admin), open `/staff/feature-catalogue` | "Platform admin only" refusal; no menu entry |
+
+## Merchant applications
+
+On a platform deployment configured for the merchant hub, open **Merchant applications** in the
+platform navigation. Existing MerQify platform admins can view applications and decide pending
+ones. A decision is final in this initial workflow. It records the reviewer and time and creates
+no vendor, staff login or storefront. The review queue contains private applicant details.
+
+The public page is separate from store sites. MerQFoods and MerQMart are unlinked demo examples
+until their matching storefront URLs are verified. The form displays a receipt after storage.
+Staging deployment requires an approved custom hostname, TLS and the platform database migration.
+Set `MERCHANT_HUB_HOST` on the shared platform Worker only. For local preview use `localhost`
+and open `/merchant-hub`. Do not add the hub hostname to a vendor or dedicated client Worker.
+Verify the applicant privacy notice and agree an application retention schedule before taking
+real submissions.

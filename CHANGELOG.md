@@ -6,6 +6,8 @@ every branch merges.
 
 ## [Unreleased]
 
+- Add the opt-in ShopLocal merchant hub, demo showcase and platform-admin application review.
+
 - **Tests: the assistant-launcher test no longer times out locally (#1796).** It loads the
   help assistant's code before it starts, so its 5-second limit measures opening and closing
   the assistant rather than vitest's first compile of that code. Test-only. Spec:

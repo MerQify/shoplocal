@@ -11,6 +11,7 @@ export interface PlatformNavItem {
   description: string;
   icon: IconName;
   badge?: string;
+  requiresMerchantHub?: boolean;
 }
 
 export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
@@ -26,6 +27,13 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     label: "Vendors & Tenants",
     description: "Manage registered store vendors, active catalogues, and status.",
     icon: "store",
+  },
+  {
+    href: "/staff/platform/merchant-applications",
+    label: "Merchant applications",
+    requiresMerchantHub: true,
+    description: "Review applications from businesses that want to open a store.",
+    icon: "clipboard-list",
   },
   {
     href: "/staff/platform/onboarding",
@@ -92,3 +100,7 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     icon: "bug",
   },
 ];
+
+export function platformNavItems(merchantHubEnabled = false) {
+  return PLATFORM_NAV_ITEMS.filter((item) => !item.requiresMerchantHub || merchantHubEnabled);
+}

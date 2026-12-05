@@ -7,7 +7,8 @@ import { requireVendorRole } from "@/lib/auth-rbac";
 import { getOrderRepository } from "@/lib/orders-service";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { visibleGroups, type StaffNavTier } from "@/components/staff/nav-items";
-import { PLATFORM_NAV_ITEMS } from "@/components/staff/platform-nav-items";
+import { merchantHubHost } from "@/lib/merchant-hub-host";
+import { platformNavItems } from "@/components/staff/platform-nav-items";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
 
@@ -124,7 +125,7 @@ export default async function StaffHomePage() {
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {PLATFORM_NAV_ITEMS.map((item) => {
+            {platformNavItems(Boolean(merchantHubHost())).map((item) => {
               if (item.href === "/staff/errors") {
                 return (
                   <Link

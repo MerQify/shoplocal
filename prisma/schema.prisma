@@ -3082,3 +3082,43 @@ model StockImportFieldChange {
 
   @@index([lineId])
 }
+
+enum MerchantApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model MerchantApplication {
+  id           String                       @id @default(uuid())
+  dedupeKey    String                       @unique
+  businessName String
+  applicant    String
+  email        String
+  phone        String?
+  category     String
+  description  String
+  website      String?
+  status       MerchantApplicationStatus    @default(PENDING)
+  submittedAt  DateTime                     @default(now())
+  decision     MerchantApplicationDecision?
+
+  @@index([status, submittedAt])
+}
+
+model MerchantApplicationDecision {
+  applicationId String                    @id
+  application   MerchantApplication       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  status        MerchantApplicationStatus
+  reviewerId    String
+  reviewerName  String
+  decidedAt     DateTime                  @default(now())
+}
+
+model MerchantApplicationRateWindow {
+  key       String   @id
+  expiresAt DateTime
+  count     Int      @default(1)
+
+  @@index([expiresAt])
+}

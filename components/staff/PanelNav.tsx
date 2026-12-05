@@ -5,13 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { visibleGroups, type StaffNavGroup, type StaffNavTier } from "./nav-items";
-import { PLATFORM_NAV_ITEMS } from "./platform-nav-items";
+import { platformNavItems } from "./platform-nav-items";
 import { Icon } from "@/components/icons/Icon";
 
 export interface PanelNavProps {
   canSeeOrders: boolean;
   currentTier: StaffNavTier;
   isPlatformAdmin?: boolean;
+  merchantHubEnabled?: boolean;
 }
 
 /** The two section homes match exactly; every other link prefix-matches so /staff/orders/123 stays
@@ -36,7 +37,13 @@ export function isRouteActive(href: string, pathname: string): boolean {
  * it keeps the full destination set readable from a single `curl` of any panel page, so "no route
  * became unreachable" is checkable without driving a browser (spec R6).
  */
-export function PanelNav({ canSeeOrders, currentTier, isPlatformAdmin }: PanelNavProps) {
+export function PanelNav({
+  canSeeOrders,
+  currentTier,
+  isPlatformAdmin,
+  merchantHubEnabled,
+}: PanelNavProps) {
+  const platformLinks = platformNavItems(merchantHubEnabled);
   const pathname = usePathname();
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -204,7 +211,7 @@ export function PanelNav({ canSeeOrders, currentTier, isPlatformAdmin }: PanelNa
               aria-controls="panel-nav-platform"
               onClick={() => setOpenGroup(openGroup === "platform" ? null : "platform")}
               className={`inline-flex items-center gap-1.5 border-b-2 px-1 pb-3 pt-4 text-sm font-bold transition-colors ${
-                PLATFORM_NAV_ITEMS.some((item) => isRouteActive(item.href, pathname)) ||
+                platformLinks.some((item) => isRouteActive(item.href, pathname)) ||
                 openGroup === "platform"
                   ? "border-purple-600 text-purple-700 font-extrabold"
                   : "border-transparent text-purple-600/80 hover:border-purple-300 hover:text-purple-900"
@@ -224,7 +231,7 @@ export function PanelNav({ canSeeOrders, currentTier, isPlatformAdmin }: PanelNa
               className="absolute left-0 top-full z-20 mt-1 w-max max-w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-black/10 bg-white py-2 shadow-lg"
             >
               <ul>
-                {PLATFORM_NAV_ITEMS.map((item) => {
+                {platformLinks.map((item) => {
                   const active = isRouteActive(item.href, pathname);
 
                   return (
