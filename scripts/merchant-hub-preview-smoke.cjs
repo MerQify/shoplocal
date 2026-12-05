@@ -49,6 +49,7 @@ async function decide(cookie,action,applicationId,status){
   assert.equal((await request(asset,{secure:false})).status,401,"Unauthenticated static asset should challenge");
   const assetStatus = (await request(asset)).status;
   console.log("Authenticated static asset HTTP " + assetStatus);
+  if (process.env.REQUIRE_PREVIEW_ASSETS === "1") assert.equal(assetStatus, 200, "Authenticated static asset");
   console.log("Preview gate, assets and demo showcase passed");
   const id=actionId(html);
   const invalid=await submit(id,"","invalid");

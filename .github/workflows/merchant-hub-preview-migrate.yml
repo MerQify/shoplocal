@@ -2,14 +2,14 @@ name: Merchant hub isolated preview migration
 on:
   push:
     branches: [ops/merchant-hub-preview]
-concurrency:
-  group: merchant-hub-isolated-preview
-  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   migrate:
     if: ${{ !contains(github.event.head_commit.message, '[preview-smoke]') }}
+    concurrency:
+      group: merchant-hub-isolated-preview
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     environment: merchant-hub-preview
     steps:
@@ -62,3 +62,10 @@ jobs:
           MERCHANT_HUB_PREVIEW_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_PASSWORD }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Verify live preview
+        run: node scripts/merchant-hub-preview-smoke.cjs
+        env:
+          REQUIRE_PREVIEW_ASSETS: "1"
+          MERCHANT_HUB_PREVIEW_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_PASSWORD }}
+          MERCHANT_HUB_PREVIEW_REVIEWER_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_REVIEWER_PASSWORD }}
+          MERCHANT_HUB_PREVIEW_CUSTOMER_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_CUSTOMER_PASSWORD }}
