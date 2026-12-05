@@ -1,4 +1,4 @@
-﻿-- Additive. Hand-authored because migrate dev requests a reset on the existing drifted dev history.
+-- Additive. Hand-authored because migrate dev requests a reset on the existing drifted dev history.
 CREATE TYPE "MerchantApplicationStatus" AS ENUM ('PENDING', 'APPROVED', 'REJECTED');
 
 CREATE TABLE "MerchantApplication" (
