@@ -1,0 +1,21 @@
+name: Merchant hub isolated preview smoke
+on:
+  push:
+    branches: [ops/merchant-hub-preview]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: contains(github.event.head_commit.message, '[preview-smoke]')
+    environment: merchant-hub-preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/merchant-hub-preview-smoke.cjs
+        env:
+          MERCHANT_HUB_PREVIEW_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_PASSWORD }}
+          MERCHANT_HUB_PREVIEW_REVIEWER_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_REVIEWER_PASSWORD }}
+          MERCHANT_HUB_PREVIEW_CUSTOMER_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_CUSTOMER_PASSWORD }}

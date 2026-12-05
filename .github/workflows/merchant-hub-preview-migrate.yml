@@ -9,6 +9,7 @@ permissions:
   contents: read
 jobs:
   migrate:
+    if: ${{ !contains(github.event.head_commit.message, '[preview-smoke]') }}
     runs-on: ubuntu-latest
     environment: merchant-hub-preview
     steps:
