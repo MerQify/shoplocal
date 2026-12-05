@@ -42,7 +42,7 @@ async function decide(cookie,action,applicationId,status){
   assert.equal((await request(publicPath,{secure:false})).status,401,"Unauthenticated preview should challenge");
   const p=await request(publicPath);
   assert.equal(p.status,200,"Preview homepage");
-  const html=await p.text();
+  const html=(await p.text()).replace(/<!--.*?-->/g,"");
   assert.match(html,/MerQFoods/);assert.match(html,/MerQMart/);
   assert.match(html, /href="https:\/\/aheed\.merqify\.com\/"[^>]*>Explore MerQFoods<\/a>/);
   assert.match(html, /href="https:\/\/srimart\.merqify\.com\/"[^>]*>Explore MerQMart<\/a>/);
