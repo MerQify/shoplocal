@@ -1,0 +1,29 @@
+import next from "./.open-next/worker.js";
+
+const encoder = new TextEncoder();
+
+export default {
+  async fetch(request, env, context) {
+    const supplied = request.headers.get("authorization");
+    const password = env.MERCHANT_HUB_PREVIEW_PASSWORD;
+    if (supplied && password && supplied.length === 98) {
+      const [expectedDigest, suppliedDigest] = await Promise.all([
+        crypto.subtle.digest("SHA-256", encoder.encode(`Basic ${btoa(`preview:${password}`)}`)),
+        crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
+      ]);
+      if (crypto.subtle.timingSafeEqual(expectedDigest, suppliedDigest)) {
+        const headers = new Headers(request.headers);
+        headers.delete("authorization");
+        return next.fetch(new Request(request, { headers }), env, context);
+      }
+    }
+    return new Response("Preview sign-in required.", {
+      status: 401,
+      headers: {
+        "WWW-Authenticate": 'Basic realm="MerQify merchant hub preview", charset="UTF-8"',
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+      },
+    });
+  },
+};

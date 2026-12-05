@@ -24,15 +24,18 @@ jobs:
         run: npm run db:generate
       - name: Build the preview
         run: npx --no-install opennextjs-cloudflare build
-      - name: Deploy the dedicated Worker with all public routes disabled
+      - name: Deploy the credential-gated preview Worker
         run: |
           set +x
+          test -n "$MERCHANT_HUB_DATABASE_URL"
+          test "${#MERCHANT_HUB_PREVIEW_PASSWORD}" -eq 64
           secret="$(openssl rand -hex 32)"
           echo "::add-mask::$secret"
-          jq -n '{DATABASE_URL: env.MERCHANT_HUB_DATABASE_URL, BETTER_AUTH_SECRET: $secret}' --arg secret "$secret" > "$RUNNER_TEMP/merchant-hub-secrets.json"
+          jq -n '{DATABASE_URL: env.MERCHANT_HUB_DATABASE_URL, BETTER_AUTH_SECRET: $secret, MERCHANT_HUB_PREVIEW_PASSWORD: env.MERCHANT_HUB_PREVIEW_PASSWORD}' --arg secret "$secret" > "$RUNNER_TEMP/merchant-hub-secrets.json"
           npx --no-install wrangler deploy --config wrangler.merchant-hub-preview.toml --secrets-file "$RUNNER_TEMP/merchant-hub-secrets.json"
           rm -f "$RUNNER_TEMP/merchant-hub-secrets.json"
         env:
           MERCHANT_HUB_DATABASE_URL: ${{ secrets.MERCHANT_HUB_DATABASE_URL }}
+          MERCHANT_HUB_PREVIEW_PASSWORD: ${{ secrets.MERCHANT_HUB_PREVIEW_PASSWORD }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
