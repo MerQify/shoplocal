@@ -15,7 +15,11 @@ export default {
       if (crypto.subtle.timingSafeEqual(expectedDigest, suppliedDigest)) {
         const headers = new Headers(request.headers);
         headers.delete("authorization");
-        return next.fetch(new Request(request, { headers }), env, context);
+        const allowedRequest = new Request(request, { headers });
+        if (new URL(request.url).pathname.startsWith("/_next/static/")) {
+          return env.ASSETS.fetch(allowedRequest);
+        }
+        return next.fetch(allowedRequest, env, context);
       }
     }
     return new Response("Preview sign-in required.", {
