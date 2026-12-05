@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { notFound } from "next/navigation";
 import { demoStores } from "@/lib/merchant-hub";
@@ -6,7 +7,10 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { submitMerchantApplication } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "ShopLocal by MerQify" };
+export const metadata = {
+  title: "ShopLocal | MerQify",
+  alternates: { canonical: "https://merqify.com/shoplocal" },
+};
 
 const inter = Inter({ subsets: ["latin"], variable: "--hub-body-font" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--hub-heading-font" });
@@ -83,10 +87,27 @@ export default async function MerchantHubPage({
       width="wide"
       className={`${inter.variable} ${jakarta.variable} font-(family-name:--hub-body-font) text-[#0F172A]`}
     >
-      <header className="rounded-xl bg-[#0A3161] p-8 text-white sm:p-14">
-        <p className="font-semibold text-[#B8DCE8]">ShopLocal by MerQify</p>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#CBD5E1] pb-4">
+        <a href="https://merqify.com/" aria-label="MerQify home">
+          <Image
+            src="/shoplocal-brand.webp"
+            alt="MerQify"
+            width={150}
+            height={44}
+            className="h-10 w-auto"
+            unoptimized
+          />
+        </a>
+        <nav aria-label="Product navigation">
+          <a href="/shoplocal" aria-current="page" className="font-semibold text-[#0A3161]">
+            ShopLocal
+          </a>
+        </nav>
+      </header>
+      <section className="rounded-xl bg-[#0A3161] p-8 text-white sm:p-14">
+        <p className="font-semibold text-[#B8DCE8]">Get online. Grow with confidence.</p>
         <h1 className="mt-3 text-4xl font-(family-name:--hub-heading-font) font-bold sm:text-5xl">
-          Get online. Grow with confidence.
+          ShopLocal
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-[#EEF5F8]">
           Set up an online shop under your own name. Manage your products and orders, and offer
@@ -98,7 +119,7 @@ export default async function MerchantHubPage({
         >
           Apply for a store
         </a>
-      </header>
+      </section>
       <section aria-labelledby="demo-title" className="my-10">
         <h2
           id="demo-title"
@@ -172,7 +193,12 @@ export default async function MerchantHubPage({
           </button>
         </form>
       </section>
-      <footer className="border-t border-[#CBD5E1] py-6 font-semibold">Level Up Together.</footer>
+      <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#CBD5E1] py-6 font-semibold">
+        <a href="https://merqify.com/" className="text-[#0A3161] hover:underline">
+          MerQify
+        </a>
+        <span>Level Up Together.</span>
+      </footer>
     </PageContainer>
   );
 }

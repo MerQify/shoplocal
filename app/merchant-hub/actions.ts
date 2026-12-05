@@ -26,7 +26,7 @@ async function hashKey(value: string) {
 export async function submitMerchantApplication(form: FormData) {
   if (!(await isMerchantHubRequest())) notFound();
   const parsed = merchantApplicationInput(form);
-  if (!parsed.success) redirect("/merchant-hub?result=invalid#apply");
+  if (!parsed.success) redirect("/shoplocal?result=invalid#apply");
   const source = (await headers()).get("cf-connecting-ip") ?? "unknown";
   const now = new Date();
   const windowMs = 15 * 60 * 1000;
@@ -46,5 +46,5 @@ export async function submitMerchantApplication(form: FormData) {
   } catch {
     console.error("Merchant application submission failed");
   }
-  redirect("/merchant-hub?result=" + result + "#apply");
+  redirect("/shoplocal?result=" + result + "#apply");
 }
