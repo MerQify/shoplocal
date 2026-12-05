@@ -20,3 +20,19 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.MERCHANT_HUB_DATABASE_URL }}
           DIRECT_URL: ${{ secrets.MERCHANT_HUB_DIRECT_URL }}
+      - name: Generate Prisma clients
+        run: npm run db:generate
+      - name: Build the preview
+        run: npx --no-install opennextjs-cloudflare build
+      - name: Deploy the dedicated Worker with all public routes disabled
+        run: |
+          set +x
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          jq -n '{DATABASE_URL: env.MERCHANT_HUB_DATABASE_URL, BETTER_AUTH_SECRET: $secret}' --arg secret "$secret" > "$RUNNER_TEMP/merchant-hub-secrets.json"
+          npx --no-install wrangler deploy --config wrangler.merchant-hub-preview.toml --secrets-file "$RUNNER_TEMP/merchant-hub-secrets.json"
+          rm -f "$RUNNER_TEMP/merchant-hub-secrets.json"
+        env:
+          MERCHANT_HUB_DATABASE_URL: ${{ secrets.MERCHANT_HUB_DATABASE_URL }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
