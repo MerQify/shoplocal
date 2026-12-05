@@ -63,9 +63,12 @@ beforeEach(() => {
 });
 
 describe("public merchant intake", () => {
-  it("keeps the two demo entries separate and unlinked", () => {
+  it("maps each demo entry to its distinct storefront", () => {
     expect(demoStores.map((demo) => demo.name)).toEqual(["MerQFoods", "MerQMart"]);
-    expect(demoStores.every((demo) => !("url" in demo))).toBe(true);
+    expect(demoStores.map((demo) => demo.url)).toEqual([
+      "https://aheed.merqify.com/",
+      "https://srimart.merqify.com/",
+    ]);
   });
 
   it("rejects missing required fields and non-web URLs", () => {

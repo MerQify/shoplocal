@@ -30,9 +30,19 @@ export const decisionSchema = z.object({
 });
 
 export const demoStores = [
-  { name: "MerQFoods", description: "Grocery, fresh produce and speciality food." },
-  { name: "MerQMart", description: "Supermarket and general merchandise." },
-] satisfies { name: string; description: string; url?: string }[];
+  {
+    name: "MerQFoods",
+    description: "Grocery, fresh produce and speciality food.",
+    url: "https://aheed.merqify.com/",
+    storefrontName: "Aheed Food Centre",
+  },
+  {
+    name: "MerQMart",
+    description: "Supermarket and general merchandise.",
+    url: "https://srimart.merqify.com/",
+    storefrontName: "SriMart",
+  },
+] as const;
 
 export function merchantApplicationInput(form: FormData) {
   return applicationSchema.safeParse(
