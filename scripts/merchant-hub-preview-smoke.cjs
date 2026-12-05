@@ -43,9 +43,9 @@ async function decide(cookie,action,applicationId,status){
   const p=await request(publicPath);
   assert.equal(p.status,200,"Preview homepage");
   const html=(await p.text()).replace(/<!--.*?-->/g,"");
-  assert.match(html,/MerQFoods/);assert.match(html,/MerQMart/);
-  assert.match(html, /href="https:\/\/aheed\.merqify\.com\/"[^>]*>Explore MerQFoods<\/a>/);
-  assert.match(html, /href="https:\/\/srimart\.merqify\.com\/"[^>]*>Explore MerQMart<\/a>/);
+  assert.match(html,/FoodsLocal/);assert.match(html,/MartLocal/);
+  assert.match(html, /href="https:\/\/aheed\.merqify\.com\/"[^>]*>Explore FoodsLocal<\/a>/);
+  assert.match(html, /href="https:\/\/srimart\.merqify\.com\/"[^>]*>Explore MartLocal<\/a>/);
   console.log("Both demo links point to distinct verified storefronts");
   const asset=html.match(/(?:src|href)="(\/_next\/static\/[^"]+)"/)?.[1];
   assert.ok(asset,"Preview static asset");
