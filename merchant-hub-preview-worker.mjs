@@ -6,9 +6,10 @@ export default {
   async fetch(request, env, context) {
     const supplied = request.headers.get("authorization");
     const password = env.MERCHANT_HUB_PREVIEW_PASSWORD;
-    if (supplied && password && supplied.length === 98) {
+    const expected = password && `Basic ${btoa(`preview:${password}`)}`;
+    if (supplied && expected && supplied.length === expected.length) {
       const [expectedDigest, suppliedDigest] = await Promise.all([
-        crypto.subtle.digest("SHA-256", encoder.encode(`Basic ${btoa(`preview:${password}`)}`)),
+        crypto.subtle.digest("SHA-256", encoder.encode(expected)),
         crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
       ]);
       if (crypto.subtle.timingSafeEqual(expectedDigest, suppliedDigest)) {

@@ -2,6 +2,9 @@ name: Merchant hub isolated preview migration
 on:
   push:
     branches: [ops/merchant-hub-preview]
+concurrency:
+  group: merchant-hub-isolated-preview
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
