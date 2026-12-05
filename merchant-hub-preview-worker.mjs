@@ -16,7 +16,12 @@ export default {
         const headers = new Headers(request.headers);
         headers.delete("authorization");
         const allowedRequest = new Request(request, { headers });
-        if (new URL(request.url).pathname.startsWith("/_next/static/")) {
+        const url = new URL(request.url);
+        if (url.pathname.startsWith("/shoplocal-assets/_next/static/")) {
+          url.pathname = url.pathname.slice("/shoplocal-assets".length);
+          return env.ASSETS.fetch(new Request(url, allowedRequest));
+        }
+        if (url.pathname === "/shoplocal-brand.webp" || url.pathname.startsWith("/_next/static/")) {
           return env.ASSETS.fetch(allowedRequest);
         }
         return next.fetch(allowedRequest, env, context);

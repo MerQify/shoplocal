@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const {randomUUID} = require("node:crypto");
 const get = (key) => process.env[key];
 const base="https://merchant-hub-staging.merqifyhub.workers.dev";
-const publicPath="/merchant-hub";
+const publicPath="/shoplocal";
 const queue="/staff/platform/merchant-applications";
 const gate="Basic "+Buffer.from("preview:"+get("MERCHANT_HUB_PREVIEW_PASSWORD")).toString("base64");
 const request=(path,{secure=true,cookie,headers,...rest}={})=>fetch(base+path,{
@@ -43,11 +43,14 @@ async function decide(cookie,action,applicationId,status){
   const p=await request(publicPath);
   assert.equal(p.status,200,"Preview homepage");
   const html=(await p.text()).replace(/<!--.*?-->/g,"");
+  assert.match(html, /MerQify home/);
+  assert.match(html, /https:\/\/merqify\.com\/shoplocal/);
+  assert.equal((await request("/shoplocal-brand.webp")).status, 200, "Official MerQify mark");
   assert.match(html,/FoodsLocal/);assert.match(html,/MartLocal/);
   assert.match(html, /href="https:\/\/aheed\.merqify\.com\/"[^>]*>Explore FoodsLocal<\/a>/);
   assert.match(html, /href="https:\/\/srimart\.merqify\.com\/"[^>]*>Explore MartLocal<\/a>/);
   console.log("Both demo links point to distinct verified storefronts");
-  const asset=html.match(/(?:src|href)="(\/_next\/static\/[^"]+)"/)?.[1];
+  const asset=html.match(/(?:src|href)="((?:\/shoplocal-assets)?\/_next\/static\/[^"]+)"/)?.[1];
   assert.ok(asset,"Preview static asset");
   assert.equal((await request(asset,{secure:false})).status,401,"Unauthenticated static asset should challenge");
   const assetStatus = (await request(asset)).status;

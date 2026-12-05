@@ -47,6 +47,8 @@ jobs:
         run: npm run db:generate
       - name: Build the preview
         run: npx --no-install opennextjs-cloudflare build
+        env:
+          MERCHANT_HUB_ASSET_PREFIX: /shoplocal-assets
       - name: Deploy the credential-gated preview Worker
         run: |
           set +x

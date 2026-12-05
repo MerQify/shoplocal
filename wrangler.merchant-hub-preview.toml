@@ -13,3 +13,4 @@ run_worker_first = true
 [vars]
 MERCHANT_HUB_HOST = "merchant-hub-staging.merqifyhub.workers.dev"
 BETTER_AUTH_URL = "https://merchant-hub-staging.merqifyhub.workers.dev"
+MERCHANT_HUB_PUBLIC_HOST = "staging.merqify.com"
