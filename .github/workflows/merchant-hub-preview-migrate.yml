@@ -1,0 +1,22 @@
+name: Merchant hub isolated preview migration
+on:
+  push:
+    branches: [ops/merchant-hub-preview]
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: merchant-hub-preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Apply migrations to isolated preview
+        run: npx --no-install prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.MERCHANT_HUB_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.MERCHANT_HUB_DIRECT_URL }}
