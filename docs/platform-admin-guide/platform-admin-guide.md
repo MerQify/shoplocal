@@ -502,7 +502,7 @@ platform navigation. Existing MerQify platform admins can view applications and 
 ones. A decision is final in this initial workflow. It records the reviewer and time and creates
 no vendor, staff login or storefront. The review queue contains private applicant details.
 
-The hub links MerQFoods to the Aheed Food Centre storefront and MerQMart to the SriMart storefront.
+The hub links FoodsLocal to the Aheed Food Centre storefront and MartLocal to the SriMart storefront.
 The cards identify both as demo examples and name the storefront each link opens.
 The form displays a receipt after storage.
 Staging deployment requires an approved custom hostname, TLS and the platform database migration.
