@@ -41,7 +41,7 @@ describe("MODEL_PLAN covers the schema exactly (R9)", () => {
   it("lists each model once (an object literal cannot, so the source is checked)", () => {
     const source = readFileSync("scripts/lib/neon-migration-plan.ts", "utf8");
     const block = source.slice(source.indexOf("export const MODEL_PLAN"), source.indexOf("};"));
-    const keys = [...block.matchAll(/^\s+(\w+): \{ class:/gm)].map((m) => m[1]);
+    const keys = [...block.matchAll(/^\s+(\w+): \{\s+class:/gm)].map((m) => m[1]);
     // Every schema model must be seen by this scan, or a reformat could hide a duplicate from it.
     expect(keys.length).toBe(schemaModels.length);
     expect(keys.length).toBe(new Set(keys).size);

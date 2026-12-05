@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { merchantHubHost } from "@/lib/merchant-hub-host";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireVendorRole } from "@/lib/auth-rbac";
@@ -52,6 +53,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
           canSeeOrders={canSeeOrders}
           currentTier={currentTier}
           isPlatformAdmin={isPlatformAdmin}
+          merchantHubEnabled={Boolean(merchantHubHost())}
         />
         <div className="flex-1">{children}</div>
       </div>
