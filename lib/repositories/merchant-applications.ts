@@ -1,6 +1,7 @@
 ﻿import type { getPrisma, getPrismaWs } from "@/lib/db";
 import type { applicationSchema } from "@/lib/merchant-hub";
 import type { z } from "zod";
+import { keysetCursorArgs } from "./pagination";
 
 export async function reserveMerchantApplication(
   prisma: ReturnType<typeof getPrismaWs>,
@@ -41,7 +42,7 @@ export function listMerchantApplications(prisma: ReturnType<typeof getPrisma>, b
   return prisma.merchantApplication.findMany({
     orderBy: [{ submittedAt: "desc" }, { id: "desc" }],
     take: 26,
-    ...(before && { cursor: { id: before }, skip: 1 }),
+    ...keysetCursorArgs(before),
     include: { decision: true },
   });
 }
