@@ -4,8 +4,8 @@ title: "Platform & Technical Admin Guide"
 audience: [platform-admin]
 type: guide
 status: approved
-version: "1.18.0"
-updated: 2026-11-21
+version: "1.17.0"
+updated: 2026-11-13
 visibility: internal
 summary: "A guide for Platform Administrators managing the multi-tenant infrastructure, onboarding new vendors, and configuring global platform settings."
 tags: ["admin", "platform", "technical", "multi-tenancy"]
@@ -420,40 +420,6 @@ closures also recalculates the windows automatically.
 
 ---
 
-## Stock & Catalogue Export — `/staff/platform/stock-export`
-
-**Purpose:** Download the current store's catalogue and operational data as spreadsheets — to audit stock, to edit in bulk and re-import, or to hand to the shop — plus blank import templates for adding new records.
-
-**Who can access:** Platform admins only
-
-**What you can do:** Download the **Master Operational Workbook** (`.xlsx`, seven sheets: Products, Categories, Bundles, Promotions, Discount Codes, Filters & Attributes, Field Instructions). Download the full stock list and the essential (core columns) stock list as CSV or Excel. Download bundles, promotions, discount codes, categories and filters as CSV. Download the blank import templates. Every live download is built from the database at the moment you click (`#1714`).
-
-**Typical workflow:** Pick a status (Active Only, All Records, or Archived / Inactive Only) and, optionally, a department or category, then click the download you need. Edit the file and bring it back through the stock import page. To add a product, leave its `Product ID [DO NOT EDIT]` cell empty.
-
-**Important fields and filters:** In the Master workbook, **Products** follows both the status and category filters; Categories, Bundles, Promotions and Discount Codes follow the status filter only; Filters & Attributes is always complete. `Is Active` shows whether each product is live on the storefront. `Stock Mode*` shows the value stored on the product: `UNKNOWN` means nobody has set one yet (the default), not a fault in the export. Each sheet has AutoFilter arrows on its header row, and Products has dropdowns on its fixed-choice columns. Filenames carry the status and date, e.g. `master-all-export-2026-11-21.xlsx`.
-
-**Common mistakes and limitations:** Never edit a `[DO NOT EDIT]` column — it is how an import matches the existing record. The Master workbook contains live discount codes, so treat every download as confidential and never place one in the code repository's `public/` folder (anything there can be downloaded by anyone; `tests/public-no-generated-exports.test.ts` fails if one appears). Before `#1714` the Excel buttons served a fixed 2026-11-17 snapshot that ignored the filters, and a copy was publicly downloadable; it no longer exists. Signed out, a download returns 401; a store admin gets 403. The full catalogue takes a few seconds to build.
-
-**What happens after changes are saved:** Nothing is saved from this page; downloads only read. Changes you make in a downloaded file take effect only when it is imported.
-
-### Sanity check: live stock-export downloads (`#1714`)
-
-**Last run: 2026-11-21, staging, commit `84bfb4e`.** Steps 1–5 passed. Step 6 (opening the file in Excel) not yet done. Production runs after promotion. In Git Bash, avoid `curl -w` and `-o /dev/null` (they report a false `000`).
-
-1. `curl -sS https://HOST/api/health`: expected `commit` is the deployed merge, `db.ok: true`, `reference.reachable: true`.
-2. `curl -sS -I https://HOST/templates/aheed-food-centre-master-stock-export.xlsx | head -1`, and the same for `aheed-food-centre-stock-export.csv`: expected `404`.
-3. `curl -sS -I https://HOST/templates/universal-product-template.csv | head -1`: expected `200` (blank templates are public by design).
-4. `curl -sS -i "https://HOST/staff/platform/stock-export/export?type=master&format=xlsx" | head -1` signed out: expected `401`.
-5. Signed in as a platform admin, download `…/export?type=master&format=xlsx&status=all` and `…/export?type=stock&format=csv&status=all`. Expected:
-   - Both `200` within 30 s.
-   - 7 sheets in the xlsx.
-   - The Products row count equals the CSV row count.
-   - `Is Active` holds both TRUE and FALSE.
-   - Last run on `aheed-staging.merqify.com`: 3,799 rows in both files, 175 TRUE and 3,624 FALSE, about 2 s.
-6. Open the Master file in Excel. Expected: no "repair" prompt, dropdowns work, and AutoFilter arrows on every sheet.
-
----
-
 ## Feature Catalogue - `/staff/feature-catalogue`
 
 **Purpose:** A structured reference of what the platform does today, written for demonstrations. It
@@ -497,16 +463,66 @@ Run after deploying changes to `/staff/feature-catalogue` or `features/feature-c
 
 ## Merchant applications
 
-On a platform deployment configured for the merchant hub, open **Merchant applications** in the
-platform navigation. Existing MerQify platform admins can view applications and decide pending
-ones. A decision is final in this initial workflow. It records the reviewer and time and creates
-no vendor, staff login or storefront. The review queue contains private applicant details.
+### ShopLocal staging handover (6 December 2026)
 
-The hub links FoodsLocal to the Aheed Food Centre storefront and MartLocal to the SriMart storefront.
-The cards identify both as demo examples and name the storefront each link opens.
-The form displays a receipt after storage.
-Staging deployment requires an approved custom hostname, TLS and the platform database migration.
-Set `MERCHANT_HUB_HOST` on the shared platform Worker only. For local preview use `localhost`
-and open `/merchant-hub`. Do not add the hub hostname to a vendor or dedicated client Worker.
-Verify the applicant privacy notice and agree an application retention schedule before taking
-real submissions.
+Open **Explore ShopLocal** on the [MerQify staging homepage](https://staging.merqify.com/) or go
+directly to the [ShopLocal staging page](https://staging.merqify.com/shoplocal). Use the existing
+preview credentials in the staging secrets file. Use synthetic applicant details for testing.
+
+- **Brand and address.** ShopLocal is a MerQify product. It uses the existing MerQify logo, navy
+  and teal palette, Inter body type and Plus Jakarta Sans headings. The intended public address
+  is `https://merqify.com/shoplocal`. The MerQify homepage links to the same-origin path on staging.
+- **Demo showcase.** FoodsLocal opens [Aheed Food Centre](https://aheed.merqify.com/) and MartLocal
+  opens [SriMart](https://srimart.merqify.com/). Both cards say **Demo Store** and identify the
+  destination branding. The existing stores and their domains were left untouched. These links
+  lead to existing storefronts.
+- **Intake.** The form validates required fields and optional contact number and website on the
+  server. It rate-limits submissions, suppresses duplicates and shows an on-screen receipt after
+  storage. Submission starts at **Pending** and creates no vendor, account or storefront.
+- **Review.** Open [Merchant applications](https://merchant-hub-staging.merqifyhub.workers.dev/staff/platform/merchant-applications)
+  on the isolated staging hub. Existing authenticated MerQify platform admins can approve or
+  reject a pending application. A decision is final in this version. The audit entry records the
+  outcome, reviewer identity and time. The queue contains private applicant details.
+- **Isolation.** The staging website forwards the public form and its assets to the
+  credential-gated hub Worker. The review queue stays off the marketing origin. The hub uses a
+  separate Neon database and synthetic data, with no dependency on a storefront database.
+
+### Verification and release status
+
+- [Hub draft PR #1800](https://github.com/MerQify/shoplocal/pull/1800) contains the hub source.
+  The [PR checks](https://github.com/MerQify/shoplocal/actions/runs/47550007222) passed.
+- The [isolated hub staging run](https://github.com/MerQify/shoplocal/actions/runs/47550089568)
+  applied the migration and verified validation, duplicate handling, admin approval and
+  rejection, customer denial, and audited decisions.
+- The [website staging run](https://github.com/MerQify/website/actions/runs/47550698753) verified
+  the homepage link, logo, assets, both demo destinations, staff-route separation and a
+  synthetic application submitted through `/shoplocal`. Website integration is on
+  the [staging operations branch](https://github.com/MerQify/website/tree/ops/shoplocal-website-staging).
+- **Release status:** verified in staging. Production approval, routing and verification are pending.
+
+### Before taking real applications
+
+1. **Applicant privacy.** Publish an applicant-facing privacy notice. Agree retention and
+   deletion rules for pending, rejected and approved applications, including the decision audit
+   records. Verify the deletion process using synthetic records.
+2. **Production access and isolation.** Verify the distinct production hub database and deploy
+   the hub through an approved isolated release path. Confirm real platform administrators can
+   sign in and review applications while tenant admins and signed-out visitors are refused.
+   Rehearse rollback and verify that both existing storefronts remain unaffected.
+3. **Production entry point.** Verify the same-origin route at `merqify.com/shoplocal`, assets,
+   form confirmation, no-store headers, staff-route separation and the existing marketing
+   contact route. Release the production homepage link only when the destination passes.
+4. **Demo journeys.** Walk both destinations on desktop and mobile. Confirm what a viewer can do
+   on each existing storefront. If demonstrations need cart or checkout, use dedicated demo
+   environments with synthetic catalogues and payments before advertising those journeys.
+
+### Enhancements to review before launch
+
+- **Applicant emails.** Consider a submission acknowledgement and a decision email. Today the
+  form provides an on-screen receipt. If email is added, verify wording, recipients and
+  duplicate-send protection on staging for each outcome.
+- **Application queue.** Consider status filters and search if expected application volume
+  makes the current paginated queue difficult to use.
+- **Usability.** Review the public journey on mobile and with a keyboard, including required
+  fields, error focus, confirmation and return navigation. Keep the existing MerQify design
+  and prioritise any failures that prevent submission.
