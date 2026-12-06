@@ -88,7 +88,9 @@ describe("Dedicated Cell Topology Configuration", () => {
 
   it("#1505: deploy-production.yml deploys the AFC cell in its own job, independent of the platform deploy", () => {
     const { platform, afc } = splitDeployJobs(deployProdYml);
-    expect(afc).toMatch(/^    needs: quality$/m);
+    // #1801 — both cells wait for the release gate, but never for each other.
+    expect(afc).toMatch(/^    needs: \[quality, release-approval\]$/m);
+    expect(platform).toMatch(/^    needs: \[quality, release-approval\]$/m);
     expect(afc).toMatch(/^    environment: production/m);
     // Build before migrate inside the AFC job too (#434).
     expect(afc.indexOf("opennextjs-cloudflare build")).toBeGreaterThan(-1);
@@ -102,6 +104,18 @@ describe("Dedicated Cell Topology Configuration", () => {
       /concurrency:\s+group: deploy-production-platform\s+cancel-in-progress: false/,
     );
     expect(afc).toMatch(/concurrency:\s+group: deploy-production-afc\s+cancel-in-progress: false/);
+  });
+
+  it("#1801: production deploys wait for the release-approval job on production-release", () => {
+    const gateStart = deployProdYml.search(/^  release-approval:\r?$/m);
+    const platformStart = deployProdYml.search(/^  deploy:\r?$/m);
+    expect(gateStart).toBeGreaterThan(-1);
+    expect(gateStart).toBeLessThan(platformStart);
+    const gate = deployProdYml.slice(gateStart, platformStart);
+    expect(gate).toMatch(/^    needs: quality$/m);
+    expect(gate).toMatch(/^    environment: production-release$/m);
+    // The gate job holds no secrets: it exists only for the environment's required reviewers.
+    expect(gate).not.toMatch(/secrets\./);
   });
 
   it("includes the AFC deployment steps in deploy-production.yml", () => {
