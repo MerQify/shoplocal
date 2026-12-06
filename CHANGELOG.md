@@ -15,6 +15,11 @@ every branch merges.
   violations show in the browser console without blocking anything. Spec:
   `specs/2026-11-27-storefront-security/`.
 
+- **ADR-010 proposed: where a dedicated client cell runs (#1495)**, `specs/decisions/ADR-010-client-cell-account-placement.md`, status `draft` (proposed), nothing decided.
+  - **Why.** On 2026-11-10 `staging.aheedfoodcentre.co.uk` returned Cloudflare 524 because the Cloudflare for SaaS origin named the wrong Worker. SaaS routing needs three settings in two accounts to agree. Production's AFC routing is behind staging and has to be rebuilt at promotion anyway.
+  - **What.** Compares keeping the AFC cell in the Merqify account behind SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that holds its zone, rejects moving the client's zone, and outlines a migration and rollback for the move. It states that the same day's memory kills, CPU time and hanging requests are application problems that neither option fixes.
+  - **Next.** The owner decides. The AFC production promotion has since happened, so the choice now applies at the switch of Aheed's deploys to `MerQify/aheedfoodcentre`; a 6 Dec 2026 note in the record says so.
+
 - **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
   `release-approval` job on the `production-release` environment (required reviewers: sriahead,
   merqifyhub; deploys from `main` only). Both `deploy` and `deploy-afc` wait for it, so a merge
@@ -1261,6 +1266,7 @@ every branch merges.
   - **Guard.** A new `postbuild` script, `scripts/check-client-syntax.ts`, parses every built client file with `acorn` (new exact-pinned devDependency, 8.18.0). It fails the build on syntax Safari 15.4 cannot parse. It runs on every `npm run build`, so on both deploys too. Run against the production chunks from before the fix, it reports the static block in `3794-d7cddff008311ab3.js`. `tests/browser-support.test.ts` pins the targets, the hook and the parser.
   - **Floor: Safari / iOS 15.4.** The stylesheet's cascade layers and Next's `structuredClone` both need it. An iPhone 6s updates to iOS 15.8. Recorded in `specs/tech-stack.md`, `docs/developer-portal/runtime-pitfalls.md` and `CLAUDE.md`.
   - **Not in this change.** The "Not Secure" warning is the merqify.com Cloudflare zone serving plain HTTP without redirecting (Always Use HTTPS off; minimum TLS 1.0). That is an owner action tracked in `#1445`.
+  - **Post-ship docs.** `docs/developer-portal/env-setup.md` has a "Sanity check: old iPhones / Safari 15.4 compatibility" guide. The roadmap records the staging merge. The deprecated `X-XSS-Protection: 1; mode=block` header found during the investigation is tracked as `#1447`.
 - **Checkout no longer offers slots that have started or start too soon** (issue `#1441`, spec `specs/2026-11-06-slot-booking-cutoff/`).
   - Each store now has a **Booking cut-off (minutes)** setting at `/staff/fulfilment`, defaulting to 60. It is stored in the new column `VendorConfig.slotBookingCutoffMinutes`, added by the hand-authored migration `20261106120000_slot_booking_cutoff` (`#895`).
   - A slot can be booked only if it starts more than the cut-off from now, in the store's time zone. The check is `lib/slot-cutoff.ts` `isSlotBookable`.
