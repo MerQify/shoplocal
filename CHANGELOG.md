@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **ADR-010 proposed: where a dedicated client cell runs (#1495)**, `specs/decisions/ADR-010-client-cell-account-placement.md`, status `draft` (proposed), nothing decided.
+  - **Why.** On 2026-11-10 `staging.aheedfoodcentre.co.uk` returned Cloudflare 524 because the Cloudflare for SaaS origin named the wrong Worker. SaaS routing needs three settings in two accounts to agree. Production's AFC routing is behind staging and has to be rebuilt at promotion anyway.
+  - **What.** Compares keeping the AFC cell in the Merqify account behind SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that holds its zone, rejects moving the client's zone, and outlines a migration and rollback for the move. It states that the same day's memory kills, CPU time and hanging requests are application problems that neither option fixes.
+  - **Next.** The owner decides. The AFC production promotion has since happened, so the choice now applies at the switch of Aheed's deploys to `MerQify/aheedfoodcentre`; a 6 Dec 2026 note in the record says so.
+
 - **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
   `release-approval` job on the `production-release` environment (required reviewers: sriahead,
   merqifyhub; deploys from `main` only). Both `deploy` and `deploy-afc` wait for it, so a merge
