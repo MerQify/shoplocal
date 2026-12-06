@@ -67,21 +67,45 @@ async function main() {
     process.exit(1);
   }
 
-  // Naming the host is what makes the target impossible to get wrong by accident — dev and staging
-  // share one reference branch and production has its own, and two env files have agreed on the
-  // wrong project here before.
-  const host = connectionString.match(/@([^/?]+)/)?.[1] ?? "unknown";
   const required = (process.env.UK_LOCATION_REF_POSTCODE_AREAS ?? "")
     .split(",")
     .map((area) => area.trim().toUpperCase())
     .filter((area) => area !== "")
     .sort();
 
-  console.log(`reference coverage check -> ${host} (from ${envFile})`);
+  console.log(`reference coverage check (from ${envFile})`);
   console.log(`configured areas: ${required.join(", ") || "(none)"}`);
 
+  // #1123: the direct URL is what the sync writes through; the pooled URL is what the Worker reads.
+  // They may name different endpoints (a pooled replica is a legitimate runtime target), so each is
+  // checked on its own — checking only the direct one says nothing about what customers are served.
+  const targets: Array<{ role: string; url: string }> = [{ role: "direct", url: connectionString }];
+  const pooled = process.env.UK_LOCATION_REF_DATABASE_URL;
+  if (pooled) targets.push({ role: "pooled", url: pooled });
+
+  const problems: string[] = [];
+  for (const target of targets) {
+    const found = await checkDatabase(target.role, target.url, required);
+    problems.push(...found.map((problem) => `${target.role}: ${problem}`));
+  }
+  report(problems);
+}
+
+async function checkDatabase(
+  role: string,
+  connectionString: string,
+  required: string[],
+): Promise<string[]> {
+  // Naming the host is what makes the target impossible to get wrong by accident — two env files
+  // have agreed on the wrong project here before.
+  const host = connectionString.match(/@([^/?]+)/)?.[1] ?? "unknown";
   const sql = neon(connectionString);
   const problems: string[] = [];
+
+  const [{ in_recovery: inRecovery }] = (await sql.query(
+    "select pg_is_in_recovery() as in_recovery",
+  )) as Array<{ in_recovery: boolean }>;
+  console.log(`\n=== ${role} -> ${host} (${inRecovery ? "replica" : "primary"}) ===`);
 
   const tables = (await sql.query(
     "select table_name from information_schema.tables where table_schema = 'public' order by table_name",
@@ -95,8 +119,7 @@ async function main() {
     // crashed on — but it is never a pass.
     problems.push(`reference schema not applied: missing ${missingTables.join(", ")}`);
     console.log(`\nSchema not applied — run \`npm run ref:migrate\` against this database.`);
-    report(problems);
-    return;
+    return problems;
   }
 
   const postcodes = (await sql.query(
@@ -217,7 +240,7 @@ async function main() {
     }
   }
 
-  report(problems);
+  return problems;
 }
 
 function report(problems: string[]): void {

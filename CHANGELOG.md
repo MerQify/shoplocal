@@ -6,8 +6,144 @@ every branch merges.
 
 ## [Unreleased]
 
-- Reserve authentication attempts atomically and trial a stricter script policy on staging (#1769).
+- **Sign-in throttling holds under simultaneous requests (#1769).** Each source gets at most five
+  sign-in attempts a minute per store, reserved under row locks in one transaction, so parallel
+  requests can no longer slip past the count. Email sign-in also has a short per-account backoff
+  (ten attempts in five minutes across all sources); the account is keyed by an HMAC of store and
+  email, so no address is stored. The caller IP now comes only from `cf-connecting-ip`.
+  Staging hosts also send a report-only script policy (`Content-Security-Policy-Report-Only`), so
+  violations show in the browser console without blocking anything. Spec:
+  `specs/2026-11-27-storefront-security/`.
 
+- **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
+  `release-approval` job on the `production-release` environment (required reviewers: sriahead,
+  merqifyhub; deploys from `main` only). Both `deploy` and `deploy-afc` wait for it, so a merge
+  to `main` no longer reaches the platform or the Aheed cell until someone approves the run.
+  Rejecting the job skips both deploys. The nightly jobs keep the `production` environment and are
+  not gated. Workflow-only; no application change.
+
+- **Tests: the assistant-launcher test no longer times out locally (#1796).** It loads the
+  help assistant's code before it starts, so its 5-second limit measures opening and closing
+  the assistant rather than vitest's first compile of that code. Test-only. Spec:
+  `specs/2026-11-30-assistant-launcher-test-warmup/`.
+
+- **Docs: roadmap change-log rows for `#1123`** and its promotion (PR #1794), so `sdd:audit` stays
+  clean, and the post-ship sanity check in `env-setup.md`.
+
+- **Reference database: the monthly sync refuses a read-only write target (#1123).**
+  - `.github/workflows/sync-reference-data.yml` now runs
+    `scripts/check-reference-write-target.ts` before it migrates or imports. It stops the run with
+    a clear message when `UK_LOCATION_REF_DIRECT_URL` is a `-pooler` host or names a read replica.
+    Before this, a replica passed every month in which neither dataset changed, because the sync
+    then writes nothing, and would have failed only when real data arrived.
+  - `scripts/verify-reference-coverage.ts` checks the direct URL (what the sync writes) and the
+    pooled URL (what the live site reads) separately, each labelled `primary` or `replica`.
+    Before, it checked only the direct one.
+  - The deploy workflows' "Generate Prisma clients" steps no longer read
+    `secrets.UK_LOCATION_REF_DATABASE_URL`, which exists in no GitHub environment and was blank.
+    They pass the direct secret for both, as the sync workflow does. No build change.
+  - `env-setup.md` documents the guard and the new non-production reference branch
+    `stagin-dev`, which `.env`, `.dev.vars` and `secrets/merqify-staging.vars` now use.
+  - Spec: `specs/2026-11-30-reference-write-guard/`.
+
+- **Docs: roadmap change-log rows for `#1786` and `#1788`** and their promotion (PR #1791), so
+  `sdd:audit` stays clean, and a post-ship sanity check in the staff guide's Catalogue section.
+
+- **Staff products: filters open in a window, and the table uses the full width (#1788).**
+  - The left filter sidebar and its "Show filter sidebar — Filters hidden to maximise table space"
+    bar are gone from `/staff/products`. A **Filters** button in the Quick views row, with the count
+    of filters on, opens the same filter form in a window like the image quick view: **Apply
+    filters**, **Cancel** or Escape, and **Clear all**. Nothing else about filtering, links or
+    paging changes.
+  - A line beside the button lists what is applied, by name ("Category: Rice & Grains · Search:
+    “rice”"), with **Clear all**.
+  - The thumbnail column header now reads **Image**.
+  - The `staff_products_filters_collapsed` browser preference is no longer used.
+  - **Phones:** the page no longer lays out wider than the screen. A screen-reader label inside
+    the table was anchored outside its scroll box and stretched a 390 px phone to 932 px, so the
+    Filters window and the image quick view opened off-screen. Those windows (and the bulk
+    confirm and price windows) now open as a bottom sheet sized to the visible screen, the page
+    behind stops scrolling, and the bulk bar wraps.
+  - Spec: `specs/2026-11-29-staff-products-filters-modal/`.
+
+- **Staff products: photo review, bulk prices, and a check before every bulk change (#1786).**
+  - **Photo column and quick view.** Each row on `/staff/products` shows its main photo, or "No
+    photo", with a "Needs review" strip on unchecked ones. Clicking it opens the photo large. From
+    there staff can:
+    - **Approve** the photo;
+    - **choose another from the library**;
+    - **generate one with AI**. Only a store admin can press "Use this image"; a staff account's
+      picture waits in the library for approval.
+  - **"Image needs review" quick view** lists the photos still to check, such as the AI images
+    added on 2026-11-29.
+  - **Change prices** for the ticked items or for every item matching the filters, up to 2,000.
+    The price can be set, raised or lowered by an amount in £, or raised or lowered by a percentage
+    rounded to the penny.
+    - A preview shows every current → new price before anything is saved.
+    - It warns about items on offer, in a multibuy, a promotion or a bundle. It says "offer ends"
+      where the was-price will be removed, and "no longer a saving" for a multibuy.
+    - Items that would reach £0 are skipped.
+    - Nothing is saved if a price changed after the preview.
+    - The unit price for sorting is recomputed from the new price.
+  - **Every sticky-bar change now asks first.** Stock counts, the low-stock alert, and labels and
+    visibility show each product's current → new value before Apply. Cancel changes nothing.
+
+- **Image prompts: "Baby Chicken" no longer blocked by the safety filter (#1783).** The rewording
+  kept the word "baby" ("fresh raw dressed whole baby poultry"), which the 8007 filter refuses.
+  "Baby" before meat or poultry now becomes "small"; baby corn, spinach and potatoes keep it. When
+  the filter still refuses, staff see a plain message instead of the API's JSON body.
+  - **Category fallback.** If the product's own wording is refused, product generation retries
+    with a prompt for its category and no product name ("food photography of Chicken products"),
+    so the product still gets a representative photo.
+
+- **Image prompts: the gaps left by #1777 and #1779 are closed (#1781).**
+  - **No more "no food" on food.** Products that the keyword lists missed, such as dal, ghee,
+    plantain, tahini and Weetabix, fell into a "general" bucket whose guardrails said "no food".
+    The food vocabulary now covers those staples. Anything still unplaced gets new
+    `GENERAL_PROMPT_GUARDRAILS`, which never say "no food".
+  - **Bundles and banners get the same treatment as products.** Bundle names and every item name,
+    and banner subjects and headlines, are reworded for the safety filter. Their guardrails follow
+    what is pictured, so "Medium Chicken" no longer reaches the model raw, and electronics bundles
+    are not called "appetising".
+  - **Heads are allowed where the goods have one** (lamb head, whole fish). A dressed whole chicken
+    is still pictured without one.
+  - **More rewording, and safer rewording.**
+    - **Added:** chicken wings, legs, feet and offal; whole birds and bird-only names (quail, duck,
+      poussin, turkey…); goat → goat meat.
+    - **Fixed:** sweetcorn niblets, moringa drumsticks and fruit or prawn cocktail are no longer
+      turned into poultry or a "party".
+    - **Idempotent:** the rewording is now idempotent; it used to rewrite its own drumsticks
+      output.
+  - **The 8007 retry** now runs only when rewording changes the prompt, and never sends a doubled
+    prompt.
+
+- **Domain-specific commercial photography prompts and anti-live-animal guardrails (#1779).**
+  - **Commercial Photography Steering (`detectPhotographyDomain`):** Added domain detection in `lib/ai-image-prompts.ts` classifying products into Food/Grocery (`"Commercial food photography of..."`), Electronics/Tech (`"Commercial electronic goods photography of..."`), Household/Cleaning (`"Commercial household goods photography of..."`), Health/Beauty (`"Commercial health and beauty product photography of..."`), and General Studio (`"Commercial studio product photography of..."`) based on category name, product description, and product name.
+  - **Culinary Dressed Cut Sanitization:** Refined `sanitizePromptForSafety` to convert butchery terms to explicit dressed cuts ready to cook (e.g., `baby chicken` -> `fresh raw dressed whole baby poultry ready to cook`, `chicken breasts` -> `fresh raw poultry fillets ready to cook`), eliminating trigger phrases like `"cornish game hens"` and `"on butcher block"` that caused diffusion models to render live farm birds standing on chopping boards.
+  - **Strict Negative Exclusions:** Appended domain-specific guardrails to all product studio prompts (`FOOD_PROMPT_GUARDRAILS` / `NON_FOOD_PROMPT_GUARDRAILS`) explicitly enforcing `"No live animals, strictly no living birds, no feathers, no heads, no people, no hands"` and restricting food imagery to goods ready to cook or in retail packaging.
+  - **Pipeline and Script Updates:** Extended `PipelineOptions` in `lib/product-image-pipeline.ts` to accept `categoryName` and `description`, and updated `scripts/generate-product-images-ai.ts` to pass category and description to `buildProductStudioPrompt`.
+
+
+- **AI image generation NSFW false-positive disambiguation and automatic retry (#1777).**
+  - **Butchery Cuts Sanitization (`sanitizePromptForSafety`):** Added pre-prompt sanitization in `lib/ai-image-prompts.ts` mapping collision-prone anatomical cuts (`chicken breasts`, `chicken thighs`, `baby chicken`, `drumsticks`, `cocktail sausages`, `pork butt`) to safe culinary synonyms, preventing Cloudflare Workers AI false-positive NSFW filter blocks (error 8007) while preserving non-butchery grocery products and non-food vendor items untouched.
+  - **Vendor-Neutral Commercial Studio Prompting (`buildProductStudioPrompt`):** Replaced hardcoded "food photography" assumptions with category-aware commercial packshots (`Studio product photograph of [Sanitized Product], [Category], clean plain white background, professional commercial lighting, crisp focus, centered, 4k`).
+  - **Automatic Transparent Filter Recovery:** Updated `getImageGenerationService().generateImage` in `lib/image-generation.ts` to intercept HTTP 400 code 8007 responses and immediately retry with sanitized prompt before failing.
+  - **UI and Pipeline Integration:** Pre-populated sanitized prompts in `/staff/image-library` (`components/staff/ImageAiGeneratorPanel.tsx`), `lib/product-image-pipeline.ts`, and batch generation CLI tools (`scripts/generate-product-images-ai.ts`, `scripts/backfill-visual-assets.ts`). Unit tested in `tests/image-prompt-safety.test.ts`.
+
+- **Docs: roadmap change-log rows for `#1771` and `#1773`** and their promotion (PR #1775), so
+  `sdd:audit` stays clean after the promotion.
+- **The repository now carries a proprietary licence (#1773).** `MerQify/shoplocal` stays public
+  until it earns revenue, so a root `LICENSE` now states it plainly: all rights reserved, © 2026
+  Srikanth Gedela, trading as MerQify; viewing on GitHub is allowed, and anything else needs written
+  permission. Third-party dependencies keep their own licences and client material belongs to its
+  owners. `package.json` gains `"license": "UNLICENSED"` and `README.md` a "Licence" section. No
+  behaviour change.
+- **Repository references now name `MerQify/shoplocal` (#1771).** This repository moved from
+  `sriahead/merqify` to the MerQify organisation on 2026-11-27, and the Image Hub to
+  `MerQify/image-hub`. The staff pricing dashboard's issue links, the docs site's repository link,
+  two code comments and the current developer-portal and spec docs now name the new home. The
+  operator runbook records the old names, which redirect and must never be recreated. Dated specs,
+  the roadmap change log and this file keep the old names as a record. No behaviour change.
 - **Docs: backfilled the SDD record for 2026-11-21 to 2026-11-26.** `npm run sdd:audit` reported 34
   gaps on `staging`, because these slices shipped without a final Document pass. `specs/roadmap.md`
   gains 16 change-log rows covering 22 slice folders and the nine promotions PR #1710 to PR #1766

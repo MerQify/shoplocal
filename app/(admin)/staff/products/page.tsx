@@ -51,6 +51,11 @@ import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { BackfillImagesButton } from "@/components/staff/BackfillImagesButton";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
+import { ProductImageQuickView } from "@/components/staff/ProductImageQuickView";
+import { BulkPriceLauncher } from "@/components/staff/BulkPriceLauncher";
+import { getEnv } from "@/lib/config";
+import { composePublicUrl } from "@/lib/storage";
+import { PRODUCT_IMAGE_SOURCE_LABELS } from "@/lib/product-image";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 
 // Reads the session and this vendor's live catalogue — must render per-request.
@@ -184,6 +189,11 @@ export default async function StaffProductsPage({
     brandId: query.brandId,
   });
 
+  // #1786 R1 — thumbnails, composed here from relative keys (ADR-003), never stored as URLs.
+  const cdnBaseUrl = getEnv().CDN_BASE_URL ?? "";
+  // #1786 R11 — "all items matching the current filters" is re-resolved server side from this.
+  const filterQuery = staffProductsHref(query).split("?")[1] ?? "";
+
   const isFiltered =
     query.search !== null ||
     query.status !== PRODUCT_STATUS_ALL ||
@@ -201,6 +211,35 @@ export default async function StaffProductsPage({
   if (query.stockFilter !== STOCK_ALL) activeFilterCount++;
   if (query.needsFilter !== NEEDS_ALL) activeFilterCount++;
   if (query.search) activeFilterCount++;
+
+  // #1788 R6 — what is applied, in words, beside the Filters button. Sort and per page are not filters.
+  const appliedFilters: string[] = [];
+  if (query.status !== PRODUCT_STATUS_ALL) {
+    appliedFilters.push(`Status: ${query.status === "active" ? "Active" : "Archived"}`);
+  }
+  if (query.category !== CATEGORY_ALL) {
+    const category = categories.find((c) => c.id === query.category);
+    if (category) appliedFilters.push(`Category: ${category.name}`);
+  }
+  if (query.brand === BRAND_NONE) appliedFilters.push("Brand: No brand");
+  else if (query.brand !== BRAND_ALL) {
+    const brand = brands.find((b) => b.id === query.brand);
+    if (brand) appliedFilters.push(`Brand: ${brand.name}`);
+  }
+  if (query.restriction) {
+    appliedFilters.push(
+      `Restriction: ${
+        query.restriction === "any"
+          ? "Restricted"
+          : query.restriction === "none"
+            ? "Not restricted"
+            : RESTRICTION_LABELS[query.restriction]
+      }`,
+    );
+  }
+  if (query.stockMode) appliedFilters.push(`Stock: ${STOCK_MODE_LABELS[query.stockMode]}`);
+  if (query.needs) appliedFilters.push(`Needs attention: ${NEEDS_LABELS[query.needs]}`);
+  if (query.search) appliedFilters.push(`Search: “${query.search}”`);
 
   return (
     <PageContainer width="wide">
@@ -276,6 +315,9 @@ export default async function StaffProductsPage({
             </div>
           </details>
 
+          {/* #1786 R11 — bulk price rules without selecting first */}
+          <BulkPriceLauncher filteredTotal={total} filterQuery={filterQuery} />
+
           {/* Create Product CTA */}
           <Link
             href="/staff/products/new"
@@ -287,7 +329,7 @@ export default async function StaffProductsPage({
         </div>
       </header>
 
-      {/* Main Two-Column Layout: Sidebar Filters + Products Main Area */}
+      {/* #1788 — full-width product area; the filters open in a dialog */}
       <ProductCatalogLayout
         activeFilterCount={activeFilterCount}
         isFiltered={isFiltered}
@@ -563,7 +605,21 @@ export default async function StaffProductsPage({
                   );
                 })}
               </div>
-              <FilterToggleBtn />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {appliedFilters.length > 0 && (
+                  <p className="text-primary-muted">
+                    <span className="sr-only">Applied filters: </span>
+                    {appliedFilters.join(" · ")}{" "}
+                    <Link
+                      href="/staff/products"
+                      className="ml-1 font-semibold text-action hover:underline"
+                    >
+                      Clear all
+                    </Link>
+                  </p>
+                )}
+                <FilterToggleBtn />
+              </div>
             </div>
           </div>
 
@@ -600,12 +656,19 @@ export default async function StaffProductsPage({
             </div>
           ) : (
             <div className="rounded-2xl border border-black/10 bg-white shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
+              {/* #1788 — `relative` makes this scroller the containing block of the table's
+                  absolutely positioned `sr-only` labels. Without it they anchor to <body>, sit past
+                  the table's right edge, and widen a phone's layout to the table's width, which
+                  pushes every fixed dialog off-screen. */}
+              <div className="relative overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead className="border-b border-black/10 bg-surface-muted/40 text-[11px] font-bold uppercase tracking-wider text-primary-muted">
                     <tr>
                       <th scope="col" className="w-10 px-4 py-3 text-center">
                         <SelectAllHeaderCheckbox />
+                      </th>
+                      <th scope="col" className="w-16 px-2 py-3">
+                        Image
                       </th>
                       <th scope="col" className="px-4 py-3 min-w-[220px]">
                         Product
@@ -659,12 +722,30 @@ export default async function StaffProductsPage({
                             />
                           </td>
 
+                          {/* #1786 R1–R3 — thumbnail and quick view */}
+                          <td className="px-2 py-3 align-middle">
+                            <ProductImageQuickView
+                              productId={product.id}
+                              productName={product.name}
+                              categoryName={product.categoryName}
+                              imageUrl={
+                                product.primaryImage
+                                  ? composePublicUrl(cdnBaseUrl, product.primaryImage.storageKey)
+                                  : null
+                              }
+                              sourceLabel={
+                                product.primaryImage
+                                  ? PRODUCT_IMAGE_SOURCE_LABELS[product.primaryImage.source]
+                                  : null
+                              }
+                              needsReview={product.imageNeedsReview}
+                              isStoreAdmin={isStoreAdmin}
+                            />
+                          </td>
+
                           {/* Product Identification & Details */}
                           <td className="px-4 py-3 align-middle">
                             <div className="flex items-center gap-3">
-                              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-primary-muted border border-black/5 font-semibold text-xs uppercase">
-                                {product.name.slice(0, 2)}
-                              </div>
                               <div className="min-w-0 flex-1">
                                 <Link
                                   href={`/staff/products/${product.id}`}
@@ -878,6 +959,8 @@ export default async function StaffProductsPage({
           lowStockDefault={lowStockDefault}
           isStoreAdmin={isStoreAdmin}
           products={items}
+          filterQuery={filterQuery}
+          filteredTotal={total}
         />
       )}
     </PageContainer>

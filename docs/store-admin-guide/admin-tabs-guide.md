@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.30.0"
-updated: 2026-11-22
+version: "2.31.0"
+updated: 2026-11-29
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -18,7 +18,7 @@ Pages accessible to both staff and admins — such as Products, Categories, Bran
 Promotions, Live Inventory & Availability, Orders, Enquiries & Inbox, Search dictionary moderation,
 and the Runbook — are described in the Staff Daily Operations Playbook rather than repeated here.
 You can open all of those as well (generating new AI proposals within Search dictionary remains an
-admin-only capability).
+admin-only capability). On **Products**, only a store admin can press **Use this image** to make a picture generated in the photo quick view the main photo; a staff account's picture waits in the image library for you to approve.
 
 The menu is grouped. You see six groups beside **Overview**: **Orders & Fulfilment**,
 **Catalogue**, **Offers & Loyalty**, **Customers & Content**, **Store setup** and

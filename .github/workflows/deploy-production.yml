@@ -17,8 +17,20 @@ jobs:
     with:
       kms_blocking: false
 
-  deploy:
+  # Release gate: neither cell deploys until a reviewer approves this job. `production-release`
+  # holds no secrets; it exists only for its required reviewers (sriahead, merqifyhub) and its
+  # main-only deployment branch policy. The deploy jobs keep `environment: production` for their
+  # secrets, which leaves the nightly jobs that also use `production` ungated, so they don't stall.
+  # Rejecting this job skips both deploys and changes nothing in production.
+  release-approval:
     needs: quality
+    runs-on: ubuntu-latest
+    environment: production-release
+    steps:
+      - run: echo "Production release of ${{ github.sha }} approved"
+
+  deploy:
+    needs: [quality, release-approval]
     runs-on: ubuntu-latest
     # #1509 — runs for the same Worker set QUEUE rather than overlap. Two merges a minute apart once ran
     # two deploys of one Worker at the same moment; the second's `wrangler secret put` failed because the
@@ -27,11 +39,9 @@ jobs:
     concurrency:
       group: deploy-production-platform
       cancel-in-progress: false
-    # NOTE: no approval gate is enforced on this environment. GitHub's reviewer-protection
-    # feature needs a paid plan for private repos and was rejected with a 422 on this repo's
-    # current plan, so `environment: production` here selects the production secret set and
-    # nothing more. PR review discipline is the real gate. (This comment previously asserted
-    # an approval gate that was never actually configured; corrected in P9.2.)
+    # `environment: production` selects the production secret set and nothing more: it has no
+    # reviewers, because the nightly jobs share it. The approval gate is `release-approval` above
+    # (environment `production-release`), possible since the repo became public.
     environment: production
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +65,7 @@ jobs:
       # to exist for the schema to parse.
       - name: Generate Prisma clients
         env:
-          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DATABASE_URL }}
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
           UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
         run: npm run db:generate
 
@@ -133,7 +143,7 @@ jobs:
   # cell's failure blocks the other. Order inside the job is unchanged: build BEFORE migrating (#434),
   # migrate before the route check (#1198), app Worker before its scheduler and inbound-email Workers.
   deploy-afc:
-    needs: quality
+    needs: [quality, release-approval]
     runs-on: ubuntu-latest
     # #1509 — same queueing as `deploy`, in the cell's OWN group, so the two cells still run in parallel.
     concurrency:
@@ -149,7 +159,7 @@ jobs:
       # Same as `deploy`: both Prisma clients from the schema files; no database is contacted.
       - name: Generate Prisma clients
         env:
-          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DATABASE_URL }}
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
           UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
         run: npm run db:generate
 

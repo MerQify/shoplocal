@@ -20,6 +20,12 @@ import {
   type StockMode,
 } from "@/lib/cart-rules";
 import { restrictedEnableError } from "@/lib/product-restriction";
+import {
+  applyPriceRule,
+  keepsOriginalPrice,
+  MAX_BULK_PRICE_ITEMS,
+  type PriceRule,
+} from "@/lib/bulk-price";
 import { restockDayFromStored } from "@/lib/restock";
 import { calendarDayToUtcMidnight } from "@/lib/local-datetime";
 import { CANDIDATE_QUERY_LIMIT, type ListCandidate } from "@/lib/shopping-list";
@@ -2464,6 +2470,13 @@ export interface AdminProductListRow extends AdminProductRow {
   isGlutenFree: boolean;
   isFeatured: boolean;
   allowsCustomNote: boolean;
+  /** #1786 R1 — the primary image, or null when the product has none. */
+  primaryImage: {
+    id: string;
+    storageKey: string;
+    alt: string;
+    source: ProductImageSource;
+  } | null;
 }
 
 export interface AdminProductNumberedPage {
@@ -2517,18 +2530,55 @@ function adminProductSearchWhere(search: string | null | undefined): Prisma.Prod
  * lib/low-stock.ts's isLowStock.
  */
 function adminNeedsWhere(
-  needs: "price" | "ready" | "image" | "low" | undefined,
+  needs: "price" | "ready" | "image" | "review" | "low" | undefined,
   lowStockThreshold: () => Prisma.FieldRef<"Inventory", "Int">,
 ): Prisma.ProductWhereInput {
   if (needs === "price") return { basePrice: { lte: 0 } };
   if (needs === "ready") return { isActive: false, basePrice: { gt: 0 }, restriction: null };
   if (needs === "image") return { images: { none: {} } };
+  // #1786 R8 — the AI/third-party image worklist the quick view reviews.
+  if (needs === "review") return { imageNeedsReview: true };
   if (needs === "low") {
     return {
       inventory: { stockMode: "TRACKED", quantity: { gt: 0, lte: lowStockThreshold() } },
     };
   }
   return {};
+}
+
+/** The /staff/products filters, as listProductsForAdminPage and the bulk price preview take them. */
+export interface AdminProductFilters {
+  search?: string | null;
+  isActive?: boolean;
+  categoryIds?: readonly string[];
+  restriction?: "any" | "none" | ProductRestriction;
+  stockMode?: StockMode;
+  needs?: "price" | "ready" | "image" | "review" | "low";
+  /** #1572 — undefined is no filter, null is "no brand". */
+  brandId?: string | null;
+}
+
+/**
+ * The list's `where`, shared so "all items matching the current filters" (#1786 R12) selects
+ * exactly the rows the list shows — never a second, drifting copy of the filter logic.
+ */
+function adminProductFilterWhere(
+  prisma: Db,
+  vendorId: string,
+  f: AdminProductFilters,
+): Prisma.ProductWhereInput {
+  return combineWhere(
+    { vendorId },
+    f.isActive === undefined ? undefined : { isActive: f.isActive },
+    f.categoryIds && f.categoryIds.length > 0
+      ? { categoryId: { in: [...f.categoryIds] } }
+      : undefined,
+    restrictionWhere(f.restriction),
+    stockModeWhere(f.stockMode),
+    adminNeedsWhere(f.needs, () => prisma.inventory.fields.lowStockThreshold),
+    f.brandId === undefined ? undefined : { brandId: f.brandId },
+    adminProductSearchWhere(f.search),
+  );
 }
 
 /**
@@ -2554,38 +2604,15 @@ export async function listProductsForAdminPage(
     page,
     perPage,
     sort,
-    search,
-    isActive,
-    categoryIds,
-    restriction,
-    stockMode,
-    needs,
-    brandId,
-  }: {
+    ...filters
+  }: AdminProductFilters & {
     page: number;
     perPage: number;
     sort: "newest" | "name" | "brand" | "price-asc" | "price-desc";
-    search?: string | null;
-    isActive?: boolean;
-    categoryIds?: readonly string[];
-    restriction?: "any" | "none" | ProductRestriction;
-    stockMode?: StockMode;
-    needs?: "price" | "ready" | "image" | "low";
-    /** #1572 — undefined is no filter, null is "no brand". */
-    brandId?: string | null;
   },
 ): Promise<AdminProductNumberedPage> {
   const take = Math.min(Math.max(1, Math.trunc(perPage) || 25), 100);
-  const where = combineWhere(
-    { vendorId },
-    isActive === undefined ? undefined : { isActive },
-    categoryIds && categoryIds.length > 0 ? { categoryId: { in: [...categoryIds] } } : undefined,
-    restrictionWhere(restriction),
-    stockModeWhere(stockMode),
-    adminNeedsWhere(needs, () => prisma.inventory.fields.lowStockThreshold),
-    brandId === undefined ? undefined : { brandId },
-    adminProductSearchWhere(search),
-  );
+  const where = adminProductFilterWhere(prisma, vendorId, filters);
 
   const total = await prisma.product.count({ where });
   const pageCount = Math.max(1, Math.ceil(total / take));
@@ -2620,11 +2647,18 @@ export async function listProductsForAdminPage(
       isGlutenFree: true,
       isFeatured: true,
       allowsCustomNote: true,
+      // #1786 R1 — the thumbnail and quick view.
+      images: {
+        where: { isPrimary: true },
+        take: 1,
+        select: { id: true, storageKey: true, alt: true, source: true },
+      },
     },
   });
 
   return {
     items: rows.map((row) => ({
+      primaryImage: row.images[0] ?? null,
       id: row.id,
       slug: row.slug,
       name: row.name,
@@ -3660,6 +3694,202 @@ export async function bulkSetInventoryQuantities(
   );
 }
 
+/** #1786 R12a — why a price change deserves a second look on this item. Never blocks Apply. */
+export type BulkPriceWarning =
+  | { kind: "OFFER"; originalPrice: number; ends: boolean }
+  | { kind: "MULTIBUY"; groupQuantity: number; groupPricePence: number; noLongerSaving: boolean }
+  | { kind: "PROMOTION"; headline: string }
+  | { kind: "BUNDLE"; name: string };
+
+export interface BulkPricePreviewItem {
+  productId: string;
+  name: string;
+  currentPence: number;
+  /** null when the rule cannot apply to this item; `skipReason` says why. */
+  newPence: number | null;
+  skipReason: string | null;
+  warnings: BulkPriceWarning[];
+}
+
+export type BulkPriceTarget =
+  | { kind: "SELECTED"; productIds: readonly string[] }
+  | { kind: "FILTERED"; filters: AdminProductFilters };
+
+export type BulkPricePreview =
+  | { ok: true; total: number; items: BulkPricePreviewItem[] }
+  | { ok: false; error: string; total?: number };
+
+/**
+ * #1786 R12 — what a bulk price rule would do. Reads only; writes nothing. FILTERED re-resolves the
+ * rows from the list's own `where` (adminProductFilterWhere), so the preview covers exactly what the
+ * list shows. Over MAX_BULK_PRICE_ITEMS is refused without reading the rows.
+ */
+export async function previewBulkPriceChange(
+  prisma: Db,
+  vendorId: string,
+  rule: PriceRule,
+  target: BulkPriceTarget,
+  now: Date = new Date(),
+): Promise<BulkPricePreview> {
+  const where: Prisma.ProductWhereInput =
+    target.kind === "SELECTED"
+      ? { vendorId, id: { in: [...new Set(target.productIds)] } }
+      : adminProductFilterWhere(prisma, vendorId, target.filters);
+
+  const total = await prisma.product.count({ where });
+  if (total === 0) return { ok: false, error: "No items to change.", total };
+  if (total > MAX_BULK_PRICE_ITEMS) {
+    return { ok: false, error: "Narrow the filters to 2,000 items or fewer.", total };
+  }
+
+  const rows = await prisma.product.findMany({
+    where,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      basePrice: true,
+      originalPrice: true,
+      priceTier: {
+        select: { groupQuantity: true, groupPricePence: true, isActive: true },
+      },
+      promotions: {
+        where: {
+          isActive: true,
+          AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+            { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+          ],
+        },
+        select: { headline: true },
+      },
+      bundleItems: {
+        where: { bundle: { isActive: true } },
+        select: { bundle: { select: { name: true } } },
+      },
+    },
+  });
+
+  const items = rows.map((row): BulkPricePreviewItem => {
+    const result = applyPriceRule(row.basePrice, rule);
+    const newPence = result.ok ? result.newPence : null;
+    const warnings: BulkPriceWarning[] = [];
+    if (row.originalPrice !== null) {
+      warnings.push({
+        kind: "OFFER",
+        originalPrice: row.originalPrice,
+        ends: newPence !== null && !keepsOriginalPrice(row.originalPrice, newPence),
+      });
+    }
+    if (row.priceTier?.isActive) {
+      warnings.push({
+        kind: "MULTIBUY",
+        groupQuantity: row.priceTier.groupQuantity,
+        groupPricePence: row.priceTier.groupPricePence,
+        noLongerSaving:
+          newPence !== null &&
+          newPence * row.priceTier.groupQuantity <= row.priceTier.groupPricePence,
+      });
+    }
+    for (const p of row.promotions) warnings.push({ kind: "PROMOTION", headline: p.headline });
+    for (const b of row.bundleItems) warnings.push({ kind: "BUNDLE", name: b.bundle.name });
+    return {
+      productId: row.id,
+      name: row.name,
+      currentPence: row.basePrice,
+      newPence,
+      skipReason: result.ok ? null : result.reason,
+      warnings,
+    };
+  });
+  return { ok: true, total, items };
+}
+
+export type BulkPriceApplyResult =
+  { ok: true; updated: number; skipped: number } | { ok: false; error: string };
+
+export const BULK_PRICE_STALE_ERROR = "Prices changed since the preview — preview again.";
+
+/**
+ * #1786 R13–R15 — apply a previewed price rule in ONE interactive transaction (`getPrismaWs()`
+ * only — CLAUDE.md, Database). Each new price is recomputed from the database value, never taken
+ * from the client. If any item's current price differs from what the preview showed, or it is no
+ * longer this vendor's, NOTHING is written. Items the rule cannot take (a result ≤ £0) are skipped,
+ * as the preview listed them. Price tiers, promotions and bundles are never touched.
+ */
+export async function bulkSetProductPrices(
+  prismaWs: DbWs,
+  vendorId: string,
+  rule: PriceRule,
+  items: readonly { productId: string; expectedPence: number }[],
+): Promise<BulkPriceApplyResult> {
+  if (items.length === 0) return { ok: false, error: "No items to change." };
+  if (items.length > MAX_BULK_PRICE_ITEMS) {
+    return { ok: false, error: "Narrow the filters to 2,000 items or fewer." };
+  }
+  const expected = new Map(items.map((i) => [i.productId, i.expectedPence]));
+
+  return prismaWs.$transaction(
+    async (tx) => {
+      const rows = await tx.product.findMany({
+        where: { vendorId, id: { in: [...expected.keys()] } },
+        select: {
+          id: true,
+          basePrice: true,
+          originalPrice: true,
+          netContentAmount: true,
+          netContentUnit: true,
+          manuallyEditedFields: true,
+        },
+      });
+      if (rows.length !== expected.size || rows.some((r) => expected.get(r.id) !== r.basePrice)) {
+        return { ok: false as const, error: BULK_PRICE_STALE_ERROR };
+      }
+
+      let updated = 0;
+      let skipped = 0;
+      const now = new Date();
+      for (const row of rows) {
+        const result = applyPriceRule(row.basePrice, rule);
+        if (!result.ok) {
+          skipped += 1;
+          continue;
+        }
+        if (result.newPence === row.basePrice) {
+          // Nothing to write; still counts as applied, the way the preview showed it.
+          updated += 1;
+          continue;
+        }
+        const fieldSet = new Set(row.manuallyEditedFields || []);
+        fieldSet.add("basePrice");
+        await tx.product.update({
+          where: { id: row.id },
+          data: {
+            basePrice: result.newPence,
+            // Same derivation as updateProductForVendor, from this write's own price.
+            unitPricePencePerBaseUnit: deriveUnitPricePenceForSort(
+              result.newPence,
+              row.netContentAmount !== null && row.netContentUnit !== null
+                ? { amount: row.netContentAmount, unit: row.netContentUnit }
+                : null,
+            ),
+            originalPrice: keepsOriginalPrice(row.originalPrice, result.newPence)
+              ? row.originalPrice
+              : null,
+            isManuallyEdited: true,
+            manuallyEditedFields: Array.from(fieldSet),
+            lastManualEditAt: now,
+          },
+        });
+        updated += 1;
+      }
+      return { ok: true as const, updated, skipped };
+    },
+    // Up to 2,000 single-row updates over one socket.
+    { timeout: 120_000, maxWait: 10_000 },
+  );
+}
+
 /**
  * Bulk updates the lowStockThreshold for selected products (#1753).
  * Operates within a transaction using DbWs. Scopes strictly to vendorId.
@@ -3898,7 +4128,7 @@ export interface FindTargetProductsForImageOptions {
   isActive?: boolean;
   restriction?: "any" | "none" | ProductRestriction;
   stockMode?: StockMode;
-  needs?: "price" | "ready" | "image" | "low";
+  needs?: "price" | "ready" | "image" | "review" | "low";
   brandId?: string | null;
   search?: string | null;
   limit?: number;

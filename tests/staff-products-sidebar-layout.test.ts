@@ -16,18 +16,27 @@ describe("Staff products sidebar filter layout and sticky action bar", () => {
     );
   });
 
-  it("renders ProductCatalogLayout with collapsible sidebar and responsive main table", () => {
+  it("renders ProductCatalogLayout full width with the filters in a dialog (#1788 R1, R7, R8)", () => {
     expect(pageSource).toContain("<ProductCatalogLayout");
     expect(pageSource).toContain("activeFilterCount={activeFilterCount}");
     expect(pageSource).toContain("<FilterToggleBtn />");
-    expect(layoutSource).toContain("<aside");
-    expect(layoutSource).toContain("<main");
-    expect(layoutSource).toContain("staff_products_filters_collapsed");
-    expect(layoutSource).toContain("panel-left-close");
-    expect(layoutSource).toContain("panel-left-open");
+    expect(layoutSource).not.toContain("<aside");
+    expect(layoutSource).not.toContain("Filters hidden to maximise table space");
+    expect(layoutSource).not.toContain("Show filter sidebar");
+    expect(layoutSource).not.toContain("staff_products_filters_collapsed");
+    expect(layoutSource).not.toContain("localStorage");
+    expect(layoutSource).toContain('role="dialog"');
+    expect(pageSource).toMatch(/<th scope="col" className="w-16 px-2 py-3">\s*Image\s*<\/th>/);
   });
 
-  it("houses all 8 filter dimensions within the sidebar form", () => {
+  it("keeps the table's sr-only labels inside its scroller so a phone is not widened (#1788)", () => {
+    // Without `relative`, absolutely positioned sr-only labels anchor to <body> past the table's
+    // right edge; a 390px phone was laid out 932px wide and every fixed dialog opened off-screen.
+    expect(pageSource).toContain('<div className="relative overflow-x-auto">');
+    expect(pageSource).not.toContain('<div className="overflow-x-auto">');
+  });
+
+  it("houses all 8 filter dimensions within the filters dialog form", () => {
     // Status
     expect(pageSource).toContain('name="status"');
     // Category
