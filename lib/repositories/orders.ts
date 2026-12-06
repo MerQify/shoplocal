@@ -14,6 +14,7 @@ import {
   type DeliveryRules,
 } from "@/lib/order-totals";
 import { CHECKOUT_SESSION_TTL_MS, getPaymentService } from "@/lib/payments";
+import { normalizeCaughtError, recordErrorEvent } from "@/lib/repositories/error-events";
 import { PURCHASABILITY_SELECT, purchasableQuantity } from "@/lib/cart-rules";
 import {
   buildStaffTimeline,
@@ -24,9 +25,12 @@ import {
   STAFF_QUEUE_STATUSES,
   type OrderStatusValue,
   type StaffTimelineEntry,
+  type StatusEventInput,
   type TimelineEntry,
 } from "@/lib/order-status";
 import { Prisma } from "@prisma/client";
+import type { CancellationMessage, CancellationReason } from "@prisma/client/wasm";
+import type { CancellationNotice } from "@/lib/order-notifications/next-step";
 import {
   awardReferralBonusPoints,
   earnPoints,
@@ -52,6 +56,15 @@ import { listActiveTiersForProducts } from "@/lib/repositories/product-tiers";
 import { NOTE_ACCEPTANCE_SELECT, productAcceptsNote } from "@/lib/custom-note";
 import { slotLabel } from "@/lib/order-notifications/slot";
 import { isSlotBookable } from "@/lib/slot-cutoff";
+import { CLOSED_DAY_MESSAGE, effectiveDayHours, slotFitsOverride } from "@/lib/slot-closure";
+import {
+  markRecoveredInTransaction,
+  type RecoveryTx,
+} from "@/lib/repositories/abandoned-checkouts";
+import {
+  UNPAID_CHECKOUT_STATUS_LABEL,
+  type CancellationOriginValue,
+} from "@/lib/cancellation-origin";
 
 /**
  * Order read/write path (P3b, #96) — the ONLY DB access for orders. Pages,
@@ -77,7 +90,9 @@ export class CheckoutError extends Error {
       | "PAYMENT_PROVIDER_FAILED"
       | "DISCOUNT_CODE"
       | "SLOT_FULL"
-      | "SLOT_CLOSED",
+      | "SLOT_CLOSED"
+      | "STORE_CLOSED"
+      | "BELOW_PAYMENT_MINIMUM",
     message: string,
     /**
      * #988 — why a `DISCOUNT_CODE` refusal happened, so the caller can tell an unknown code (which
@@ -130,6 +145,11 @@ export interface PlaceOrderInput {
    *  action so this stays free of request context (P3b R9a). */
   returnOrigin: string;
   fulfilmentMethod: "DELIVERY" | "COLLECTION";
+  /**
+   * Optional application / platform context identifier (e.g. "ShopLocal", "Merqify Club",
+   * "Merqify Services", "Merqify Bookings", etc.). Defaults to "ShopLocal".
+   */
+  applicationContext?: string;
 }
 
 export interface PlacedOrder {
@@ -159,6 +179,24 @@ const PENDING_PROVIDER = "pending";
 const CURRENCY = "GBP";
 
 /**
+ * #1691 — a staff cancellation's customer-facing choices, stored on its CANCELLED status event.
+ * `customerMessage` is non-null only for `CUSTOM` with text (the action trims and nulls it).
+ */
+export interface CancellationChoices {
+  reason: CancellationReason;
+  message: CancellationMessage;
+  customerMessage: string | null;
+}
+
+/** #1690 R2 — the refusal for a total the payment provider will not charge. */
+export function belowPaymentMinimumMessage(minimumMinor: number, currency: string): string {
+  const amount = new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(
+    minimumMinor / 100,
+  );
+  return `Card payments need a total of at least ${amount}.`;
+}
+
+/**
  * Creates an order from a cart, atomically.
  *
  * Everything happens in ONE interactive transaction: decrement stock → create
@@ -182,11 +220,39 @@ export async function placeOrder(
 
   const created = await prisma.$transaction(
     async (tx) => {
+      // #1605 — a dated closure / changed-hours override (#1060), read for the order's day. The slot
+      // list applies the same rules (`lib/slot-closure.ts`), so a grid loaded before staff saved the
+      // closure, or a direct server-action call, cannot book the day either.
+      // #1615 — with no dated entry, that weekday's usual hours govern, by the same rules.
+      const dated = input.fulfilmentDate
+        ? await tx.vendorHoursOverride.findUnique({
+            where: { vendorId_date: { vendorId, date: input.fulfilmentDate } },
+          })
+        : null;
+      const weekly =
+        input.fulfilmentDate && !dated
+          ? await tx.vendorWeeklyHours.findUnique({
+              where: {
+                vendorId_dayOfWeek: { vendorId, dayOfWeek: input.fulfilmentDate.getUTCDay() },
+              },
+            })
+          : null;
+      const override = effectiveDayHours(dated, weekly);
+      if (override?.closed) {
+        throw new CheckoutError("STORE_CLOSED", CLOSED_DAY_MESSAGE);
+      }
+
       if (input.fulfilmentSlotId && input.fulfilmentDate) {
         const slot = await tx.vendorFulfilmentSlot.findUnique({
           where: { id: input.fulfilmentSlotId },
         });
         const config = await tx.vendorConfig.findUnique({ where: { vendorId } });
+        if (slot && !slotFitsOverride(input.fulfilmentMethod, slot, override)) {
+          throw new CheckoutError(
+            "SLOT_CLOSED",
+            "That time slot can no longer be booked. Please choose another.",
+          );
+        }
         if (slot && config) {
           // #1441 — the same rule the slot list applies, checked again here: a grid loaded before
           // the cut-off passed, or a direct server-action call, must not book a closed slot.
@@ -462,6 +528,18 @@ export async function placeOrder(
         input.fulfilmentMethod,
       );
 
+      // #1690 R2 — the provider refuses a session below its minimum (Stripe: 30p in GBP), and
+      // before this every such attempt created an order only to cancel it with a misleading
+      // "couldn't reach our payment provider". Thrown inside the transaction, so the stock,
+      // points and code claims above roll back with it and no row survives.
+      const paymentMinimum = payments.minimumAmount?.(CURRENCY) ?? null;
+      if (paymentMinimum !== null && totals.totalPence < paymentMinimum) {
+        throw new CheckoutError(
+          "BELOW_PAYMENT_MINIMUM",
+          belowPaymentMinimumMessage(paymentMinimum, CURRENCY),
+        );
+      }
+
       const vatBreakdown = computeVatBreakdown(
         lines.map((l) => ({
           unitPricePence: l.unitPricePence,
@@ -607,6 +685,20 @@ export async function placeOrder(
       // submit safe (the second finds CART_EMPTY).
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
 
+      // Dynamic vendor branding & configurable platform branding terminology (#1585)
+      const vendor = tx.vendor
+        ? await tx.vendor.findUnique({
+            where: { id: vendorId },
+            select: {
+              name: true,
+              branding: { select: { name: true } },
+              config: { select: { platformBrandingTerminology: true } },
+            },
+          })
+        : null;
+      const vendorDisplayName = vendor?.branding?.name?.trim() || vendor?.name?.trim() || undefined;
+      const brandingTerminology = vendor?.config?.platformBrandingTerminology?.trim() || undefined;
+
       return {
         orderId: order.id,
         orderNumber: order.orderNumber,
@@ -616,6 +708,8 @@ export async function placeOrder(
         createdAt: order.createdAt,
         totalPence: totals.totalPence,
         currency: CURRENCY,
+        vendorDisplayName,
+        brandingTerminology,
       };
     },
     {
@@ -635,6 +729,9 @@ export async function placeOrder(
       amountPence: created.totalPence,
       currency: created.currency,
       vendorId,
+      vendorName: created.vendorDisplayName,
+      brandingTerminology: created.brandingTerminology,
+      applicationContext: input.applicationContext ?? "ShopLocal",
       returnOrigin: input.returnOrigin,
       confirmationToken: created.confirmationToken,
       // #1324 — anchored on the stored createdAt, never on this call's clock, so
@@ -654,11 +751,33 @@ export async function placeOrder(
       confirmationToken: created.confirmationToken,
     };
   } catch (error) {
+    // #1690 R5/R6 — say WHY. The shopper still gets the safe message below, but Stripe's own
+    // status and body (no secret in either) were thrown away here, so a refusal such as
+    // `amount_too_small` was invisible in the logs and in ErrorEvent. Recording can never change
+    // the outcome: a failed write is swallowed, and the compensation below runs regardless.
+    const { message, stack } = normalizeCaughtError(error);
+    const logged = `[payments] createPayment failed for order ${created.orderNumber}: ${message}`;
+    console.error(logged);
+    try {
+      await recordErrorEvent(prisma, {
+        message: logged,
+        stack,
+        digest: null,
+        path: "/checkout",
+        method: "POST",
+        routerKind: "App Router",
+        routeType: "action",
+      });
+    } catch {
+      // Logged above already; an ErrorEvent outage must not replace PAYMENT_PROVIDER_FAILED.
+    }
+
     const cancelled = await releaseOrder(
       prisma,
       vendorId,
       created.orderId,
       "Payment provider unavailable; order cancelled and stock released.",
+      "PROVIDER_UNAVAILABLE",
     );
     // The message below tells the shopper to try again, so the basket they were
     // about to buy has to still exist (P7.5a, #234). The transaction above
@@ -700,6 +819,8 @@ async function releaseOrder(
   vendorId: string,
   orderId: string,
   note: string,
+  // #1730 — required, so no future release path can leave the reason unrecorded.
+  origin: CancellationOriginValue,
   binding?: { provider: string; providerReference: string },
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
@@ -765,7 +886,7 @@ async function releaseOrder(
 
     await tx.payment.updateMany({ where: { orderId }, data: { status: "FAILED" } });
     await tx.orderStatusEvent.create({
-      data: { orderId, vendorId, status: "CANCELLED", note },
+      data: { orderId, vendorId, status: "CANCELLED", note, cancellationOrigin: origin },
     });
 
     // Give back any points this checkout was holding. Only a REDEEM is ever
@@ -848,7 +969,16 @@ async function restoreCartFromOrder(
 const ORDER_TRACKER_SELECT = {
   fulfilmentDate: true,
   fulfilmentSlot: { select: { startTime: true, endTime: true } },
-  statusEvents: { select: { status: true, createdAt: true } },
+  // #1691 — the cancellation choices ride along for the CANCELLED wording; `note` still never does.
+  statusEvents: {
+    select: {
+      status: true,
+      createdAt: true,
+      cancellationReason: true,
+      cancellationMessage: true,
+      customerMessage: true,
+    },
+  },
 } as const;
 
 const ORDER_PROVENANCE_SELECT = {
@@ -880,6 +1010,8 @@ export function toProvenance(row: {
 export interface OrderSummary {
   orderNumber: string;
   status: string;
+  /** #1730 — cancelled and never paid; pages word it "Payment not completed", not "Cancelled". */
+  neverPaid: boolean;
   fulfilmentMethod: "DELIVERY" | "COLLECTION";
   createdAt: Date;
   subtotalPence: number;
@@ -958,6 +1090,10 @@ export interface OrderListItem {
    * cannot be missed by someone packing from the list; the note text stays on the detail page.
    */
   hasItemNotes: boolean;
+  /** #1730 — cancelled and never paid (`isUnpaidCheckout`). */
+  neverPaid: boolean;
+  /** #1730 — the latest CANCELLED event's origin; null when none is recorded or not cancelled. */
+  cancellationOrigin: string | null;
 }
 
 export interface OrderListPage {
@@ -968,6 +1104,8 @@ export interface OrderListPage {
 /** An owned order plus its customer-facing timeline (P4a, #122). */
 export interface OrderDetail extends OrderSummary {
   timeline: TimelineEntry[];
+  /** #1691 — the latest staff cancellation's choices, or null; picks the CANCELLED wording. */
+  cancellation: CancellationNotice | null;
   /** #1435 — `Friday 6 November, 10:00–12:00`, or null without a slot. */
   slotLabel: string | null;
 }
@@ -984,6 +1122,8 @@ export interface OrderDetail extends OrderSummary {
 export interface StaffOrderDetail extends OrderSummary {
   buyerEmail: string | null;
   timeline: StaffTimelineEntry[];
+  /** #1730 — the latest CANCELLED event's origin; null when none is recorded or not cancelled. */
+  cancellationOrigin: string | null;
 }
 
 /** Filter for the staff dashboard's list (P6a, #158). */
@@ -992,9 +1132,60 @@ export interface StaffOrderFilter {
   statuses: readonly OrderStatusValue[];
   /** Case-insensitive substring over order number and buyer email; null = no search. */
   search: string | null;
+  /** #1730 — include unpaid checkouts (`UNPAID_CHECKOUT_WHERE`); hidden by default. */
+  includeUnpaid: boolean;
 }
 
 const ORDER_PREVIEW_ITEMS = 3;
+
+/**
+ * #1730 — an UNPAID CHECKOUT: an order that was cancelled and never paid for. The one definition
+ * every list uses (`listOrdersForUser`, `staffOrderWhere`), alongside `isUnpaidCheckout` for rows
+ * already loaded.
+ *
+ * Read from `Payment`, a fact, not from `OrderStatusEvent.cancellationOrigin`, a reason: it works for
+ * historical orders whose reason was never recorded, and it cannot hide an order the customer paid
+ * for. `releaseOrder` only cancels `PENDING_PAYMENT` and marks the payment FAILED; the staff cancel
+ * (`cancelConfirmedOrder`) leaves a SUCCEEDED payment alone, and a refund makes it REFUNDED.
+ * An order with no `Payment` row at all (provider unreachable at placement) matches too.
+ */
+const PAID_PAYMENT_STATUSES: ("SUCCEEDED" | "REFUNDED")[] = ["SUCCEEDED", "REFUNDED"];
+
+export const UNPAID_CHECKOUT_WHERE = {
+  status: "CANCELLED",
+  NOT: { payment: { is: { status: { in: PAID_PAYMENT_STATUSES } } } },
+} satisfies Prisma.OrderWhereInput;
+
+export function isUnpaidCheckout(
+  status: string,
+  paymentStatus: string | null | undefined,
+): boolean {
+  return status === "CANCELLED" && !PAID_PAYMENT_STATUSES.includes(paymentStatus as "SUCCEEDED");
+}
+
+/** The latest CANCELLED event's origin, or null (none recorded, or not cancelled). */
+function latestCancellationOrigin(
+  events: { status: string; createdAt: Date; cancellationOrigin: string | null }[],
+): string | null {
+  let latest: { createdAt: Date; cancellationOrigin: string | null } | null = null;
+  for (const event of events) {
+    if (event.status !== "CANCELLED") continue;
+    if (!latest || event.createdAt > latest.createdAt) latest = event;
+  }
+  return latest?.cancellationOrigin ?? null;
+}
+
+/**
+ * #1730 R8 — a customer never sees "Cancelled" for a checkout they never paid for: the CANCELLED
+ * timeline entry reads "Payment not completed" instead. Paid-then-cancelled orders are untouched.
+ */
+function customerTimeline(events: StatusEventInput[], neverPaid: boolean): TimelineEntry[] {
+  const timeline = buildTimeline(events);
+  if (!neverPaid) return timeline;
+  return timeline.map((entry) =>
+    entry.status === "CANCELLED" ? { ...entry, label: UNPAID_CHECKOUT_STATUS_LABEL } : entry,
+  );
+}
 
 /**
  * The columns both order lists need. Shared so the customer history (P4a) and
@@ -1015,6 +1206,12 @@ const ORDER_LIST_SELECT = {
     select: { productName: true, quantity: true, customNote: true },
     orderBy: { productName: "asc" },
   },
+  // #1730 — what `neverPaid` and the staff origin label are derived from.
+  payment: { select: { status: true } },
+  statusEvents: {
+    where: { status: "CANCELLED" },
+    select: { status: true, createdAt: true, cancellationOrigin: true },
+  },
 } as const;
 
 type OrderListRow = {
@@ -1027,6 +1224,8 @@ type OrderListRow = {
   isExpress: boolean;
   targetFulfilmentTime: Date | null;
   items: { productName: string; quantity: number; customNote: string | null }[];
+  payment: { status: string } | null;
+  statusEvents: { status: string; createdAt: Date; cancellationOrigin: string | null }[];
 };
 
 /**
@@ -1051,6 +1250,8 @@ function toOrderListPage(rows: OrderListRow[], take: number): OrderListPage {
       isExpress: order.isExpress,
       targetFulfilmentTime: order.targetFulfilmentTime,
       hasItemNotes: order.items.some((item) => item.customNote !== null),
+      neverPaid: isUnpaidCheckout(order.status, order.payment?.status),
+      cancellationOrigin: latestCancellationOrigin(order.statusEvents),
     })),
     nextCursor: hasMore ? page[page.length - 1].id : null,
   };
@@ -1072,6 +1273,8 @@ function staffOrderWhere(vendorId: string, filter: StaffOrderFilter) {
   return {
     vendorId,
     status: { in: [...filter.statuses] },
+    // #1730 — never-paid checkouts stay out of the queue unless asked for.
+    ...(filter.includeUnpaid ? {} : { NOT: UNPAID_CHECKOUT_WHERE }),
     ...(search
       ? {
           OR: [
@@ -1213,6 +1416,7 @@ export async function findOrderForViewer(
       },
       ...ORDER_PROVENANCE_SELECT,
       ...ORDER_TRACKER_SELECT,
+      payment: { select: { status: true } }, // #1730
     },
   });
   if (!order) return null;
@@ -1253,14 +1457,18 @@ export async function findOrderForViewer(
     fulfilmentDate,
     fulfilmentSlot,
     statusEvents,
+    payment,
     ...summary
   } = order;
+  const neverPaid = isUnpaidCheckout(summary.status, payment?.status);
   return {
     ...summary,
     ...toProvenance({ discountUse, loyaltyEntries }),
+    neverPaid,
     hasAccount: ownerId !== null,
     customerEmail: guestEmail ?? user?.email ?? null,
-    timeline: buildTimeline(statusEvents),
+    timeline: customerTimeline(statusEvents, neverPaid),
+    cancellation: latestCancellationNotice(statusEvents),
     slotLabel: slotLabel(fulfilmentDate, fulfilmentSlot),
   };
 }
@@ -1279,12 +1487,14 @@ export async function listOrdersForUser(
   // ONE query for the page: items arrive via a nested select, so ten orders
   // are ten rows of one result, not eleven round trips.
   //
-  // Deliberately NOT filtered by status. An abandoned PENDING_PAYMENT order
-  // and a CANCELLED one are both visible history — hiding them would leave a
-  // shopper wondering where their attempted order went.
+  // #1730 — unpaid checkouts are hidden. This reverses the earlier decision to show every
+  // attempted order: the owner judged that a checkout the shopper never paid for (pressed back,
+  // changed the basket, let the payment link expire) is not an order they cancelled, and listing
+  // it as "Cancelled" misled them. PENDING_PAYMENT orders stay visible — the shopper may still be
+  // paying — and so does every paid order, including one staff later cancelled.
   const rows = await runKeysetPage(keysetCursorArgs(cursor), (pageArgs) =>
     prisma.order.findMany({
-      where: { vendorId, userId },
+      where: { vendorId, userId, NOT: UNPAID_CHECKOUT_WHERE },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: take + 1,
       ...pageArgs,
@@ -1341,6 +1551,7 @@ export async function findOrderForUser(
       },
       ...ORDER_PROVENANCE_SELECT,
       ...ORDER_TRACKER_SELECT,
+      payment: { select: { status: true } }, // #1730
     },
   });
   if (!order) return null;
@@ -1352,15 +1563,19 @@ export async function findOrderForUser(
     user,
     fulfilmentDate,
     fulfilmentSlot,
+    payment,
     ...summary
   } = order;
+  const neverPaid = isUnpaidCheckout(summary.status, payment?.status);
   return {
     ...summary,
     ...toProvenance({ discountUse, loyaltyEntries }),
+    neverPaid,
     // `userId` is in this method's WHERE, so a row here is always a member's.
     hasAccount: true,
     customerEmail: user?.email ?? null,
-    timeline: buildTimeline(statusEvents),
+    timeline: customerTimeline(statusEvents, neverPaid),
+    cancellation: latestCancellationNotice(statusEvents),
     slotLabel: slotLabel(fulfilmentDate, fulfilmentSlot),
   };
 }
@@ -1469,18 +1684,31 @@ export async function findOrderForStaff(
           createdAt: true,
           note: true,
           createdBy: { select: { name: true } },
+          cancellationOrigin: true, // #1730
         },
       },
       ...ORDER_PROVENANCE_SELECT,
+      payment: { select: { status: true } }, // #1730
     },
   });
   if (!order) return null;
 
-  const { statusEvents, guestEmail, user, userId, discountUse, loyaltyEntries, ...summary } = order;
+  const {
+    statusEvents,
+    guestEmail,
+    user,
+    userId,
+    discountUse,
+    loyaltyEntries,
+    payment,
+    ...summary
+  } = order;
   const buyerEmail = guestEmail ?? user?.email ?? null;
   return {
     ...summary,
     ...toProvenance({ discountUse, loyaltyEntries }),
+    neverPaid: isUnpaidCheckout(summary.status, payment?.status),
+    cancellationOrigin: latestCancellationOrigin(statusEvents),
     hasAccount: userId !== null,
     customerEmail: buyerEmail,
     buyerEmail,
@@ -1799,6 +2027,57 @@ export interface WebhookOrder {
    * to staff, never put in an owner message.
    */
   confirmationToken: string | null;
+  /**
+   * #1691 — the latest CANCELLED event's staff choices, for the cancellation email's wording. Null
+   * when the order has no such event or it predates #1691. Optional only so hand-built doubles
+   * that predate it still type-check; `findOrderForWebhook` always sets it.
+   */
+  cancellation?: CancellationNotice | null;
+}
+
+/** #1691 — the select both order readers use for the latest CANCELLED event's choices. */
+const LATEST_CANCELLATION_SELECT = {
+  where: { status: "CANCELLED" as const },
+  orderBy: { createdAt: "desc" as const },
+  take: 1,
+  select: { cancellationReason: true, cancellationMessage: true, customerMessage: true },
+};
+
+/** #1691 — the newest CANCELLED event's choices out of a whole timeline's events. */
+function latestCancellationNotice(
+  events:
+    | readonly {
+        status: string;
+        createdAt: Date;
+        cancellationReason: CancellationReason | null;
+        cancellationMessage: CancellationMessage | null;
+        customerMessage: string | null;
+      }[]
+    | undefined,
+): CancellationNotice | null {
+  const cancelled = (events ?? [])
+    .filter((event) => event.status === "CANCELLED")
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  return toCancellationNotice(cancelled);
+}
+
+function toCancellationNotice(
+  events:
+    | readonly {
+        cancellationReason: CancellationReason | null;
+        cancellationMessage: CancellationMessage | null;
+        customerMessage: string | null;
+      }[]
+    | undefined,
+): CancellationNotice | null {
+  // `?.`: hand-built client doubles in older tests return orders without the relation.
+  const latest = events?.[0];
+  if (!latest || latest.cancellationMessage === null) return null;
+  return {
+    reason: latest.cancellationReason,
+    message: latest.cancellationMessage,
+    customerMessage: latest.customerMessage,
+  };
 }
 
 /**
@@ -1843,15 +2122,18 @@ export async function findOrderForWebhook(
           vatPence: true,
         },
       },
+      statusEvents: LATEST_CANCELLATION_SELECT,
       ...ORDER_PROVENANCE_SELECT,
     },
   });
 
   if (!order) return null;
 
-  const { guestEmail, user, discountUse, loyaltyEntries, fulfilmentMethod, ...rest } = order;
+  const { guestEmail, user, discountUse, loyaltyEntries, fulfilmentMethod, statusEvents, ...rest } =
+    order;
   return {
     ...rest,
+    cancellation: toCancellationNotice(statusEvents),
     fulfilmentMethod: fulfilmentMethod as "DELIVERY" | "COLLECTION",
     ...toProvenance({ discountUse, loyaltyEntries }),
     buyerEmail: guestEmail ?? user?.email ?? null,
@@ -2052,6 +2334,17 @@ export async function confirmPayment(
       await awardReferralBonusPoints(tx, order.vendorId, referrerUserId, REFERRAL_REWARD_POINTS);
     }
 
+    // #1733 R22 — "Recovered": the paying customer's recent recovery email led here. Inside this
+    // transaction and behind the count===0 guard above, so a duplicate or delayed webhook (which
+    // confirms nothing) recovers nothing. The `in` guard keeps older test doubles working.
+    if ("checkoutRecovery" in tx && tx.checkoutRecovery) {
+      await markRecoveredInTransaction(tx as unknown as RecoveryTx, order.vendorId, {
+        orderId: order.id,
+        userId: order.userId,
+        now: new Date(),
+      });
+    }
+
     return { ok: true as const };
   });
 }
@@ -2078,13 +2371,14 @@ export async function failPayment(
   orderNumber: string,
   binding: PaymentBinding,
   reason: string,
+  origin: CancellationOriginValue,
 ): Promise<FailPaymentResult> {
   if (binding.providerReference === null) return { ok: false, reason: "unbindable" };
 
   const order = await findOrderForWebhook(prisma, orderNumber);
   if (!order) return { ok: false, reason: "not-found" };
 
-  const released = await releaseOrder(prisma, order.vendorId, order.id, reason, {
+  const released = await releaseOrder(prisma, order.vendorId, order.id, reason, origin, {
     provider: binding.provider,
     providerReference: binding.providerReference,
   });
@@ -2116,13 +2410,14 @@ export async function cancelUnpaidOrder(
   vendorId: string,
   orderNumber: string,
   reason: string,
+  origin: CancellationOriginValue,
 ): Promise<boolean> {
   const order = await prisma.order.findFirst({
     where: { orderNumber, vendorId },
     select: { id: true },
   });
   if (!order) return false;
-  return releaseOrder(prisma, vendorId, order.id, reason);
+  return releaseOrder(prisma, vendorId, order.id, reason, origin);
 }
 
 /**
@@ -2173,6 +2468,7 @@ export async function cancelConfirmedOrder(
   orderId: string,
   reason: string,
   actorUserId: string | null,
+  choices: CancellationChoices | null = null,
 ): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
@@ -2238,6 +2534,11 @@ export async function cancelConfirmedOrder(
         status: "CANCELLED",
         note: reason,
         createdByUserId: actorUserId,
+        cancellationOrigin: "STAFF", // #1730
+        // #1691 — what the customer is told; null leaves the original wording.
+        cancellationReason: choices?.reason ?? null,
+        cancellationMessage: choices?.message ?? null,
+        customerMessage: choices?.customerMessage ?? null,
       },
     });
 
@@ -2282,6 +2583,10 @@ export interface GuestLookupOrder {
   fulfilmentMethod: "DELIVERY" | "COLLECTION";
   slotLabel: string | null;
   timeline: TimelineEntry[];
+  /** #1691 — as `OrderDetail.cancellation`. */
+  cancellation: CancellationNotice | null;
+  /** #1730 — as `OrderSummary.neverPaid`. */
+  neverPaid: boolean;
 }
 
 /**
@@ -2312,15 +2617,20 @@ export async function findOrderForGuestLookup(
       items: { select: { productName: true, quantity: true, lineTotalPence: true } },
       fulfilmentMethod: true,
       ...ORDER_TRACKER_SELECT,
+      payment: { select: { status: true } }, // #1730
     },
   });
   if (!order) return null;
-  const { fulfilmentMethod, fulfilmentDate, fulfilmentSlot, statusEvents, ...rest } = order;
+  const { fulfilmentMethod, fulfilmentDate, fulfilmentSlot, statusEvents, payment, ...rest } =
+    order;
+  const neverPaid = isUnpaidCheckout(rest.status, payment?.status);
   return {
     ...rest,
+    neverPaid,
     fulfilmentMethod: fulfilmentMethod as "DELIVERY" | "COLLECTION",
     slotLabel: slotLabel(fulfilmentDate, fulfilmentSlot),
-    timeline: buildTimeline(statusEvents),
+    timeline: customerTimeline(statusEvents, neverPaid),
+    cancellation: latestCancellationNotice(statusEvents),
   };
 }
 

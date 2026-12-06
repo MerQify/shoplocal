@@ -20,34 +20,8 @@ import type {
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/icons/Icon";
-import {
-  IMAGE_CONTENT_TYPE,
-  IMAGE_QUALITY,
-  MAX_IMAGE_EDGE_PX,
-  fitWithinEdge,
-} from "@/lib/product-image";
-
-async function toWebp(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  try {
-    const { width, height } = fitWithinEdge(bitmap.width, bitmap.height, MAX_IMAGE_EDGE_PX);
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("This browser can't process images.");
-    context.drawImage(bitmap, 0, 0, width, height);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, IMAGE_CONTENT_TYPE, IMAGE_QUALITY),
-    );
-    if (!blob) throw new Error("This browser can't produce WebP images.");
-    return blob;
-  } finally {
-    bitmap.close();
-  }
-}
+import { IMAGE_CONTENT_TYPE, STORAGE_CACHE_CONTROL_IMMUTABLE } from "@/lib/product-image";
+import { convertToWebp } from "@/lib/webp-convert";
 
 export function PromotionForm({
   promotion,
@@ -66,7 +40,7 @@ export function PromotionForm({
     id: string;
     code: string;
     description: string | null;
-    kind?: "PERCENTAGE" | "FIXED_AMOUNT";
+    kind?: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
     value?: number;
   }[];
   currentImageUrl?: string | null;
@@ -108,8 +82,13 @@ export function PromotionForm({
 
   const [imageKey, setImageKey] = useState<string | null>(promotion?.imageKey ?? null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(currentImageUrl ?? null);
+  // #1535 — an AI banner stays flagged until someone approves, replaces or removes it.
+  const [imageNeedsReview, setImageNeedsReview] = useState<boolean>(
+    promotion?.imageNeedsReview ?? false,
+  );
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [generatingBanner, setGeneratingBanner] = useState(false);
   const [generatingAi, setGeneratingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [deleting, startDelete] = useTransition();
@@ -127,13 +106,16 @@ export function PromotionForm({
     }));
   }, [categories]);
 
-  // Filter eligible promotional products by selected department/sub-department
+  // Filter eligible promotional products by selected department/sub-department. The chosen
+  // product is always kept, so a department filter never blanks the saved choice.
   const filteredProducts = useMemo(() => {
     if (!selectedCategory) return products;
-    return products.filter(
+    const inScope = products.filter(
       (p) => p.categoryId === selectedCategory || p.category.parentId === selectedCategory,
     );
-  }, [products, selectedCategory]);
+    const chosen = products.find((p) => p.id === selectedProduct);
+    return chosen && !inScope.includes(chosen) ? [chosen, ...inScope] : inScope;
+  }, [products, selectedCategory, selectedProduct]);
 
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -143,7 +125,7 @@ export function PromotionForm({
     setUploadError(null);
 
     try {
-      const blob = await toWebp(file);
+      const blob = await convertToWebp(file);
       const ticketRes = await requestPromotionBannerUpload(blob.size);
       if (!ticketRes.ok) {
         throw new Error(ticketRes.error);
@@ -151,7 +133,10 @@ export function PromotionForm({
 
       const putRes = await fetch(ticketRes.value.url, {
         method: "PUT",
-        headers: { "content-type": IMAGE_CONTENT_TYPE },
+        headers: {
+          "content-type": IMAGE_CONTENT_TYPE,
+          "cache-control": STORAGE_CACHE_CONTROL_IMMUTABLE,
+        },
         body: blob,
       });
 
@@ -160,6 +145,7 @@ export function PromotionForm({
       }
 
       setImageKey(ticketRes.value.key);
+      setImageNeedsReview(false);
       setPreviewUrl(URL.createObjectURL(blob));
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to upload banner";
@@ -171,9 +157,79 @@ export function PromotionForm({
 
   function handleRemoveImage() {
     setImageKey(null);
+    setImageNeedsReview(false);
     setPreviewUrl(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
+    }
+  }
+
+  /**
+   * #1535 — a new banner photo only: the headline and copy stay as they are. Like an upload, the
+   * banner is saved with the rest of the form.
+   */
+  async function handleGenerateBanner() {
+    setGeneratingBanner(true);
+    setUploadError(null);
+    try {
+      const res = await fetch("/api/admin/promotions/banner-generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          headline,
+          categoryId: selectedCategory || null,
+          productId: targetType === "PRODUCT" ? selectedProduct || null : null,
+          bundleId: targetType === "BUNDLE" ? selectedBundle || null : null,
+        }),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        imageKey?: string;
+        imageUrl?: string | null;
+      };
+      if (!res.ok || !data.imageKey) {
+        throw new Error(data.error || `Banner generation failed (${res.status})`);
+      }
+
+      let finalKey = data.imageKey;
+      let finalUrl = data.imageUrl ?? null;
+
+      // #1630 — Convert AI image to optimal WebP format if it was generated as PNG
+      if (data.imageUrl && data.imageKey && data.imageKey.endsWith(".png")) {
+        try {
+          const imgRes = await fetch(data.imageUrl);
+          if (imgRes.ok) {
+            const pngBlob = await imgRes.blob();
+            const webpBlob = await convertToWebp(pngBlob);
+            const ticketRes = await requestPromotionBannerUpload(webpBlob.size);
+            if (ticketRes.ok) {
+              const putRes = await fetch(ticketRes.value.url, {
+                method: "PUT",
+                headers: {
+                  "content-type": IMAGE_CONTENT_TYPE,
+                  "cache-control": STORAGE_CACHE_CONTROL_IMMUTABLE,
+                },
+                body: webpBlob,
+              });
+              if (putRes.ok) {
+                finalKey = ticketRes.value.key;
+                finalUrl = URL.createObjectURL(webpBlob);
+              }
+            }
+          }
+        } catch {
+          // Gracefully fallback to the server-generated PNG if client conversion fails
+        }
+      }
+
+      setImageKey(finalKey);
+      setImageNeedsReview(true);
+      setPreviewUrl(finalUrl);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    } catch (err: unknown) {
+      setUploadError(err instanceof Error ? err.message : "Failed to generate a banner");
+    } finally {
+      setGeneratingBanner(false);
     }
   }
 
@@ -218,8 +274,40 @@ export function PromotionForm({
       setAltText(data.altText);
 
       if (data.imageKey && data.imageUrl) {
-        setImageKey(data.imageKey);
-        setPreviewUrl(data.imageUrl);
+        let finalKey = data.imageKey;
+        let finalUrl = data.imageUrl;
+
+        // #1630 — Convert AI image to optimal WebP format if it was generated as PNG
+        if (data.imageKey.endsWith(".png")) {
+          try {
+            const imgRes = await fetch(data.imageUrl);
+            if (imgRes.ok) {
+              const pngBlob = await imgRes.blob();
+              const webpBlob = await convertToWebp(pngBlob);
+              const ticketRes = await requestPromotionBannerUpload(webpBlob.size);
+              if (ticketRes.ok) {
+                const putRes = await fetch(ticketRes.value.url, {
+                  method: "PUT",
+                  headers: {
+                    "content-type": IMAGE_CONTENT_TYPE,
+                    "cache-control": STORAGE_CACHE_CONTROL_IMMUTABLE,
+                  },
+                  body: webpBlob,
+                });
+                if (putRes.ok) {
+                  finalKey = ticketRes.value.key;
+                  finalUrl = URL.createObjectURL(webpBlob);
+                }
+              }
+            }
+          } catch {
+            // Gracefully fallback to the server-generated PNG if client conversion fails
+          }
+        }
+
+        setImageKey(finalKey);
+        setImageNeedsReview(true);
+        setPreviewUrl(finalUrl);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to generate AI promotional content";
@@ -248,6 +336,11 @@ export function PromotionForm({
       <form action={action} className="space-y-6">
         {promotion?.id && <input type="hidden" name="id" value={promotion.id} />}
         <input type="hidden" name="imageKey" value={imageKey ?? ""} />
+        <input
+          type="hidden"
+          name="imageNeedsReview"
+          value={imageKey && imageNeedsReview ? "true" : "false"}
+        />
 
         {state.error && (
           <p
@@ -486,7 +579,7 @@ export function PromotionForm({
                       <option key={d.id} value={d.id}>
                         {d.code}
                         {d.kind && typeof d.value === "number"
-                          ? ` — ${d.kind === "PERCENTAGE" ? `${d.value / 100}% off` : `£${(d.value / 100).toFixed(2)} off`}`
+                          ? ` — ${d.kind === "FREE_DELIVERY" ? "Free delivery" : d.kind === "PERCENTAGE" ? `${d.value / 100}% off` : `£${(d.value / 100).toFixed(2)} off`}`
                           : ""}
                         {d.description ? ` (${d.description})` : ""}
                       </option>
@@ -553,6 +646,10 @@ export function PromotionForm({
                   errorId="promotion-form-error"
                 />
               </div>
+              <p className="-mt-2 text-xs text-primary-muted">
+                Leave both blank to run the promotion until you switch it off. Times are the
+                store&apos;s local time.
+              </p>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
@@ -730,7 +827,23 @@ export function PromotionForm({
                 </p>
               </div>
 
-              {previewUrl ? (
+              {imageKey && imageNeedsReview && (
+                <div className="rounded-xl border border-accent/30 bg-accent-tint p-4">
+                  <p className="mb-3 text-sm font-medium text-accent">
+                    This banner was generated by AI and needs review. Approve it, or replace or
+                    remove it. Then save.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setImageNeedsReview(false)}
+                    className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white transition hover:bg-accent-hover"
+                  >
+                    Approve banner
+                  </button>
+                </div>
+              )}
+
+              {previewUrl && (
                 <div className="space-y-3 pt-2">
                   <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-black/10 shadow-sm">
                     <img
@@ -742,27 +855,52 @@ export function PromotionForm({
                   <button
                     type="button"
                     onClick={handleRemoveImage}
-                    className="text-xs font-semibold text-danger hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-danger hover:underline"
                   >
+                    <Icon name="trash" className="h-3.5 w-3.5" />
                     Remove photo
                   </button>
                 </div>
-              ) : (
-                <div className="pt-2">
+              )}
+
+              <div className="space-y-2 pt-2">
+                <label
+                  htmlFor="promotion-banner-file"
+                  className="block text-sm font-semibold text-primary"
+                >
+                  {previewUrl ? "Replace photo" : "Upload a photo"}
+                </label>
+                <div className="flex flex-wrap items-center gap-3">
                   <input
+                    id="promotion-banner-file"
                     ref={fileInputRef}
                     type="file"
                     accept="image/*"
                     onChange={handleFileChange}
-                    disabled={uploading}
+                    disabled={uploading || generatingBanner}
                     className="block text-sm text-primary-muted file:mr-4 file:rounded-xl file:border-0 file:bg-primary file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-primary/90"
                   />
-                  {uploading && (
-                    <p className="mt-2 text-xs text-primary-muted">Uploading banner…</p>
-                  )}
-                  {uploadError && <p className="mt-2 text-xs text-danger">{uploadError}</p>}
+                  <button
+                    type="button"
+                    onClick={handleGenerateBanner}
+                    disabled={uploading || generatingBanner || generatingAi}
+                    className="inline-flex items-center gap-2 rounded-xl bg-action px-4 py-2 text-xs font-bold text-white hover:bg-action-hover disabled:opacity-50"
+                  >
+                    <Icon name="sparkles" className="h-4 w-4" />
+                    {generatingBanner
+                      ? "Generating…"
+                      : previewUrl
+                        ? "Regenerate banner with AI"
+                        : "Generate banner with AI"}
+                  </button>
                 </div>
-              )}
+                <p className="text-xs text-primary-muted">
+                  Makes a new photo only; your headline and text are left as they are. It counts
+                  against today&apos;s AI allowance.
+                </p>
+                {uploading && <p className="text-xs text-primary-muted">Uploading banner…</p>}
+                {uploadError && <p className="text-xs text-danger">{uploadError}</p>}
+              </div>
 
               <div>
                 <label htmlFor="altText" className="mb-1 block text-sm font-semibold text-primary">
@@ -787,7 +925,10 @@ export function PromotionForm({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div className="flex items-center gap-3">
-            <Button variant="primary" disabled={saving || uploading || deleting || generatingAi}>
+            <Button
+              variant="primary"
+              disabled={saving || uploading || deleting || generatingAi || generatingBanner}
+            >
               <Icon name="save" className="h-4 w-4 mr-1.5" />
               {saving ? "Saving…" : promotion ? "Save changes" : "Create promotion"}
             </Button>

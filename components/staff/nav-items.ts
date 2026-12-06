@@ -112,7 +112,7 @@ export const STAFF_NAV_GROUPS: readonly StaffNavGroup[] = [
       {
         href: "/staff/products/import",
         label: "Import stock file",
-        description: "Upload stock sheets to preview and import products and categories.",
+        description: "Upload a price or stock list, review each line, then apply.",
         icon: "upload",
         tier: "admin",
         tone: "action",
@@ -138,6 +138,14 @@ export const STAFF_NAV_GROUPS: readonly StaffNavGroup[] = [
         label: "Visual Asset Gallery",
         description: "Browse, preview, select, and manage all category images and UI icons.",
         icon: "sparkles",
+        tier: "staff",
+        tone: "accent",
+      },
+      {
+        href: "/staff/image-library",
+        label: "Image library",
+        description: "Shared product and category images: upload, review, and assign.",
+        icon: "image-up",
         tier: "staff",
         tone: "accent",
       },
@@ -215,6 +223,24 @@ export const STAFF_NAV_GROUPS: readonly StaffNavGroup[] = [
         label: "Customers",
         description: "Who buys from this store, what they spend, and their loyalty standing.",
         icon: "contact",
+        tier: "admin",
+        tone: "accent",
+      },
+      {
+        href: "/staff/abandoned-checkouts",
+        label: "Abandoned checkouts",
+        description:
+          "Checkouts that expired before payment, with one reminder email for opted-in customers.",
+        icon: "shopping-cart",
+        tier: "admin",
+        tone: "accent",
+      },
+      {
+        href: "/staff/email-templates",
+        label: "Email templates",
+        description:
+          "Edit the wording of the emails customers receive, with a live preview and a test send.",
+        icon: "mail",
         tier: "admin",
         tone: "accent",
       },

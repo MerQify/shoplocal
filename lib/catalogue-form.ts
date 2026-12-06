@@ -163,6 +163,53 @@ export const initialCatalogueState: CatalogueFormState = {
   saved: false,
 };
 
+export interface BulkLabelsAndVisibilityState {
+  status: "idle" | "ok" | "error";
+  message: string | null;
+}
+
+export const initialBulkLabelsAndVisibilityState: BulkLabelsAndVisibilityState = {
+  status: "idle",
+  message: null,
+};
+
+export type TriState = "keep" | "set-true" | "set-false";
+
+export const PRODUCT_LABEL_ATTRIBUTES = [
+  "isHalal",
+  "isFresh",
+  "isOrganic",
+  "isVegetarian",
+  "isGlutenFree",
+  "isFeatured",
+  "isActive",
+  "allowsCustomNote",
+] as const;
+
+export type ProductLabelAttribute = (typeof PRODUCT_LABEL_ATTRIBUTES)[number];
+
+export interface BulkLabelsAndVisibilityFields {
+  isHalal: TriState;
+  isFresh: TriState;
+  isOrganic: TriState;
+  isVegetarian: TriState;
+  isGlutenFree: TriState;
+  isFeatured: TriState;
+  isActive: TriState;
+  allowsCustomNote: TriState;
+}
+
+export const initialBulkLabelsAndVisibilityFields: BulkLabelsAndVisibilityFields = {
+  isHalal: "keep",
+  isFresh: "keep",
+  isOrganic: "keep",
+  isVegetarian: "keep",
+  isGlutenFree: "keep",
+  isFeatured: "keep",
+  isActive: "keep",
+  allowsCustomNote: "keep",
+};
+
 /** First and last code point of Unicode's Combining Diacritical Marks block. */
 const COMBINING_MARK_FIRST = 0x300;
 const COMBINING_MARK_LAST = 0x36f;
@@ -687,6 +734,8 @@ export const CATEGORY_FIELDS = [
 
 /** The shape of an `AdminCategoryRow` this module needs, so no repository
  *  module is pulled into the client bundle just for a type. */
+import { sortCategoryOptionGroups } from "@/lib/list-sorting";
+
 export interface CategoryOption {
   id: string;
   name: string;
@@ -736,6 +785,7 @@ export type CategoryOptionGroup = CategoryOptionGroupOf<CategoryOption>;
  */
 export function toCategoryOptionGroups<T extends CategoryOption>(
   categories: readonly T[],
+  options?: { sortAlphabetical?: boolean },
 ): CategoryOptionGroupOf<T>[] {
   const groups: CategoryOptionGroupOf<T>[] = [];
   const byParentId = new Map<string, CategoryOptionGroupOf<T>>();
@@ -754,5 +804,9 @@ export function toCategoryOptionGroups<T extends CategoryOption>(
     }
   }
 
-  return groups;
+  if (options?.sortAlphabetical === false) {
+    return groups;
+  }
+
+  return sortCategoryOptionGroups(groups);
 }

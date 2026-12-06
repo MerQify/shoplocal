@@ -5,6 +5,7 @@ import Link from "next/link";
 import { formatPrice } from "@/components/product/format-price";
 import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { composePublicUrl } from "@/lib/storage";
+import { promotionBundleTotalPence, promotionHref, promotionLabel } from "@/lib/promotion-cta";
 import { Icon } from "@/components/icons/Icon";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 
@@ -69,45 +70,21 @@ export function PromotionHero({
           const imageUrl =
             promo.imageKey && cdnBaseUrl ? composePublicUrl(cdnBaseUrl, promo.imageKey) : null;
 
-          // Compute destination link
-          let ctaHref = promo.linkUrl;
-          if (!ctaHref) {
-            if (promo.category) {
-              ctaHref = `/categories/${promo.category.slug}`;
-            } else if (promo.bundle) {
-              ctaHref = `/categories?bundle=${promo.bundle.slug}`;
-            } else {
-              ctaHref = "/categories";
-            }
-          }
+          // #1517 — destination, label and bundle price come from `lib/promotion-cta.ts`: a bundle
+          // promotion lands on `/bundles/<slug>` ("Buy This Offer"), priced with the multi-buy tier
+          // exactly as the bundle card and the cart do. (The old `/categories?bundle=<slug>` was read
+          // by no page at all.)
+          const ctaHref = promotionHref(promo);
+          const ctaLabel = promotionLabel(promo);
+          const bundleTotalPence = promotionBundleTotalPence(promo);
 
-          // Compute CTA label
-          let ctaLabel = promo.callToActionText;
-          if (!ctaLabel) {
-            if (promo.category) {
-              ctaLabel = `Shop ${promo.category.name}`;
-            } else if (promo.bundle) {
-              ctaLabel = "View Bundle";
-            } else if (promo.discountCode) {
-              ctaLabel = "Shop with Code";
-            } else {
-              ctaLabel = "Explore Offers";
-            }
-          }
-
-          // Bundle price computation if applicable
-          let bundleTotalPence: number | null = null;
-          if (promo.bundle?.items && promo.bundle.items.length > 0) {
-            bundleTotalPence = promo.bundle.items.reduce(
-              (acc, item) => acc + (item.product?.basePrice ?? 0) * item.quantity,
-              0,
-            );
-          }
-
+          // No `h-full` on the slide: a fixed height stops a flex item stretching, so when the
+          // hero is stacked (below `lg`) each slide was only as tall as its own copy and a short
+          // one left a bare band under its photo. Stretching makes every slide as tall as the track.
           return (
             <div
               key={promo.id}
-              className={`dept-panel relative flex h-full w-full shrink-0 flex-col justify-center overflow-hidden ${PANEL_TONES[index % PANEL_TONES.length]} p-6 md:p-10`}
+              className={`dept-panel relative flex w-full shrink-0 flex-col justify-center overflow-hidden ${PANEL_TONES[index % PANEL_TONES.length]} p-6 md:p-10`}
               role="group"
               aria-roledescription="slide"
               aria-label={`${index + 1} of ${count}`}
@@ -120,6 +97,8 @@ export function PromotionHero({
                     alt={promo.altText ?? promo.headline}
                     className="absolute inset-0 h-full w-full object-cover"
                     fallback={null}
+                    fetchPriority={index === 0 ? "high" : "auto"}
+                    loading={index === 0 ? "eager" : "lazy"}
                   />
                   <div
                     className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-black/20"
@@ -133,7 +112,7 @@ export function PromotionHero({
                 />
               )}
 
-              <div className="relative z-10 flex flex-col justify-between h-full max-w-lg text-white space-y-4">
+              <div className="relative z-10 flex flex-1 flex-col justify-between max-w-lg text-white space-y-4">
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {promo.badgeText ? (
@@ -194,40 +173,44 @@ export function PromotionHero({
                   </Link>
                 </div>
               </div>
-
-              {/* Pause / Resume Controls & Indicator Dots */}
-              {count >= 2 && (
-                <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChoiceMade(true);
-                      setPaused((prev) => !prev);
-                    }}
-                    aria-label={paused ? "Resume promotions rotation" : "Pause promotions rotation"}
-                    className="text-white/80 hover:text-white"
-                  >
-                    <Icon name={paused ? "play" : "pause"} className="h-3.5 w-3.5" />
-                  </button>
-                  <div className="flex gap-1.5">
-                    {promotions.map((_, dotIdx) => (
-                      <button
-                        key={dotIdx}
-                        type="button"
-                        onClick={() => setCurrent(dotIdx)}
-                        aria-label={`Go to promotion ${dotIdx + 1}`}
-                        className={`h-2 rounded-full transition-all ${
-                          dotIdx === current ? "w-4 bg-white" : "w-2 bg-white/40"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           );
         })}
       </div>
+
+      {/* Pause / Resume Controls & Indicator Dots - Outside slides so hidden slides never contain focusable controls */}
+      {count >= 2 && (
+        <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10">
+          <button
+            type="button"
+            onClick={() => {
+              setChoiceMade(true);
+              setPaused((prev) => !prev);
+            }}
+            aria-label={paused ? "Resume promotions rotation" : "Pause promotions rotation"}
+            className="flex items-center justify-center min-w-[24px] min-h-[24px] text-white/80 hover:text-white"
+          >
+            <Icon name={paused ? "play" : "pause"} className="h-3.5 w-3.5" />
+          </button>
+          <div className="flex items-center gap-0.5">
+            {promotions.map((_, dotIdx) => (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={() => setCurrent(dotIdx)}
+                aria-label={`Go to promotion ${dotIdx + 1}`}
+                className="flex items-center justify-center min-w-[24px] min-h-[24px] p-1"
+              >
+                <span
+                  className={`block h-2 rounded-full transition-all ${
+                    dotIdx === current ? "w-4 bg-white" : "w-2 bg-white/40"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

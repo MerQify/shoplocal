@@ -4,10 +4,10 @@ title: "ADR-010 — Where a dedicated client cell runs: the platform account via
 audience: [dev, architect, operations]
 type: adr
 status: draft
-version: "0.1.0"
-updated: 2026-11-10
+version: "0.2.0"
+updated: 2026-12-06
 visibility: internal
-summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the Merqify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that already holds its zone. To be decided before the AFC production promotion; it is not a performance fix."
+summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the Merqify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that already holds its zone. To be decided when Aheed's deploys move to MerQify/aheedfoodcentre (the production promotion passed without a decision); it is not a performance fix."
 tags: [adr, cells, cloudflare, cloudflare-for-saas, accounts, routing, isolation]
 related: [adr-009-dedicated-client-cells, adr-001-hosting, adr-004-multi-tenancy, cloudflare-saas-onboarding-runbook, saas-scaling-cost-and-isolation-architecture]
 ---
@@ -17,6 +17,14 @@ related: [adr-009-dedicated-client-cells, adr-001-hosting, adr-004-multi-tenancy
 **Status: proposed.** Issue `#1495`, raised by the owner on 2026-11-10 and parked for later. Nothing in
 this record is approved. If it is accepted, it amends ADR-009 Decision 4 ("Custom Domain Ingress via
 Cloudflare for SaaS") and possibly Decision 2 ("the Cloudflare Workers Paid plan account container").
+
+> **Note, 6 Dec 2026.** The context below is as of 10 Nov 2026 and is kept as written. Since then the
+> AFC cell has been promoted to production and deploys from this repository's `deploy-afc` job, so
+> section 4's "decide before the AFC production promotion" has passed without a decision. Aheed's
+> deploys are moving to their own repository, `MerQify/aheedfoodcentre` (MerQify decisions MQ-ADR-022
+> and MQ-ADR-023 in `MerQify/standards`). The question here is still open, and that switch is now
+> the natural point to decide it: the new repository's deploy secrets name one Cloudflare account or
+> the other. Re-check every fact in section 1 against the live setup before deciding.
 
 ## 1. Context
 

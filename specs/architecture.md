@@ -4,8 +4,8 @@ title: System Architecture — Merqify Platform
 audience: [dev]
 type: doc
 status: approved
-version: "1.48.0"
-updated: 2026-11-05
+version: "1.50.0"
+updated: 2026-11-20
 visibility: internal
 summary: The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design.
 tags: [architecture, cloudflare, neon, clean-architecture, multi-tenancy]
@@ -64,9 +64,10 @@ environment-configured seam so the platform can move clouds without a rewrite.
     a **dedicated cell** (ADR-009): the same code deployed as its own Workers (`afc-store-*`), with its own Neon projects,
     bucket (`afc-images-*`) and secrets (`AFC_*`), whose database holds that one business. The first is Aheed Food Centre
     (`aheedfoodcentre.co.uk`; Neon `Aheed Food Centre` and `Aheed Food Centre Staging`).
-  - **Lockstep CI deployment (ADR-009):** OpenNext compiles the application bundle once per run,
-    migrations execute sequentially across all cells, routes are verified per cell, and all workers deploy
-    in a single GitHub Actions workflow run to eliminate schema or version drift.
+  - **Same-commit CI deployment (ADR-009, #1505):** every cell deploys from the same commit in the same
+    GitHub Actions run, so no cell drifts onto other code or another schema. Each cell has its own job
+    (`deploy` for the platform, `deploy-afc` for the dedicated cell), needing only `quality`, with its own
+    build → migrate → route check → deploy, so one cell's failure never blocks another's release.
   - A cell can later move into the client's own Cloudflare and Neon accounts as a unit.
   - **Shared by every cell:** the codebase, the Merqify Workers Paid plan, and the read-only
     `uk-location-reference` database (public data, no client data).
@@ -559,6 +560,23 @@ be the first cron trigger in `wrangler.toml`).
 Because the key is relative and the base URL is env-resolved, moving buckets or CDNs is a config
 change, not a data migration of DB rows (see §4.2).
 
+**Images from the Merqify Image Hub are copied, never served from the hub (`#1671`, 2026-11-20).**
+The hub (`MerQify/image-hub`, its own Cloudflare account and Neon project) is a shared,
+reviewed image library that stores consume over its `/v1` API. Its client is `lib/image-hub/` and
+its only request-scoped caller is `lib/image-hub-service.ts`. The store holds only
+`IMAGE_HUB_URL` and its own `IMAGE_HUB_API_KEY`, never a hub credential.
+- **Assigning an approved hub image** writes its bytes into the store's own bucket under a store
+  key (`buildProductImageKey` / `buildCategoryImageKey`), then writes the row. The hub's key is
+  never stored, so the storefront never depends on the hub being up. A WebP within
+  `MAX_IMAGE_BYTES` is copied on the server; anything else is converted in the staff browser
+  (`lib/webp-convert.ts`) and uploaded through the usual presigned PUT.
+- **Provenance:** `ProductImage` and `CategoryAsset` carry nullable `hubAssetId` / `hubUsageId`
+  (plain text, no foreign key: separate service). Removing or replacing such an image deletes its
+  hub usage, best effort.
+- **Previews:** staff previews stream through the same-origin
+  `/api/admin/image-library/[id]/content`, so the hub bucket needs neither CSP `img-src` nor
+  CORS.
+
 ### 3.4 Performance strategy (target: ~1,000 orders/day, mobile-first)
 
 **Indexing.** Composite indexes aligned to real access paths and **lead with `vendorId`** (ADR-004).
@@ -626,6 +644,19 @@ matches provably exist", not merely "the cap was reached", which would misreport
 exactly 200 matches. Raising the cap needs either an index that can serve ranking or the `pg_trgm` work in
 `#286`; until then the bound is deliberate, and this exception must not be cited to justify offset
 pagination over an **unbounded** query anywhere else.
+
+**A second scoped exception: the staff product list's numbered pages** (`#1523`, 2026-11-12).
+`/staff/products` shows "Page X of Y" with page numbers, a total and a jump-to-page box, above and
+below the list (owner request). A keyset cursor can only reach the *next* page, so
+`listProductsForAdminPage` in `lib/repositories/products.ts` uses `count` plus `skip`/`take`. The
+rule's rationale is bounded here rather than engaged. The query is **staff-only and vendor-scoped**
+(Aheed's whole catalogue is ~6,200 rows), and `take` is capped at **100** in the repository whatever
+the caller passes, so the deepest page skips one vendor's catalogue at most. It is not a shopper grid
+and not an infinite scroll. The page number is a digits-only parsed integer clamped to the real page
+count, never a row id, so the `#682` cursor guard has nothing to guard, and a stale "page 40" lands on
+the last page instead of an empty list. The keyset `listProductsForAdmin` stays for the bundle picker.
+Every shopper-facing list and every other admin table is unchanged. This exception covers one
+bounded, staff-only, per-vendor list and must not be cited for an unbounded or shopper-facing one.
 
 ### Composing `where` fragments: never emit a bare top-level `OR` from a filter
 

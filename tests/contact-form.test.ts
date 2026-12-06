@@ -5,7 +5,7 @@ import {
   readContactFields,
 } from "@/features/contact/validate-contact";
 import { resolveContactRecipient, type RecipientAddress } from "@/lib/contact/recipient";
-import { contactHtml, contactSubject } from "@/lib/contact/message";
+import { acknowledgementEmail, contactHtml, contactSubject } from "@/lib/contact/message";
 import { CONTACT_COPY, processContactSubmission, type ContactDeps } from "@/lib/contact/submit";
 import type { EmailSendResult } from "@/lib/email";
 
@@ -52,6 +52,7 @@ function deps(overrides: Partial<ContactDeps> = {}) {
     markPending: vi.fn(async () => {}),
     logError: vi.fn(),
     alert: vi.fn(async () => {}),
+    acknowledge: vi.fn(async () => {}),
     now: () => new Date("2026-11-03T12:00:00.000Z"),
     ...overrides,
   };
@@ -292,7 +293,7 @@ describe("processContactSubmission (R13-R18)", () => {
   });
 });
 
-describe("processContactSubmission order alert (#1390 R12)", () => {
+describe("processContactSubmission order alert (#1390 R12, #1548)", () => {
   const alertMock = (d: ContactDeps) => d.alert as ReturnType<typeof vi.fn>;
 
   it("a complaint with no order alerts once, with only the brief's fields", async () => {
@@ -305,6 +306,7 @@ describe("processContactSubmission order alert (#1390 R12)", () => {
       orderNumber: null,
       senderName: "Sam Shopper",
       subject: "Missing items",
+      contactType: "COMPLAINT",
     });
   });
 
@@ -326,10 +328,18 @@ describe("processContactSubmission order alert (#1390 R12)", () => {
     expect(order).toEqual(["enqueue", "alert"]);
   });
 
-  it("an enquiry with no order does not alert", async () => {
+  it("an enquiry with no order alerts once, typed ENQUIRY (#1548 R1, R3)", async () => {
     const d = deps();
     await processContactSubmission({ ...VALID, type: "ENQUIRY" }, d);
-    expect(alertMock(d)).not.toHaveBeenCalled();
+    expect(alertMock(d)).toHaveBeenCalledTimes(1);
+    expect(alertMock(d).mock.calls[0][0]).toEqual({
+      source: "contact-form",
+      storeName: "Corner Shop",
+      orderNumber: null,
+      senderName: "Sam Shopper",
+      subject: "Missing items",
+      contactType: "ENQUIRY",
+    });
   });
 
   it.each([
@@ -352,5 +362,87 @@ describe("processContactSubmission order alert (#1390 R12)", () => {
     expect(logged).toHaveLength(1);
     expect(logged[0]).not.toContain("Missing items");
     expect(logged[0]).not.toContain("Sam Shopper");
+  });
+});
+
+describe("processContactSubmission acknowledgement (#1552 R3, R4)", () => {
+  const ackMock = (d: ContactDeps) => d.acknowledge as ReturnType<typeof vi.fn>;
+
+  it.each(["COMPLAINT", "ENQUIRY"] as const)(
+    "a successful %s acknowledges the shopper once, echoing none of their text",
+    async (type) => {
+      const d = deps();
+      const state = await processContactSubmission({ ...VALID, type }, d);
+      expect(state.status).toBe("success");
+      expect(ackMock(d)).toHaveBeenCalledTimes(1);
+      const email = ackMock(d).mock.calls[0][0] as { to: string; subject: string; html: string };
+      expect(email.to).toBe("sam@example.com");
+      expect(email.subject).toBe(
+        `We've received your ${type === "COMPLAINT" ? "complaint" : "message"}`,
+      );
+      for (const typed of ["Sam Shopper", "Missing items", "Two items were missing"]) {
+        expect(email.html).not.toContain(typed);
+        expect(email.subject).not.toContain(typed);
+      }
+    },
+  );
+
+  it("names a verified order number", () => {
+    const { html } = acknowledgementEmail({
+      storeName: "Corner <b>Shop</b>",
+      type: "ENQUIRY",
+      orderNumber: "AH-1042",
+    });
+    expect(html).toContain("Order number");
+    expect(html).toContain("AH-1042");
+    expect(html).toContain("Corner &lt;b&gt;Shop&lt;/b&gt;");
+    expect(html).not.toContain("<b>Shop</b>");
+  });
+
+  it.each([
+    ["honeypot", { ...VALID, website: "spam.example" }, {}],
+    ["invalid input", { ...VALID, message: "short" }, {}],
+    ["rate limited", VALID, { checkRateLimit: vi.fn(async () => ({ allowed: false })) }],
+    ["order not found", { ...VALID, orderId: "AH-1042" }, {}],
+    ["no recipient", VALID, { listAddresses: vi.fn(async () => []) }],
+  ] as const)("%s: no acknowledgement", async (_label, fields, overrides) => {
+    const d = deps(overrides as Partial<ContactDeps>);
+    await processContactSubmission({ ...fields }, d);
+    expect(ackMock(d)).not.toHaveBeenCalled();
+  });
+
+  it("a rejecting acknowledgement still succeeds and logs nothing personal", async () => {
+    const d = deps({ acknowledge: vi.fn(async () => Promise.reject(new Error("smtp down"))) });
+    const state = await processContactSubmission(VALID, d);
+    expect(state.status).toBe("success");
+    const logged = (d.logError as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(logged).toEqual(["contact form: acknowledgement failed for vendor vendor-1"]);
+  });
+});
+
+describe("acknowledgement wording (#1564 part 2, R13)", () => {
+  const ackMock = (d: ContactDeps) => d.acknowledge as ReturnType<typeof vi.fn>;
+
+  it("uses the store's saved wording for the right template", async () => {
+    const d = deps({
+      loadOverride: vi.fn(async (key: string) =>
+        key === "contact.complaint_acknowledgement"
+          ? { subject: "Sorry, {{storeName}} is on it" }
+          : null,
+      ),
+    });
+    await processContactSubmission({ ...VALID, type: "COMPLAINT" }, d);
+    const email = ackMock(d).mock.calls[0][0] as { subject: string; text: string };
+    expect(email.subject).toBe("Sorry, Corner Shop is on it");
+    expect(email.text.length).toBeGreaterThan(20);
+  });
+
+  it("a failing wording read falls back to the defaults and still acknowledges", async () => {
+    const d = deps({ loadOverride: vi.fn(async () => Promise.reject(new Error("db down"))) });
+    const state = await processContactSubmission({ ...VALID, type: "ENQUIRY" }, d);
+    expect(state.status).toBe("success");
+    expect((ackMock(d).mock.calls[0][0] as { subject: string }).subject).toBe(
+      "We've received your message",
+    );
   });
 });

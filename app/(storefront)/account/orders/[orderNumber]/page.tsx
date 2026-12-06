@@ -1,3 +1,4 @@
+import { UnpaidCheckoutNotice } from "@/components/orders/UnpaidCheckoutNotice";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -16,6 +17,9 @@ import { saveOrderAsList } from "@/features/lists/save-order-as-list";
 import { MAX_SAVED_LISTS } from "@/lib/saved-list";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
+import { UnfinishedPaymentChoices } from "@/components/checkout/UnfinishedPaymentChoices";
+import { PaymentStatusCheck } from "@/components/checkout/PaymentStatusCheck";
+import { isPastCheckoutSessionTtl } from "@/lib/payments";
 
 // Reads the session and one owned order — must render per-request.
 export const dynamic = "force-dynamic";
@@ -101,17 +105,38 @@ export default async function AccountOrderPage({
           <h1 className="text-xl font-bold text-primary">Order {order.orderNumber}</h1>
           <p className="text-sm text-primary-muted">Placed {formatOrderDate(order.createdAt)}</p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <OrderStatusBadge status={order.status} neverPaid={order.neverPaid} />
       </div>
 
+      {/* #1589 — "Awaiting payment" always has a next step: reopen the order's own Stripe session,
+          or cancel and put the items back. PaymentStatusCheck confirms an order paid in another
+          tab whose webhook is late. Action failures land on the cancel page, which explains
+          every state. */}
+      {order.status === "PENDING_PAYMENT" && (
+        <div className="mb-6">
+          <PaymentStatusCheck orderNumber={order.orderNumber} token={null} />
+          <UnfinishedPaymentChoices
+            orderNumber={order.orderNumber}
+            token={null}
+            state={isPastCheckoutSessionTtl(order.createdAt, new Date()) ? "past-ttl" : "open"}
+            notice={null}
+          />
+        </div>
+      )}
+
       {/* #1435 R21/R22 — every step of the order's path, kept current while the tab is open. */}
-      <OrderProgressTracker
-        orderNumber={order.orderNumber}
-        status={order.status}
-        fulfilmentMethod={order.fulfilmentMethod}
-        timeline={order.timeline}
-        slotLabel={order.slotLabel}
-      />
+      {order.neverPaid ? (
+        <UnpaidCheckoutNotice />
+      ) : (
+        <OrderProgressTracker
+          orderNumber={order.orderNumber}
+          status={order.status}
+          fulfilmentMethod={order.fulfilmentMethod}
+          timeline={order.timeline}
+          slotLabel={order.slotLabel}
+          cancellation={order.cancellation}
+        />
+      )}
       <LiveRefresh active={!isFinalStatus(order.status)} />
 
       <OrderPointsNote

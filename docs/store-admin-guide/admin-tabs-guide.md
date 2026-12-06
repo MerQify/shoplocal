@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.23.0"
-updated: 2026-11-10
+version: "2.31.0"
+updated: 2026-11-29
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -18,7 +18,7 @@ Pages accessible to both staff and admins — such as Products, Categories, Bran
 Promotions, Live Inventory & Availability, Orders, Enquiries & Inbox, Search dictionary moderation,
 and the Runbook — are described in the Staff Daily Operations Playbook rather than repeated here.
 You can open all of those as well (generating new AI proposals within Search dictionary remains an
-admin-only capability).
+admin-only capability). On **Products**, only a store admin can press **Use this image** to make a picture generated in the photo quick view the main photo; a staff account's picture waits in the image library for you to approve.
 
 The menu is grouped. You see six groups beside **Overview**: **Orders & Fulfilment**,
 **Catalogue**, **Offers & Loyalty**, **Customers & Content**, **Store setup** and
@@ -33,6 +33,71 @@ The menu is grouped. You see six groups beside **Overview**: **Orders & Fulfilme
   email address on the Team & Access page even before they have signed in, and their role takes effect
   immediately when they sign in with Google or email — but the system does not send them an automatic
   onboarding email, so let them know directly once you have granted access.
+
+
+
+## Which emails and alerts are sent, and when
+
+The full table, with duplicate guards and code locations, is the
+[notification matrix](../developer-portal/notification-matrix.md). In short:
+
+| When this happens | The customer gets | You get (email) | You get (Telegram) |
+| --- | --- | --- | --- |
+| An order is paid | Confirmation | "New order" | "New order" |
+| Out for delivery, ready to collect, delivered, collected | An update for each | Yes | Yes |
+| You cancel an order | Cancellation (charge not yet refunded) | Yes | Yes |
+| A payment fails | "No money has been taken" | "Payment failed" | Yes |
+| A checkout expires | Nothing automatic | No | No |
+| You press **Send reminder** on an abandoned checkout | "Your basket is waiting" (marketing, opted-in only) | No | No |
+| A Contact us message arrives | "We've received your message" | Yes | "Enquiry" or "Complaint" |
+| Someone creates an account | Verification email | No | "New account" |
+| Someone signs up with an email that already has an account | "You already have an account" (sign in or reset password); the screen never says the account exists | No | No |
+
+**How the customer emails look.** Every customer email uses your store's mark, name and brand
+colour, shows the key facts (order number, slot) in a highlighted panel, has one clear button, and
+ends with your address and a small "Powered by Merqify" line. Each one also has a plain-text
+version for mail apps that prefer it. Your mark and colours come from your branding settings, so
+updating them updates the emails too.
+
+**Your email** goes to the forward-to of your **Orders** receiving address (else **Support**).
+**Telegram** goes to the chats in **Order alerts**. Both are set by your platform admin in Client
+Setup. Without them you get nothing, even though the customer still gets their emails.
+
+### Replying and sending as your store from personal Gmail
+
+Staff can reply to customer messages directly from the Staff Panel at **Enquiries & Inbox** (`/staff/enquiries`), which sends from the store's verified address automatically. If staff or store users also need to send or reply to emails as `info@...` directly from their personal Gmail account or a shared Google Group, they can configure Gmail's built-in **Send mail as**:
+
+#### Step 1: Create a Google App Password (1 minute)
+1. Go to your [Google Account Security Settings](https://myaccount.google.com/security).
+2. Ensure **2-Step Verification** is turned ON.
+3. Search for **App Passwords** (under 2-Step Verification).
+4. Create a new App Password:
+   - **App name:** `Store Email`
+   - Click **Create**.
+5. Copy the 16-character password displayed (e.g. `abcd efgh ijkl mnop`).
+
+#### Step 2: Add your store address to Gmail ("Send mail as")
+1. Open [Gmail](https://mail.google.com/) on desktop.
+2. Click the **Gear icon** (top right) → **See all settings** → **Accounts and Import**.
+3. Under the **Send mail as** section, click **Add another email address**.
+4. In the pop-up window:
+   - **Name:** Your store name (e.g. `Aheed Food Centre`) or staff member name
+   - **Email address:** Your store address (e.g. `info@aheedfoodcentre.co.uk`)
+   - **Treat as an alias:** **Uncheck** this box.
+   - Click **Next Step**.
+5. Enter the SMTP settings:
+   - **SMTP Server:** `smtp.gmail.com`
+   - **Port:** `587`
+   - **Username:** Your personal Gmail address (e.g. `sgedela04@gmail.com`)
+   - **Password:** The 16-character App Password from Step 1.
+   - **Secured connection using TLS:** Checked.
+   - Click **Add Account**.
+6. Gmail sends a verification code to the store address. Because Cloudflare Email Routing forwards it to your inbox or Google Group, retrieve the code and enter it to verify.
+
+> [!NOTE]
+> **Can this be configured once for a Google Group?**
+> - **Inbound (receiving):** **Yes.** Forwarding your store address (e.g. `info@aheedfoodcentre.co.uk`) to a Google Group (e.g. `info-afc@googlegroups.com`) automatically delivers incoming emails to **everyone** invited to that group.
+> - **Outbound (sending from Gmail):** **No.** Google Groups is a distribution list, not a mailbox with SMTP credentials. When staff reply from their personal Gmail inbox, Google's SMTP server requires authentication for that specific sender. Each staff member who wants to send as the store from their personal Gmail must complete Step 1 & Step 2 in their own Google account. (Alternatively, staff can reply directly inside the Staff Panel at `/staff/enquiries`, which requires zero local email configuration).
 
 
 ## Discount codes — `/staff/discounts`
@@ -108,7 +173,7 @@ the search box text shown in the header's search box, set your delivery fee, you
 Facebook page address, your Instagram profile address, your WhatsApp number, your WhatsApp community group invite link, and your WhatsApp group QR code image. In the **Product
 labels & store description** form at the bottom of the page, choose which of the six product labels
 (Halal, Fresh, Organic, Vegetarian, Gluten free, HMC certification) your staff see on the product
-form, and write what your store sells. In the **Product grid layout** form below that, choose how
+form, switch the shopper allergen notice on or off, and write what your store sells. In the **Product grid layout** form below that, choose how
 many product cards sit side by side on your category, search and bundle pages. A shopper who hides the
 filter sidebar on a category or search page sees one more card per row on wide screens. Three footer forms
 follow: in **Footer contact & legal**, enter your phone number, email address (shown in the footer only
@@ -189,7 +254,11 @@ saving a product afterwards does not clear it — and your storefront is unchang
 shows on exactly the products that carry it. A shop that sells no food can switch all six off.
 **HMC certification needs Halal**: saving it switched on while Halal is off is refused with the
 field marked. When this page was first introduced, each label started switched on only if at least
-one of your products already carried it, so switch on any you need that are off. **What this store
+one of your products already carried it, so switch on any you need that are off. **Show allergen
+notice** is for shops that sell food: when ticked, every product page, the basket and checkout show an
+"Allergy information" box asking shoppers with a food allergy or intolerance to ask you before they
+order, followed by the phone number and email address from your **Footer contact & legal** form.
+It is off by default, and saved with the same **Save Product Labels & Description** button. **What this store
 sells** is one or two sentences, up to 200 characters, such as "Consumer electronics and
 accessories". It is given to the shop's AI features — shopping-list matching, search-word
 suggestions and pack-size suggestions — so they understand what you sell. Leave it blank and they
@@ -224,6 +293,24 @@ usual hours instead. There is one entry per date: saving a date that already has
 which is how you change it. Each upcoming date has a **Delete** button, past dates are tidied away
 automatically, and you can hold up to 50 upcoming dates. Each footer form has its own Save button and
 leaves every other form alone.
+
+**Holiday & closure dates also control checkout slots.** On a date marked **Closed all day**,
+customers cannot book any delivery or Click & Collect slot, and Express collection is not offered;
+checkout shows that day as **Closed** with the name you gave it, so customers pick the next open day.
+On a date with **different hours**, Click & Collect slots that start before the new opening time or
+end after the new closing time are not offered, and Express collection runs only inside those hours.
+Delivery slots on that date stay as scheduled, because deliveries can go out after the shop closes.
+Orders already booked before you add a closure are not moved or cancelled, so review any orders
+already booked for that date and contact those customers yourself.
+
+**Your usual Opening hours control checkout slots the same way.** A weekday ticked **Closed all
+day** takes no delivery or Click & Collect bookings, and checkout shows it as **Closed every
+Wednesday** (or whichever day it is). On an open weekday, Click & Collect slots must fit inside that
+day's opening and closing times — for example, a shop that closes at 19:00 on Sunday offers no
+18:00–20:00 Sunday collection slot — while delivery slots stay as scheduled. A weekday left with no
+times and not ticked closed limits nothing. A **Holiday & closure date** always takes priority over
+the usual hours for its date, so you can open on a normally closed day by adding that date with its
+hours.
 
 **Common mistakes and limitations:** Colour choices affect the readability of text sitting on them.
 After changing a brand colour, look at a real page rather than only the colour swatch. Because your
@@ -435,9 +522,11 @@ removing `MK` last. If a customer's checkout address is in an area with differen
 postcode they entered earlier, checkout stops and asks them to review the updated total before
 placing the order.
 
-**Districts you turned away:** Counts, per district, of real postcodes outside your list that
-customers entered — in the header postcode box or at checkout — over the last 30 days. Mistyped or
-unrecognised postcodes are not counted. It holds **no personal data**: only the district (such as
+**Districts you turned away:** Counts, per district, of postcodes outside your list that customers
+entered — in the header postcode box or at checkout — over the last 30 days. Every correctly
+written postcode outside your list counts, including ones in parts of the country the platform's
+postcode data does not cover yet (such as `SW1A` for central London); checkout refuses delivery to
+all of them. Mistyped postcodes are not counted. It holds **no personal data**: only the district (such as
 `MK17`) and the day, never a full postcode, a name, an account or an IP address, so it does not
 appear in customer data exports or erasure requests.
 
@@ -462,7 +551,9 @@ your booking window.
 
 **Important fields and filters:** **Capacity is the number of orders you can fulfil in that window**,
 and once it is full the slot stops being offered — it is the only thing preventing a day taking more
-orders than you can physically deliver. Slots repeat every week; there is no one-off or holiday slot.
+orders than you can physically deliver. Slots repeat every week; there is no one-off slot. To close
+a day, or shorten collection hours on it, add it under **Holiday & closure dates** on the Storefront
+page: a closed day takes no bookings, and shortened hours hide the collection slots outside them.
 Times are 24-hour, so afternoon slots start at 13:00 rather than 1:00. **The booking window** is how
 many days ahead a customer may book. **The slot hold** is how long an unpaid order keeps its space
 before it is released for someone else. **The booking cut-off** is how close to a slot's start
@@ -543,6 +634,116 @@ or adjust their points.
 
 **What happens after changes are saved:** Nothing is editable from this page.
 
+
+## Abandoned checkouts — `/staff/abandoned-checkouts`
+
+**Purpose:** See every checkout a customer didn't pay for, decide who to approach and with what, and
+win some of them back with one honest, personal recovery email (`#1554`, rebuilt by `#1732`/`#1733`).
+Nothing on this page happens automatically: you review, you choose, you send.
+
+**Who can access:** Store admins only
+
+**What you see for each checkout (last 30 days):**
+- the order number (links to the order), the customer or "Guest", their email and whether they agreed
+  to marketing;
+- **why** it wasn't paid: *Changed at checkout*, *Payment link expired*, *Payment failed*, *Checkout
+  abandoned* or *Payment service unavailable* (orders the store cancelled never appear here);
+- every item with its quantity, whether it can still be bought (**Available**, **Only N left**,
+  **No longer available**) and its price then and now;
+- bundles the basket already qualifies for (information only);
+- a **status**: **Pending** (nobody has looked yet), **Reviewed**, **Email sent**, **Recovered** (the
+  customer paid within 14 days of your email; the new order number is shown), **Expired** (past the
+  7-day window unsent, or the email's restore link has run out) or **Don't contact**;
+- **Bought later** with the order number, when the customer paid another order afterwards, emailed or not.
+
+**What you can do:**
+1. **Mark reviewed** once you have looked at a checkout.
+2. **Don't contact** (with an optional reason) for anyone you shouldn't email; **Allow contact** undoes
+   it. A "Don't contact" checkout can't be emailed and its restore link stops working.
+3. **Allocate** an incentive, for signed-in customers only: **% off** (1-50%), **£ off** (from £0.50 up
+   to the basket value) or **Free delivery** (delivery orders with a fee). It creates a personal code
+   (`BACK-…`) that only this customer can use, once, for the days you choose (14 by default), with an
+   optional minimum spend. **Remove** switches it off. You can still pick one of your store's existing
+   codes when you send instead.
+4. **Preview email** shows exactly what will be sent — recipient, subject, items with pictures, today's
+   prices, the incentive — and why it couldn't be sent, if it couldn't. The real restore link is made
+   only when you send.
+5. **Send email**. If one has already gone, **Send again** appears only with a tick-box confirmation;
+   use it sparingly.
+
+**Important fields and filters:** the email is **marketing** (PECR), so it can be sent only when all
+of these hold — the row says why not otherwise:
+- the customer was **signed in** (guests never agreed to marketing);
+- their newest marketing choice is **yes** and their email is **verified**;
+- it is **within 7 days** of the checkout ending;
+- it isn't marked **Don't contact** or already **Recovered**.
+
+**What happens after changes are saved:** every action is recorded with who did it and when. A sent
+email goes straight away from your store's sender (retried for up to 24 hours if the provider is
+down) and the row shows **Email sent**. The customer gets their own items with pictures and today's prices (anything no longer
+available is marked), today's total, any incentive, the sentence "Your payment wasn't completed, so
+you haven't been charged.", one **Return to your basket** button and a **Stop marketing emails** link.
+No countdowns, invented deadlines or "only 2 left" claims — UK law bans them. The button opens a page
+showing the basket; **Restore my basket** puts what's available back in their basket at today's prices,
+says what couldn't go back, and reminds them of their code. The link works for 14 days. Nothing is held
+for them: stock was released when the checkout ended.
+
+**Common mistakes and limitations:**
+- Don't try to reach guests or non-opted-in customers some other way: the consent rule is the law,
+  not a preference.
+- An incentive code works only for that customer, once; a forwarded link restores the items for
+  someone else but the code won't apply for them.
+- Prices shown are each product's current price; offers and multi-buys still apply at checkout.
+- Stock isn't held for a recovery, so items can sell out before the customer comes back.
+
+**Typical workflow:** Look in once a day. Review the new rows, mark anyone you shouldn't approach as
+**Don't contact**, and email the opted-in customers from the last few days. Add an incentive only when
+the basket is worth it: an incentive on every email teaches customers to abandon checkouts to get one.
+Check back for **Recovered** and **Bought later** to see what worked.
+
+## Email templates — `/staff/email-templates`
+
+**Purpose:** Make the emails your customers receive sound like your store, without risking a broken
+email (`#1564`).
+
+**Who can access:** Store admins only
+
+**What you can do:** Open any of the 14 customer emails (order updates, account emails, contact
+replies, the basket reminder). For each, change the **Subject**, **Preview line** (the grey text
+inboxes show after the subject), **Heading**, **Introduction**, **Button label**, **Reassurance
+line** and **Sign-off**. The preview beside the form updates as you type, using sample order
+details. **Save** applies your wording to every email sent from then on. **Send test to …** emails
+the sample to your own address. **Reset to default** (press it twice) goes back to the platform's
+wording.
+
+**Typical workflow:** Read the default first: it is already written to be clear and reassuring.
+Change only what should sound more like you, such as the sign-off or the heading, then send
+yourself a test and check it on your phone.
+
+**Important fields and filters:**
+- A blank field uses the default, shown in grey inside the box.
+- Placeholders such as `{{orderNumber}}` and `{{storeName}}` are filled in for each customer. Each
+  email lists the ones it accepts; a misspelt or unavailable one is refused when you save.
+- Wrap words in `**double asterisks**` to make them bold in the introduction, reassurance and
+  sign-off.
+- The list shows **Default** or **Edited**, with who edited it and when.
+
+**Common mistakes and limitations:**
+- The layout, your logo and colours, the order items and totals, "what happens next", every link
+  and the legal lines (why the email was sent, the marketing opt-out) cannot be changed, so no edit
+  can break a sign-in, reset or order link.
+- Text only: HTML is shown exactly as typed, never run.
+- A staff reply is the message staff write in Enquiries & Inbox; here you can only change its
+  reassurance line and sign-off.
+- Keep transactional emails (orders, account, contact) free of offers and sales talk: the law
+  (PECR) allows marketing only to customers who agreed to it. The basket reminder is the one
+  marketing email.
+- An edit changes future emails only; an email already waiting to retry keeps its wording.
+
+**What happens after changes are saved:** Every email of that kind sent from then on uses your
+wording, filled in for each customer, in your store's design. The list shows the email as **Edited**
+with your name and the date. If your wording can't be read for any reason, the email still goes out
+with the default wording rather than not at all.
 
 ## Team & Access — `/staff/team`
 
@@ -664,6 +865,14 @@ are for store admins only; staff accounts do not see them. Customers coming back
 page are checked automatically, so most "I paid but it still says pending" cases resolve themselves
 within seconds.
 
+**A customer who left the payment page without paying:** they are shown **Continue to payment**,
+which reopens the same payment for the same order, and **Change my order**, which cancels the order
+and puts their items back in their basket. Signed-in customers see the same choices on the order's
+page in their account. A customer can no longer cancel an order the payment provider reports as
+paid: the system checks first and confirms the order instead. If the provider cannot be reached,
+nothing is cancelled, and the customer is asked to try again. An order a customer cancels this way
+shows as *Cancelled* and is not an abandoned checkout.
+
 **What happens after changes are saved:** Reconciling asks the payment provider and updates the order
 to match reality — it never assumes. Recovering a genuinely paid order moves it into the normal flow,
 where it shows up in Fulfillment & Orders like any other confirmed order. Running the same action
@@ -675,19 +884,43 @@ twice is safe and will not double-charge or double-confirm anything.
 
 ## Import stock file — `/staff/products/import`
 
-**Purpose:** Bulk import product lines, departments, and initial prices from client stock spreadsheets (`.csv`, `.xlsx`, `.xls`) without manual per-item data entry.
+**Purpose:** Load or refresh products from your own price or stock list (`.xlsx`, `.xls`, `.csv`): new
+products, new prices and sizes, and clean product names, without typing each one in (#1578).
 
 **Who can access:** Store admins only
 
-**What you can do:** Upload stock files up to 10,000 rows. View an in-memory preview of candidate additions, categories, matching existing records, duplicate rejects, and ADR-007 restriction classifications before any database write. Confirm and commit verified changes.
+**What you can do:** Upload a file of up to 2,000 rows. Every row is checked against your products
+and becomes a line on a review screen (`/staff/products/import/<import>`), grouped as **Needs a
+decision**, **New products**, **Updates**, **Unchanged**, **Skipped**, **Applied** and **Failed**.
+For each line you see the clean name, size and price from your file next to the product in your shop
+it matches (PLU, price, size, live or hidden), the next-closest product and other sizes. Press
+**Decide** (or **Change**) to choose **Update a product** (a suggested one, or any product found by
+name, PLU or barcode), **Create new (hidden)** or **Skip**, with a note. **Apply** writes the lines
+decided as Update or Create; **Undo this import** removes the products it created that nobody has
+touched since and puts back fields it changed. **Import settings**
+(`/staff/products/import/settings`) holds which column is which, the default category, the naming and
+filter rules (general grocery, spices, rice, fish), brand spellings, spelling fixes, words that mean
+the same product, section headings, category-column text and file-name rules.
 
-**Typical workflow:** Select or drop a `.csv`, `.xlsx`, or `.xls` stock sheet. Inspect the preview metrics and rejection table to ensure columns and rows mapped correctly. Once satisfied, click "Confirm & Apply Changes". Review the execution receipt, then navigate to `/staff/products` to review and publish lines.
+**Typical workflow:** Choose the file. The first time, pick which column holds the name (required),
+size, price, PLU, barcode, brand and category, the category for rows that don't say, and the rules
+that fit what you sell; this is saved as your import settings. Open **Needs a decision** and decide
+each line (held lines show the question). Check **New products** and **Updates**, then press
+**Apply**. Switch new products on in `/staff/products` once they have images and stock.
 
-**Important fields and filters:** The file must include columns for item code/PLU, description/name, retail price, and department. Sub-department and VAT rate columns are optional. Payloads exceeding 10,000 rows are refused.
+**Important fields and filters:** Only lines decided as Update or Create are written. Lines that
+still need a decision wait, and the import stays open: decide them later and press Apply again.
 
-**Common mistakes and limitations:** Imported stock quantities and negative EPOS till numbers are never imported as live inventory. All imported products are created hidden (`isActive: false`) with stock mode `UNKNOWN` and quantity 0. You must manually publish products and set tracked stock. Re-importing existing products will never overwrite existing prices, manual descriptions, or unhide inactive products; it will only tighten restrictions.
+**Common mistakes and limitations:** A line is only suggested as an update when the brand, size and
+name clearly match; anything uncertain needs your decision, and a different size is never the same
+product. New products are created **hidden**, stock unknown. A live product's price is not changed,
+fields staff edited by hand and blank cells in the file are kept, and existing PLUs are never
+replaced. After you save import settings, an open import needs **Refresh plan** before it can be
+applied. Uploading the same file again after applying creates nothing new. Images are not imported.
 
-**What happens after changes are saved:** Products and categories are created inside per-department interactive transactions. Restrictions are logged to the immutable `ProductRestrictionAuditLog`. New products appear immediately in the `/staff/products` admin catalogue list under the Hidden filter, ready for staff review and activation.
+**What happens after changes are saved:** Each line is written in its own transaction, so one bad
+line does not stop the rest, and a line is never applied twice even if Apply is pressed in two tabs.
+Results show per line. New products appear in `/staff/products` under the Hidden filter.
 
 
 

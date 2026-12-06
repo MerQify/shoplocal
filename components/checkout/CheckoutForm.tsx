@@ -16,7 +16,7 @@ import {
   type CheckoutSectionKey,
 } from "@/lib/checkout-sections";
 import { SlotPicker } from "./SlotPicker";
-import { readCheckoutDetails, writeCheckoutDetails } from "@/lib/checkout-details-storage";
+import type { HoursOverrideRow, WeeklyHoursRow } from "@/lib/footer-hours";
 import { Icon } from "@/components/icons/Icon";
 
 /**
@@ -44,6 +44,8 @@ export function CheckoutForm({
   offerDeliverySlots,
   expressCollectionEnabled,
   expressSchedules,
+  hoursOverrides,
+  weeklyHours,
   timezone,
   method,
   savedAddresses = [],
@@ -69,6 +71,10 @@ export function CheckoutForm({
   offerDeliverySlots: boolean;
   expressCollectionEnabled?: boolean;
   expressSchedules?: { dayOfWeek: number; openTime: string; closeTime: string }[];
+  /** #1605 — dated closures / changed hours, passed straight through to `SlotPicker` for Express. */
+  hoursOverrides?: HoursOverrideRow[];
+  /** #1615 — the store's usual weekly hours, passed straight through to `SlotPicker` for Express. */
+  weeklyHours?: WeeklyHoursRow[];
   /** #363/#811 — the vendor's IANA zone, passed straight through to `SlotPicker`. */
   timezone: string;
   /**
@@ -96,6 +102,18 @@ export function CheckoutForm({
   quotedDeliveryRules: string;
 }) {
   const [state, formAction, pending] = useActionState(placeOrderAction, initialState);
+  /*
+   * #1613 — submit through a transition, not the form's own `action`. React 19 resets a form's
+   * uncontrolled fields after a form `action` completes, refusals included, so "we don't deliver to
+   * …" used to arrive with the name, email, phone and address all wiped. A manual dispatch is not
+   * followed by that reset. `action={formAction}` stays below as the no-JavaScript fallback.
+   */
+  const [, startSubmitTransition] = useTransition();
+  const submitKeepingFields = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startSubmitTransition(() => formAction(formData));
+  };
   // #973 — the code, the points and every figure derived from them live in `CheckoutPricing`, which
   // the order summary reads too, so the two totals on this page can never disagree.
   const pricing = useCheckoutPricing();
@@ -280,30 +298,6 @@ export function CheckoutForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPostcode]);
 
-  useEffect(() => {
-    const saved = readCheckoutDetails(localStorage);
-    if (saved) {
-      try {
-        const details = JSON.parse(saved);
-        // Same #749 fix as handleLookup above: this form, not the document's first one.
-        const form = formRef.current;
-        if (form) {
-          Object.entries(details).forEach(([key, value]) => {
-            const el = form.elements.namedItem(key);
-            if (el instanceof HTMLInputElement && !el.value && value) {
-              // For radio buttons, we need to check the right one
-              if (el.type === "radio") {
-                if (el.value === value) el.checked = true;
-              } else {
-                el.value = value as string;
-              }
-            }
-          });
-        }
-      } catch (e) {}
-    }
-  }, []);
-
   // #959 — numbered from the sections that actually render, so the sequence never repeats or skips.
   const sections = checkoutSections({
     offerCollection,
@@ -322,22 +316,13 @@ export function CheckoutForm({
     if (target instanceof HTMLInputElement && target.name) {
       editedFields.current.add(target.name);
     }
-
-    const fd = new FormData(e.currentTarget);
-    const details = Object.fromEntries(fd.entries());
-    delete details.redeemPoints;
-    delete details.discountCode;
-    // #748 — the method is no longer client state, so it must not be restored
-    // from here either: the cookie is the single source of truth, and a stale
-    // localStorage copy would fight it on the next visit.
-    delete details.fulfilmentMethod;
-    writeCheckoutDetails(localStorage, JSON.stringify(details));
   };
 
   return (
     <form
       ref={formRef}
       action={formAction}
+      onSubmit={submitKeepingFields}
       onChange={handleFormChange}
       className="space-y-6"
       data-checkout-form
@@ -624,6 +609,8 @@ export function CheckoutForm({
             required={true}
             expressCollectionEnabled={expressCollectionEnabled}
             expressSchedules={expressSchedules}
+            hoursOverrides={hoursOverrides}
+            weeklyHours={weeklyHours}
             timezone={timezone}
           />
         </section>

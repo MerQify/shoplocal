@@ -156,8 +156,9 @@ describe("repository Worker config (#1323)", () => {
   });
 
   it("R1/R2: every Merqify-hosted app Worker route is a custom domain, while external SaaS domains use zone_name routes", () => {
-    // 4 vendor hosts + afc-staging-origin.merqify.com (#1482, the AFC staging SaaS origin).
-    expect(customDomainCount(read("wrangler.toml"))).toBe(5);
+    // 4 vendor hosts + afc-staging-origin.merqify.com and afc-origin.merqify.com (#1482, the AFC
+    // cells' SaaS origins).
+    expect(customDomainCount(read("wrangler.toml"))).toBe(6);
   });
 
   it("#1482: afc-staging owns its SaaS origin as a custom domain, skipped by the vendor comparison", () => {
@@ -174,6 +175,40 @@ describe("repository Worker config (#1323)", () => {
     for (const env of ["staging", "production", "afc-production"]) {
       expect(toml).not.toMatch(
         new RegExp(`\\[\\[env\\.${env}\\.routes\\]\\]\\s*\\npattern = "afc-staging-origin`),
+      );
+    }
+  });
+
+  it("#1482: afc-production owns its SaaS origin as a custom domain, skipped by the vendor comparison", () => {
+    const toml = read("wrangler.toml");
+    const start = toml.indexOf("[env.afc-production]");
+    const block = toml.slice(start, toml.indexOf("\n# ----", start + 1));
+    expect(block).toMatch(
+      /\[\[env\.afc-production\.routes\]\]\s*\npattern = "afc-origin\.merqify\.com"\s*\ncustom_domain = true/,
+    );
+    expect(SAAS_ORIGIN_HOSTS.has("afc-origin.merqify.com")).toBe(true);
+    // No other env may claim it: a custom domain belongs to exactly one Worker.
+    for (const env of ["staging", "production", "afc-staging"]) {
+      expect(toml).not.toMatch(
+        new RegExp(`\\[\\[env\\.${env}\\.routes\\]\\]\\s*\\npattern = "afc-origin`),
+      );
+    }
+  });
+
+  it("#1482: only the platform production Worker routes the SaaS fallback origin", () => {
+    // A cell holds one vendor, so lib/tenant.ts resolves every unmatched host to it: a custom
+    // hostname left on the fallback would show that vendor's store. Only the multi-vendor platform
+    // Worker, where an unmatched host gets /coming-soon, may route it.
+    const toml = read("wrangler.toml");
+    const start = toml.indexOf("[env.production]");
+    const block = toml.slice(start, toml.indexOf("\n# ----", start + 1));
+    expect(block).toMatch(
+      /\[\[env\.production\.routes\]\]\s*\npattern = "fallback\.merqify\.com\/\*"\s*\nzone_name = "merqify\.com"/,
+    );
+    expect(SAAS_ORIGIN_HOSTS.has("fallback.merqify.com")).toBe(true);
+    for (const env of ["staging", "afc-staging", "afc-production"]) {
+      expect(toml).not.toMatch(
+        new RegExp(`\\[\\[env\\.${env}\\.routes\\]\\]\\s*\\npattern = "fallback\\.merqify\\.com`),
       );
     }
   });

@@ -1,5 +1,6 @@
 import { getPrisma } from "@/lib/db";
 import {
+  activeRelayDomains,
   getAiEnv,
   getEmailEnv,
   getInboundDefaultForward,
@@ -15,7 +16,15 @@ import {
   type EmailSendResult,
 } from "@/lib/email";
 import { emailDomain, parseEmailList, resolveSender } from "@/lib/email/policy";
-import { readDestinationAddresses, type DestinationsResult } from "@/lib/email/destinations";
+import { loadEmailBrand } from "@/lib/email-brand-service";
+import { renderEmail } from "@/lib/email/layout/render";
+import { canonicalBaseUrl } from "@/lib/order-notifications/links";
+import {
+  createDestinationAddress,
+  readDestinationAddresses,
+  type CreateDestinationResult,
+  type DestinationsResult,
+} from "@/lib/email/destinations";
 import { fetchPlatformVendors } from "@/lib/platform-admin-service";
 import {
   createInboundAddress,
@@ -23,10 +32,18 @@ import {
   findInboundAddress,
   listInboundAddresses,
   normaliseAddress,
+  updateInboundAddress as repoUpdateInboundAddress,
   type InboundAddressPurposeValue,
   type InboundAddressRow,
 } from "@/lib/repositories/inbound-address";
-import { fetchVendorProfile, listVendorHosts, updateVendorSender } from "@/lib/repositories/vendor";
+import {
+  fetchVendorProfile,
+  listVendorHosts,
+  updateVendorSender,
+  updateVendorPlatformBranding,
+  applyPlatformBrandingToAllVendors,
+} from "@/lib/repositories/vendor";
+import { DEFAULT_PLATFORM_BRANDING_TERMINOLOGY } from "@/lib/platform-defaults";
 import type { ClientSetupFacts } from "@/lib/client-setup/sections";
 import { forwardTargetsVerified } from "@/lib/client-setup/inbound-groups";
 import {
@@ -54,6 +71,8 @@ export interface EmailPlatformStatus {
   platformFrom: string | null;
   recipientMode: "open" | "allowlist";
   verifiedDomains: string[];
+  /** #1627 — domains sent through the mail relay Worker (empty unless the relay is configured). */
+  relayDomains: string[];
   configError: boolean;
   /** #1399 — INBOUND_DEFAULT_FORWARD, prefilled as a new receiving address's forward-to. */
   defaultForward: InboundDefaultForward;
@@ -64,6 +83,8 @@ export interface EmailSectionData {
   senderEmail: string;
   senderDomain: string;
   senderDomainVerified: boolean;
+  /** #1627 — the vendor's own domain is sent through the mail relay Worker. */
+  senderDomainViaRelay: boolean;
   /** The From address this vendor's mail actually goes out with — R5's function, not a copy. */
   effectiveFrom: { name: string; email: string };
   effectiveReplyTo: string | null;
@@ -94,6 +115,7 @@ export function getEmailPlatformStatus(): EmailPlatformStatus {
     platformFrom: env?.EMAIL_FROM ?? null,
     recipientMode: mode,
     verifiedDomains: parseEmailList(env?.EMAIL_VERIFIED_DOMAINS),
+    relayDomains: parseEmailList(activeRelayDomains(env)),
     configError: env === undefined,
     defaultForward: getInboundDefaultForward(),
   };
@@ -118,6 +140,7 @@ export async function getEmailSectionData(vendorId: string): Promise<EmailSectio
   const resolved = resolveSender({
     sender: { name: profile.senderName, email: profile.senderEmail },
     verifiedDomains: platform.verifiedDomains.join(","),
+    relayDomains: platform.relayDomains.join(","),
     platformFrom: platform.platformFrom ?? "",
     platformName: getPlatformSenderName(),
   });
@@ -125,7 +148,11 @@ export async function getEmailSectionData(vendorId: string): Promise<EmailSectio
     senderName: profile.senderName,
     senderEmail: profile.senderEmail,
     senderDomain,
-    senderDomainVerified: senderDomain !== "" && platform.verifiedDomains.includes(senderDomain),
+    senderDomainVerified:
+      senderDomain !== "" &&
+      (platform.verifiedDomains.includes(senderDomain) ||
+        platform.relayDomains.includes(senderDomain)),
+    senderDomainViaRelay: resolved.via === "relay",
     effectiveFrom: resolved.from,
     effectiveReplyTo: resolved.replyTo ?? null,
     addresses,
@@ -166,6 +193,15 @@ export async function saveVendorSender(
   return updateVendorSender(getPrisma(), vendorId, data);
 }
 
+export async function sendDestinationVerification(email: string): Promise<CreateDestinationResult> {
+  const ai = readOptional(getAiEnv);
+  return createDestinationAddress(
+    { accountId: ai?.CLOUDFLARE_ACCOUNT_ID, token: ai?.CLOUDFLARE_API_TOKEN },
+    email,
+    (input, init) => fetch(input, init),
+  );
+}
+
 export type AddInboundAddressOutcome = { ok: true } | { ok: false; reason: "duplicate" | "loop" };
 
 /**
@@ -178,16 +214,63 @@ export async function addInboundAddress(
 ): Promise<AddInboundAddressOutcome> {
   const prisma = getPrisma();
   const address = normaliseAddress(input.address);
-  const forwardTo = normaliseAddress(input.forwardTo);
-  if (forwardTo === address || (await findInboundAddress(prisma, forwardTo))) {
-    return { ok: false, reason: "loop" };
+  const targets = input.forwardTo
+    .split(",")
+    .map((s) => normaliseAddress(s))
+    .filter((s) => s.length > 0);
+
+  for (const forwardTo of targets) {
+    if (forwardTo === address || (await findInboundAddress(prisma, forwardTo))) {
+      return { ok: false, reason: "loop" };
+    }
   }
+
   const created = await createInboundAddress(prisma, vendorId, {
     address,
     purpose: input.purpose,
-    forwardTo,
+    forwardTo: targets.join(", "),
   });
   return created.ok ? { ok: true } : { ok: false, reason: created.reason };
+}
+
+export type UpdateInboundAddressOutcome =
+  { ok: true } | { ok: false; reason: "not-found" | "loop" };
+
+/**
+ * Updates a receiving address. Refuses a forward-to that causes a loop or references another
+ * receiving address.
+ */
+export async function updateInboundAddress(
+  vendorId: string,
+  id: string,
+  input: { forwardTo: string; purpose?: InboundAddressPurposeValue },
+): Promise<UpdateInboundAddressOutcome> {
+  const prisma = getPrisma();
+  const existing = await prisma.vendorInboundAddress.findFirst({
+    where: { id, vendorId },
+  });
+  if (!existing) return { ok: false, reason: "not-found" };
+
+  const targets = input.forwardTo
+    .split(",")
+    .map((s) => normaliseAddress(s))
+    .filter((s) => s.length > 0);
+
+  if (targets.length === 0) {
+    return { ok: false, reason: "loop" };
+  }
+
+  for (const forwardTo of targets) {
+    if (forwardTo === existing.address || (await findInboundAddress(prisma, forwardTo))) {
+      return { ok: false, reason: "loop" };
+    }
+  }
+
+  const updated = await repoUpdateInboundAddress(prisma, vendorId, id, {
+    forwardTo: targets.join(", "),
+    purpose: input.purpose,
+  });
+  return updated.ok ? { ok: true } : { ok: false, reason: "not-found" };
 }
 
 export async function removeInboundAddress(vendorId: string, id: string): Promise<boolean> {
@@ -199,11 +282,64 @@ export async function sendClientSetupTestEmail(
   vendorId: string,
   to: string,
 ): Promise<EmailSendResult> {
-  const profile = await fetchVendorProfile(getPrisma(), vendorId);
+  const prisma = getPrisma();
+  const [profile, hosts] = await Promise.all([
+    fetchVendorProfile(prisma, vendorId),
+    listVendorHosts(prisma, vendorId).catch(() => []),
+  ]);
+  // #1564 R15 — in the store's own email design, so the test also shows how customers see it.
+  const brand = await loadEmailBrand(vendorId, canonicalBaseUrl(hosts), profile.senderName);
+  const { html, text } = renderEmail(
+    {
+      preheader: "If this arrived, outgoing email works for this store.",
+      heading: "Test email from Client Setup",
+      intro: `This is a test email sent from the Client Setup dashboard. If it arrived, ${profile.senderName}'s outgoing email works in this environment, in the store's own design.`,
+      reason: `Sent to you because you pressed Send test email in Client Setup for ${profile.senderName}.`,
+    },
+    brand,
+  );
   return getEmailService().send({
     to,
     sender: { name: profile.senderName, email: profile.senderEmail },
     subject: `${profile.senderName} — test email from Client Setup`,
-    html: `<p>This is a test email sent from the Client Setup dashboard.</p><p>If it arrived, ${profile.senderName}'s outgoing email works in this environment.</p>`,
+    html,
+    text,
+    // #1546 — sendTestEmailAction passes the signed-in platform admin's own address.
+    recipientIsSignedInAdmin: true,
   });
+}
+
+/** #1585 — platform branding section data for Client Setup */
+export interface BrandingSectionData {
+  platformBrandingTerminology: string;
+  customTerminology: string | null;
+  defaultTerminology: string;
+}
+
+export async function getBrandingSectionData(vendorId: string): Promise<BrandingSectionData> {
+  const prisma = getPrisma();
+  const profile = await fetchVendorProfile(prisma, vendorId);
+  const config = await prisma.vendorConfig.findUnique({
+    where: { vendorId },
+    select: { platformBrandingTerminology: true },
+  });
+  return {
+    platformBrandingTerminology: profile.platformBrandingTerminology,
+    customTerminology: config?.platformBrandingTerminology ?? null,
+    defaultTerminology: DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
+  };
+}
+
+export async function savePlatformBranding(
+  vendorId: string,
+  terminology: string | null,
+  applyToAll: boolean,
+): Promise<{ success: boolean; count: number }> {
+  const prisma = getPrisma();
+  if (applyToAll) {
+    const count = await applyPlatformBrandingToAllVendors(prisma, terminology);
+    return { success: true, count };
+  }
+  const success = await updateVendorPlatformBranding(prisma, vendorId, terminology);
+  return { success, count: success ? 1 : 0 };
 }

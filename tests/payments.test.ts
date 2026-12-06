@@ -12,6 +12,8 @@ const {
   createStripePaymentService,
   createStubPaymentService,
   getPaymentService,
+  isPastCheckoutSessionTtl,
+  CHECKOUT_SESSION_TTL_MS,
   PaymentProviderError,
   STRIPE_PAYMENT_PROVIDER,
   STUB_PAYMENT_PROVIDER,
@@ -162,6 +164,7 @@ describe("Stripe adapter — session payload", () => {
     expect((init.headers as Record<string, string>)["content-type"]).toBe(
       "application/x-www-form-urlencoded",
     );
+    expect((init.headers as Record<string, string>)["Stripe-Version"]).toBe("2025-09-30.clover");
   });
 
   it("throws on a non-OK Stripe response so the caller can compensate", async () => {
@@ -182,6 +185,136 @@ describe("Stripe adapter — session payload", () => {
     await expect(createStripePaymentService("sk_test_123").createPayment(INPUT)).rejects.toThrow(
       PaymentProviderError,
     );
+  });
+});
+
+describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identity", () => {
+  function mockStripeOk() {
+    const fetchMock = vi.fn(async () =>
+      Response.json({ id: "cs_test_1", url: "https://checkout.stripe.com/pay/cs_test_1" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function bodyOf(fetchMock: ReturnType<typeof vi.fn>): URLSearchParams {
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    return new URLSearchParams(init.body as string);
+  }
+
+  it("sets dynamic vendor display name and Merqify ecosystem description when vendorName is provided", async () => {
+    const fetchMock = mockStripeOk();
+    await createStripePaymentService("sk_test_123").createPayment({
+      ...INPUT,
+      vendorName: "Aheed Food Centre",
+      applicationContext: "ShopLocal",
+    });
+    const body = bodyOf(fetchMock);
+
+    // Header display name
+    expect(body.get("branding_settings[display_name]")).toBe("Aheed Food Centre");
+
+    // Line items branding & order identity with single clean ecosystem description
+    expect(body.get("line_items[0][price_data][product_data][name]")).toBe(
+      `Order ${INPUT.orderNumber} · Aheed Food Centre`,
+    );
+    expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
+      "Levelled Up by Merqify",
+    );
+
+    // Duplicate custom_text occurrences removed to avoid repetitive checkout copy
+    expect(body.get("custom_text[submit][message]")).toBeNull();
+    expect(body.get("custom_text[after_submit][message]")).toBeNull();
+
+    // Metadata traceability
+    expect(body.get("metadata[vendorName]")).toBe("Aheed Food Centre");
+    expect(body.get("metadata[applicationContext]")).toBe("ShopLocal");
+  });
+
+  it("supports configurable branding terminology via brandingTerminology input (#1585)", async () => {
+    const fetchMock = mockStripeOk();
+    await createStripePaymentService("sk_test_123").createPayment({
+      ...INPUT,
+      vendorName: "Aheed Food Centre",
+      brandingTerminology: "Part of the Merqify Ecosystem",
+      applicationContext: "ShopLocal",
+    });
+    const body = bodyOf(fetchMock);
+
+    expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
+      "Part of the Merqify Ecosystem",
+    );
+    expect(body.get("metadata[brandingTerminology]")).toBe("Part of the Merqify Ecosystem");
+  });
+
+  it("dynamically adjusts to any independent vendor without leakage (e.g. SriMart)", async () => {
+    const fetchMock = mockStripeOk();
+    await createStripePaymentService("sk_test_123").createPayment({
+      ...INPUT,
+      vendorId: "v-srimart",
+      vendorName: "SriMart Electronics",
+      applicationContext: "Merqify Services",
+    });
+    const body = bodyOf(fetchMock);
+
+    expect(body.get("branding_settings[display_name]")).toBe("SriMart Electronics");
+    expect(body.get("line_items[0][price_data][product_data][name]")).toBe(
+      `Order ${INPUT.orderNumber} · SriMart Electronics`,
+    );
+    expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
+      "Levelled Up by Merqify",
+    );
+    expect(body.get("custom_text[submit][message]")).toBeNull();
+    expect(body.get("metadata[vendorId]")).toBe("v-srimart");
+    expect(body.get("metadata[vendorName]")).toBe("SriMart Electronics");
+    expect(body.get("metadata[applicationContext]")).toBe("Merqify Services");
+  });
+
+  it("gracefully falls back when vendorName is omitted", async () => {
+    const fetchMock = mockStripeOk();
+    await createStripePaymentService("sk_test_123").createPayment(INPUT);
+    const body = bodyOf(fetchMock);
+
+    // display_name is not overridden when vendorName is absent
+    expect(body.get("branding_settings[display_name]")).toBeNull();
+    expect(body.get("line_items[0][price_data][product_data][name]")).toBe(
+      `Order ${INPUT.orderNumber}`,
+    );
+    expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
+      "Levelled Up by Merqify",
+    );
+    expect(body.get("custom_text[submit][message]")).toBeNull();
+    expect(body.get("custom_text[after_submit][message]")).toBeNull();
+    expect(body.get("metadata[vendorName]")).toBeNull();
+  });
+
+  it("supports future Merqify applications (e.g. Merqify Club, Merqify Bookings)", async () => {
+    const apps = [
+      "ShopLocal",
+      "Merqify Club",
+      "Merqify Services",
+      "Merqify Bookings",
+      "Merqify Charity",
+      "Merqify Learn",
+      "Merqify Events",
+      "Merqify Property",
+    ];
+
+    for (const app of apps) {
+      const fetchMock = mockStripeOk();
+      await createStripePaymentService("sk_test_123").createPayment({
+        ...INPUT,
+        vendorName: "Community Hub",
+        applicationContext: app,
+      });
+      const body = bodyOf(fetchMock);
+      expect(body.get("metadata[applicationContext]")).toBe(app);
+      expect(body.get("branding_settings[display_name]")).toBe("Community Hub");
+      expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
+        "Levelled Up by Merqify",
+      );
+      expect(body.get("custom_text[submit][message]")).toBeNull();
+    }
   });
 });
 
@@ -217,7 +350,22 @@ describe("Stripe adapter — retrieveSession (#454)", () => {
       status: "complete",
       amountTotal: 2346,
       currency: "gbp",
+      url: null,
     });
+  });
+
+  it("#1589 R1: maps Stripe's url, and nulls an absent one", async () => {
+    mockRetrieveOk({
+      id: "cs_test_1",
+      status: "open",
+      url: "https://checkout.stripe.com/c/pay/cs_test_1",
+    });
+    const open = await createStripePaymentService("sk_test_x").retrieveSession("cs_test_1");
+    expect(open.url).toBe("https://checkout.stripe.com/c/pay/cs_test_1");
+
+    mockRetrieveOk({ id: "cs_test_1", status: "expired" });
+    const expired = await createStripePaymentService("sk_test_x").retrieveSession("cs_test_1");
+    expect(expired.url).toBeNull();
   });
 
   it("distinguishes a zero amount_total from an absent one", async () => {
@@ -266,5 +414,80 @@ describe("stub adapter — retrieveSession (#454)", () => {
   it("never reports a session as paid", async () => {
     const session = await createStubPaymentService().retrieveSession("anything");
     expect(session.paymentStatus).not.toBe("paid");
+  });
+
+  it("#1589 R1: has no payment page to reopen", async () => {
+    const session = await createStubPaymentService().retrieveSession("anything");
+    expect(session.url).toBeNull();
+  });
+});
+
+describe("isPastCheckoutSessionTtl (#1589 R2)", () => {
+  const createdAt = new Date("2026-11-14T12:00:00.000Z");
+  const at = (offsetMs: number) => new Date(createdAt.getTime() + offsetMs);
+
+  it("is false one millisecond before the TTL", () => {
+    expect(isPastCheckoutSessionTtl(createdAt, at(CHECKOUT_SESSION_TTL_MS - 1))).toBe(false);
+  });
+
+  it("is true at the TTL exactly", () => {
+    expect(isPastCheckoutSessionTtl(createdAt, at(CHECKOUT_SESSION_TTL_MS))).toBe(true);
+  });
+
+  it("is true one millisecond after the TTL", () => {
+    expect(isPastCheckoutSessionTtl(createdAt, at(CHECKOUT_SESSION_TTL_MS + 1))).toBe(true);
+  });
+});
+
+describe("provider minimum (#1690 R1)", () => {
+  it("Stripe returns its published minimum for GBP, EUR and USD in minor units, any case", () => {
+    const stripe = createStripePaymentService("sk_test_123");
+    expect(stripe.minimumAmount?.("GBP")).toBe(30);
+    expect(stripe.minimumAmount?.("gbp")).toBe(30);
+    expect(stripe.minimumAmount?.("eur")).toBe(50);
+    expect(stripe.minimumAmount?.("usd")).toBe(50);
+  });
+
+  it("Stripe has no minimum for a currency outside its table", () => {
+    expect(createStripePaymentService("sk_test_123").minimumAmount?.("jpy")).toBeNull();
+  });
+
+  it("the stub has no minimum", () => {
+    expect(createStubPaymentService().minimumAmount?.("gbp")).toBeNull();
+  });
+});
+
+describe("expireSession (#1690 R7)", () => {
+  it("POSTs to the session's /expire path, id URL-encoded, with the key and pinned version", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ id: "cs_test_a/b", status: "expired" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createStripePaymentService("sk_test_123").expireSession?.("cs_test_a/b");
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.stripe.com/v1/checkout/sessions/cs_test_a%2Fb/expire");
+    expect(init.method).toBe("POST");
+    expect(init.headers).toMatchObject({
+      Authorization: "Bearer sk_test_123",
+      "Stripe-Version": "2025-09-30.clover",
+    });
+  });
+
+  it("rejects with PaymentProviderError carrying the status on a non-2xx response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("no such session", { status: 404 })),
+    );
+
+    const attempt = createStripePaymentService("sk_test_123").expireSession?.("cs_x");
+    await expect(attempt).rejects.toBeInstanceOf(PaymentProviderError);
+    await expect(attempt).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("the stub resolves and calls nothing", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(createStubPaymentService().expireSession?.("cs_x")).resolves.toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

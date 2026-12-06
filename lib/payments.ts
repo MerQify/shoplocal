@@ -1,4 +1,5 @@
 import { getPaymentEnv } from "./config";
+import { DEFAULT_PLATFORM_BRANDING_TERMINOLOGY } from "./platform-defaults";
 
 /**
  * PaymentService port (P3b, #96) with the real Stripe adapter (P3c, #99).
@@ -30,6 +31,18 @@ export type PaymentIntentStatus = "PENDING" | "SUCCEEDED" | "FAILED";
  */
 export const CHECKOUT_SESSION_TTL_MS = 35 * 60 * 1000;
 
+/**
+ * Has the order outlived its checkout window by OUR clock (#1589)?
+ *
+ * A prediction, not the truth: the session's `expires_at` is set from this same
+ * rule, but only Stripe's own session status says whether it can still be paid.
+ * Pages use this for wording only ("may have expired"); the "has expired" state
+ * is shown only after Stripe has said so.
+ */
+export function isPastCheckoutSessionTtl(createdAt: Date, now: Date): boolean {
+  return now.getTime() >= createdAt.getTime() + CHECKOUT_SESSION_TTL_MS;
+}
+
 export interface CreatePaymentInput {
   orderNumber: string;
   amountPence: number;
@@ -38,6 +51,22 @@ export interface CreatePaymentInput {
    *  vendor settles into the single platform account, so adapters may ignore it;
    *  it exists so adding Stripe Connect later is additive, not a rewrite. */
   vendorId: string;
+  /**
+   * The business name of the vendor (e.g. "Aheed Food Centre", "SriMart").
+   * Sourced dynamically from the database. When provided, configures Checkout Session
+   * dynamic branding: branding_settings.display_name, line items, and custom_text.
+   */
+  vendorName?: string;
+  /**
+   * #1585 — platform branding terminology configured via Client Setup (defaulting to
+   * DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify").
+   */
+  brandingTerminology?: string;
+  /**
+   * Application / platform context (e.g. "ShopLocal", "Merqify Club", "Merqify Services", etc.).
+   * Merqify Core shared infrastructure parameter, carried in metadata for traceability.
+   */
+  applicationContext?: string;
   /** Absolute origin to return the shopper to, e.g. https://staging.aheed…. Passed
    *  in rather than read from request context, so the order transaction stays
    *  free of `headers()` and remains testable from a plain script (P3b R9a). */
@@ -78,6 +107,15 @@ export interface RetrievedSession {
   status: string | null;
   amountTotal: number | null;
   currency: string | null;
+  /**
+   * The hosted page the shopper pays on (#1589) — Stripe sends it only while the
+   * session is `open`. Lets "Continue to payment" reopen the order's OWN session
+   * rather than create a second one.
+   *
+   * Optional only so hand-built doubles that predate it still type-check; both
+   * adapters always set it, and an absent URL is treated exactly like `null`.
+   */
+  url?: string | null;
 }
 
 export interface PaymentService {
@@ -92,7 +130,29 @@ export interface PaymentService {
    * same compare-and-set predicate #429 installed.
    */
   retrieveSession(sessionId: string): Promise<RetrievedSession>;
+  /**
+   * #1690 R1 — the smallest total, in minor units, the provider will charge in `currency`; null
+   * when it sets none we know of. `placeOrder` refuses a smaller order before creating anything.
+   *
+   * Optional, like `RetrievedSession.url`, only so hand-built doubles that predate it still
+   * type-check; both adapters implement it, and an absent method means "no minimum".
+   */
+  minimumAmount?(currency: string): number | null;
+  /**
+   * #1690 R7 — closes a still-open hosted page so it can no longer be paid. Called after the
+   * shopper's own cancel; best-effort there, since the provider expires it at `expires_at` anyway.
+   * Optional for the same reason as `minimumAmount`.
+   */
+  expireSession?(sessionId: string): Promise<void>;
 }
+
+/**
+ * #1690 — Stripe's published minimum charge amounts, in minor units, for the currencies this
+ * platform could plausibly trade in (https://docs.stripe.com/currencies#minimum-and-maximum-charge-amounts).
+ * A currency not listed has no check: refusing an unknown one would block a vendor outright, and
+ * Stripe's own refusal is now logged (R5) if it ever bites.
+ */
+const STRIPE_MINIMUM_CHARGE: Readonly<Record<string, number>> = { gbp: 30, eur: 50, usd: 50 };
 
 export const STUB_PAYMENT_PROVIDER = "stub";
 export const STRIPE_PAYMENT_PROVIDER = "stripe";
@@ -142,8 +202,15 @@ export function createStubPaymentService(): PaymentService {
         status: "open",
         amountTotal: null,
         currency: null,
+        // Nowhere to pay with no Stripe key, so nothing to reopen (#1589).
+        url: null,
       };
     },
+    // No provider, so no minimum and nothing to expire (#1690).
+    minimumAmount() {
+      return null;
+    },
+    async expireSession() {},
   };
 }
 
@@ -178,14 +245,37 @@ export function createStripePaymentService(secretKey: string): PaymentService {
         // another currency must not require a code change.
         "line_items[0][price_data][currency]": input.currency.toLowerCase(),
         "line_items[0][price_data][unit_amount]": String(input.amountPence),
-        "line_items[0][price_data][product_data][name]": `Order ${input.orderNumber}`,
+        "line_items[0][price_data][product_data][name]": input.vendorName
+          ? `Order ${input.orderNumber} · ${input.vendorName}`
+          : `Order ${input.orderNumber}`,
+        "line_items[0][price_data][product_data][description]":
+          input.brandingTerminology?.trim() || DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
       });
+
+      // Dynamic vendor branding & Merqify Ecosystem identity:
+      // - Header displays the vendor's human business name via branding_settings.display_name
+      // - Line item description carries the configured ecosystem attribution (default "Levelled Up by Merqify")
+      // - Redundant custom_text occurrences removed to keep checkout clean and focused
+      // - Stripe's native "Powered by Stripe" attribution remains intact in the checkout footer
+      if (input.vendorName) {
+        body.set("metadata[vendorName]", input.vendorName);
+        body.set("branding_settings[display_name]", input.vendorName);
+      }
+
+      if (input.brandingTerminology?.trim()) {
+        body.set("metadata[brandingTerminology]", input.brandingTerminology.trim());
+      }
+
+      if (input.applicationContext) {
+        body.set("metadata[applicationContext]", input.applicationContext);
+      }
 
       const response = await fetch(STRIPE_SESSIONS_URL, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${secretKey}`,
           "content-type": "application/x-www-form-urlencoded",
+          "Stripe-Version": "2025-09-30.clover",
           // Stripe dedupes retries of the same order server-side.
           "Idempotency-Key": `order-${input.orderNumber}`,
         },
@@ -216,7 +306,10 @@ export function createStripePaymentService(secretKey: string): PaymentService {
       // createPayment above. Path-encoded because the id lands in the URL.
       const response = await fetch(`${STRIPE_SESSIONS_URL}/${encodeURIComponent(sessionId)}`, {
         method: "GET",
-        headers: { Authorization: `Bearer ${secretKey}` },
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Stripe-Version": "2025-09-30.clover",
+        },
       });
 
       if (!response.ok) {
@@ -232,6 +325,7 @@ export function createStripePaymentService(secretKey: string): PaymentService {
         status?: string;
         amount_total?: number;
         currency?: string;
+        url?: string | null;
       };
 
       return {
@@ -242,7 +336,31 @@ export function createStripePaymentService(secretKey: string): PaymentService {
         // not the same as an absent one, and only the absent case may be null.
         amountTotal: session.amount_total ?? null,
         currency: session.currency ?? null,
+        url: session.url ?? null,
       };
+    },
+
+    minimumAmount(currency) {
+      return STRIPE_MINIMUM_CHARGE[currency.toLowerCase()] ?? null;
+    },
+
+    async expireSession(sessionId) {
+      const response = await fetch(
+        `${STRIPE_SESSIONS_URL}/${encodeURIComponent(sessionId)}/expire`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            "Stripe-Version": "2025-09-30.clover",
+          },
+        },
+      );
+      if (!response.ok) {
+        throw new PaymentProviderError(
+          `Stripe session expiry failed: ${response.status} ${await response.text()}`,
+          response.status,
+        );
+      }
     },
   };
 }

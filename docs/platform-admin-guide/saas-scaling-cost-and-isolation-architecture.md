@@ -53,9 +53,9 @@ A common concern in multi-tenant architectures is whether onboarding additional 
 
 | Infrastructure Layer | Plan Baseline | Usage Allowance Included | Over-Quota Rate |
 | :--- | :--- | :--- | :--- |
-| **Cloudflare Workers** | $5.00 / month | 10,000,000 requests/mo<br>30,000,000 CPU ms/mo | $0.30 per 1M requests<br>$0.02 per 1M CPU ms |
+| **Cloudflare Workers** | $5.00 / month | 10,000,000 requests/mo<br/>30,000,000 CPU ms/mo | $0.30 per 1M requests<br/>$0.02 per 1M CPU ms |
 | **Cloudflare for SaaS** | Included | 100 Custom Hostnames (50 client domains) | $0.10 / hostname / mo |
-| **Cloudflare R2 Storage** | Free tier / usage | 10 GB storage<br>10M Class B (read) ops/mo | $0.015 / GB-month<br>**Zero egress / bandwidth fees** |
+| **Cloudflare R2 Storage** | Free tier / usage | 10 GB storage<br/>10M Class B (read) ops/mo | $0.015 / GB-month<br/>**Zero egress / bandwidth fees** |
 | **Cloudflare Email Sending** | Included in Workers Paid | 3,000 outbound emails / month | $0.35 per 1,000 emails |
 | **Neon PostgreSQL** | Free / usage tier | Dedicated connection pool per cell | Compute auto-scales to zero at idle |
 
@@ -91,7 +91,8 @@ Dedicated clients do not share Postgres tables, foreign keys, or database connec
 To eliminate any hazard of cross-tenant image mixups, accidental overwrites, or asset naming collisions, media storage is strictly partitioned per client cell:
 - Platform Cell: `shoplocal-images-staging` and `shoplocal-images-production`
 - Aheed Food Centre Cell: `afc-images-staging` and `afc-images-production`
-- Each environment specifies its dedicated bucket in `wrangler.toml` (`[[env.afc-*.r2_buckets]]`) and runtime secrets (`S3_BUCKET`).
+- The platform cell's buckets live in the Merqify account. **The Aheed cell's buckets live in the client's own Cloudflare account** (the one holding `aheedfoodcentre.co.uk`), served from `images.aheedfoodcentre.co.uk` and `images-staging.aheedfoodcentre.co.uk`.
+- The app reaches a bucket only through the S3 API (`lib/storage`), named by the `S3_ENDPOINT` and `S3_BUCKET` runtime secrets. A dedicated cell has **no** `[[env.afc-*.r2_buckets]]` binding: a binding can only name a bucket in the Worker's own (Merqify) account. The one that existed pointed at an empty, same-named bucket there and was removed (#1503).
 - Product graphics, department banners, and branding assets are uploaded directly into the tenant's dedicated bucket.
 - Because Cloudflare R2 has zero bandwidth egress fees, serving high-resolution product photography never incurs variable bandwidth surcharges.
 
@@ -128,5 +129,5 @@ When adding Client #2, #3, etc. as dedicated cells:
 1. **Database:** Create dedicated project in Neon; run migrations (`scripts/bootstrap-dedicated-cell.ts`).
 2. **Storage:** Create dedicated R2 bucket `clientname-images-production` via Cloudflare API.
 3. **Workers:** Add `[env.clientname-production]` in `wrangler.toml` pointing to `clientname-images-production` and `EMAIL_FROM = "no-reply@merqify.com"`.
-4. **Cloudflare for SaaS:** Register custom hostname in `merqify.com` > SSL/TLS > Custom Hostnames.
-5. **Client DNS:** Add CNAME `www` pointing to `fallback.merqify.com` and enable Free Email Routing for inbound mail.
+4. **Cloudflare for SaaS:** Add an origin custom domain for the cell (e.g. `clientname-origin.merqify.com`, `custom_domain = true` under `[env.clientname-production]`, listed in `SAAS_ORIGIN_HOSTS`) and deploy. Then register the custom hostname in `merqify.com` > SSL/TLS > Custom Hostnames, with that host as **Origin server** and **Origin SNI**.
+5. **Client DNS:** Add CNAME `www` pointing to the cell's origin (e.g. `clientname-origin.merqify.com`), never to `fallback.merqify.com`. The fallback is routed to the multi-vendor platform Worker, which shows "Coming soon" to a host it does not know (#1482). Enable Free Email Routing for inbound mail.

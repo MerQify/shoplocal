@@ -1,4 +1,5 @@
 import { getAiEnv } from "./config";
+import { sanitizePromptForSafety } from "./ai-image-prompts";
 
 /**
  * ImageGenerationService port.
@@ -10,13 +11,18 @@ import { getAiEnv } from "./config";
 /** #1017 — the image model, named so its per-image cost can be metered (lib/workers-ai.ts). */
 export const IMAGE_GENERATION_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
+export interface GenerateImageOptions {
+  /** Tried last if the safety filter refuses `prompt`, e.g. a category-level prompt (#1783). */
+  fallbackPrompt?: string;
+}
+
 export interface ImageGenerationService {
-  generateImage(prompt: string): Promise<ArrayBuffer | null>;
+  generateImage(prompt: string, options?: GenerateImageOptions): Promise<ArrayBuffer | null>;
 }
 
 export function getImageGenerationService(): ImageGenerationService {
   return {
-    async generateImage(prompt: string) {
+    async generateImage(prompt: string, options?: GenerateImageOptions) {
       const env = getAiEnv();
       const accountId = env.CLOUDFLARE_ACCOUNT_ID;
       const apiToken = env.CLOUDFLARE_API_TOKEN;
@@ -57,13 +63,52 @@ export function getImageGenerationService(): ImageGenerationService {
         const text = res ? await res.text() : "Unknown error";
         const status = res ? res.status : 500;
 
-        // If it's still 429 after retries, throw a clean error
-        if (status === 429) {
-          throw new Error(
-            "Cloudflare AI is temporarily at capacity. Please try again in a few seconds.",
+        // Auto-recover from Cloudflare AI NSFW / 8007 false-positive filter blocks. First the
+        // reworded prompt, but only when rewording changes it: re-sending the same words would be
+        // refused again, and feeding a whole prompt back into a prompt builder doubled it (#1781).
+        // Then the caller's category-level prompt, which carries no product name (#1783).
+        const blocked =
+          status === 400 && (text.includes("8007") || text.toLowerCase().includes("nsfw"));
+        if (blocked) {
+          const candidates = [sanitizePromptForSafety(prompt), options?.fallbackPrompt].filter(
+            (p, i, all): p is string => !!p && p !== prompt && all.indexOf(p) === i,
           );
+          for (const candidate of candidates) {
+            console.warn(
+              `[ImageGeneration] Prompt blocked by filter (8007 NSFW). Retrying with: "${candidate}"`,
+            );
+            const retryRes = await fetch(
+              `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${IMAGE_GENERATION_MODEL}`,
+              {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${apiToken}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ prompt: candidate }),
+              },
+            );
+            if (retryRes.ok) {
+              res = retryRes;
+              break;
+            }
+          }
         }
-        throw new Error(`AI generation failed: ${status} - ${text}`);
+
+        if (!res || !res.ok) {
+          // If it's still 429 after retries, throw a clean error
+          if (status === 429) {
+            throw new Error(
+              "Cloudflare AI is temporarily at capacity. Please try again in a few seconds.",
+            );
+          }
+          if (blocked) {
+            throw new Error(
+              `AI generation failed: ${status} - the AI safety filter refused this product's wording (code 8007). Upload or pick a photo instead, and report the product name so the wording can be fixed.`,
+            );
+          }
+          throw new Error(`AI generation failed: ${status} - ${text}`);
+        }
       }
 
       // The REST API for text-to-image returns binary by default unless response_format is used

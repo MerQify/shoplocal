@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import type { getPrisma, getPrismaWs } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/repositories/prisma-errors";
 import { visibleCategoryWhere } from "@/lib/category-visibility";
+import { sortAlphabetical, sortNamedEntities } from "@/lib/list-sorting";
 import { keysetCursorArgs, runKeysetPage } from "@/lib/repositories/pagination";
 import {
   comparePackSizes,
@@ -19,6 +20,12 @@ import {
   type StockMode,
 } from "@/lib/cart-rules";
 import { restrictedEnableError } from "@/lib/product-restriction";
+import {
+  applyPriceRule,
+  keepsOriginalPrice,
+  MAX_BULK_PRICE_ITEMS,
+  type PriceRule,
+} from "@/lib/bulk-price";
 import { restockDayFromStored } from "@/lib/restock";
 import { calendarDayToUtcMidnight } from "@/lib/local-datetime";
 import { CANDIDATE_QUERY_LIMIT, type ListCandidate } from "@/lib/shopping-list";
@@ -36,6 +43,7 @@ import {
   MAX_IMAGE_ATTEMPT_FAILURES,
   PLACEHOLDER_IMAGE_SUFFIX,
   isPlaceholderImageKey,
+  hasRealProductImage,
   nextConfirmedPhotoSource,
   type ProductImageSource,
 } from "@/lib/product-image";
@@ -43,6 +51,8 @@ import type { ProductTier } from "@/lib/tier-pricing";
 import { NOTE_ACCEPTANCE_SELECT, productAcceptsNote } from "@/lib/custom-note";
 import type { AttributeValueWrite } from "@/lib/product-attribute-form";
 import { formatAttributeNumber } from "@/lib/attribute-number";
+import { DEFAULT_LOW_STOCK_THRESHOLD, MAX_LOW_STOCK_THRESHOLD } from "@/lib/low-stock";
+import { readLowStockDefault } from "@/lib/repositories/vendor";
 import {
   deleteProductTier,
   getTierForProduct,
@@ -139,11 +149,10 @@ export interface ProductSummary {
   cardSpecifications: { name: string; value: string }[];
 }
 
-/**
- * Mirrors `Inventory.lowStockThreshold`'s schema default. Used only when a
- * product has no inventory row; see ProductSummary's note.
+/*
+ * `DEFAULT_LOW_STOCK_THRESHOLD` (lib/low-stock.ts) mirrors `Inventory.lowStockThreshold`'s schema
+ * default. Readers use it only when a product has no inventory row; see ProductSummary's note.
  */
-const DEFAULT_LOW_STOCK_THRESHOLD = 3;
 
 export interface ProductDetail extends ProductSummary {
   description: string;
@@ -213,6 +222,12 @@ export interface ProductPage {
    * where it is meaningless.
    */
   directNameMatch: boolean;
+  /**
+   * The number of ranked results a search can page through (at most `SEARCH_CANDIDATE_LIMIT`), so
+   * the page can show "Page X of Y" (the shared numbered pagination bar). Set only by
+   * `searchProducts`'s ranked path; absent for the keyset lists, which have no total.
+   */
+  rankedTotal?: number;
   /**
    * P2.6 slice 3 (#580) — set when the direct search returned candidates but NONE of them matched
    * on name, so the shopper is looking at results that are probably not what they asked for.
@@ -1543,6 +1558,7 @@ export async function searchProducts(
   return {
     items: page.map((p) => (tiers.has(p.id) ? { ...p, tier: tiers.get(p.id) ?? null } : p)),
     nextCursor: nextOffset < ranked.length ? String(nextOffset) : null,
+    rankedTotal: ranked.length,
     truncated,
     directResultCount,
     recovery,
@@ -1816,12 +1832,14 @@ export async function getAvailableFacets(
     glutenFree: glutenFreeRes.available,
     hmcCertified: hmcCertifiedRes.available,
     onOffer: onOfferRes.available,
-    origins: originRows
-      .map((row) => row.origin)
-      .filter((origin): origin is string => origin !== null),
-    brands: brandRows
-      .map((row) => row.brand)
-      .filter((brand): brand is { id: string; name: string; slug: string } => brand !== null),
+    origins: sortAlphabetical(
+      originRows.map((row) => row.origin).filter((origin): origin is string => origin !== null),
+    ),
+    brands: sortNamedEntities(
+      brandRows
+        .map((row) => row.brand)
+        .filter((brand): brand is { id: string; name: string; slug: string } => brand !== null),
+    ),
     packSizes: packSizeRows
       .flatMap((row) =>
         row.netContentAmount !== null && row.netContentUnit !== null
@@ -2266,7 +2284,8 @@ export async function listInventoryForStaff(
     items: page.map((row) => {
       const quantity = row.inventory?.quantity ?? 0;
       const stockMode = stockModeOf(row.inventory);
-      const threshold = row.inventory?.lowStockThreshold ?? 5;
+      // #1572 — the schema default, like every other reader (this said 5).
+      const threshold = row.inventory?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD;
       const latestAudit = row.inventoryAuditLogs?.[0];
       const previousQuantity = latestAudit ? latestAudit.previousQuantity : quantity;
       const isRestockNeeded = stockMode === "TRACKED" && quantity === 0 && previousQuantity > 0;
@@ -2436,6 +2455,241 @@ export async function listProductsForAdmin(
   };
 }
 
+/** #1523 — one row of the numbered staff list: the cursor row plus what the pricing column shows. */
+export interface AdminProductListRow extends AdminProductRow {
+  originalPrice: number | null;
+  plu: string | null;
+  /** #1572 — this product's own low-stock number (the schema default when it has no stock record). */
+  lowStockThreshold: number;
+  /** The multi-buy tier, or null. Shaped for lib/tier-pricing.ts's ProductTier. */
+  tier: { groupQuantity: number; groupPricePence: number; isActive: boolean } | null;
+  isHalal: boolean;
+  isFresh: boolean;
+  isOrganic: boolean;
+  isVegetarian: boolean;
+  isGlutenFree: boolean;
+  isFeatured: boolean;
+  allowsCustomNote: boolean;
+  /** #1786 R1 — the primary image, or null when the product has none. */
+  primaryImage: {
+    id: string;
+    storageKey: string;
+    alt: string;
+    source: ProductImageSource;
+  } | null;
+}
+
+export interface AdminProductNumberedPage {
+  items: AdminProductListRow[];
+  /** Products matching the filter across every page. */
+  total: number;
+  /** The page actually served, after clamping to the last page. 1-based. */
+  page: number;
+  pageCount: number;
+}
+
+/** #1523 — the staff list's sort as an orderBy. `id` breaks every tie, so paging is stable. */
+function adminProductOrderBy(
+  sort: "newest" | "name" | "brand" | "price-asc" | "price-desc",
+): Prisma.ProductOrderByWithRelationInput[] {
+  if (sort === "name") return [{ name: "asc" }, { id: "asc" }];
+  // #1572 — products with no brand sort last on Postgres's ascending default (NULLS LAST).
+  if (sort === "brand") return [{ brand: { name: "asc" } }, { name: "asc" }, { id: "asc" }];
+  if (sort === "price-asc") return [{ basePrice: "asc" }, { name: "asc" }, { id: "asc" }];
+  if (sort === "price-desc") return [{ basePrice: "desc" }, { name: "asc" }, { id: "asc" }];
+  return [{ createdAt: "desc" }, { id: "desc" }];
+}
+
+/**
+ * #1523 — the staff search: name, PLU or barcode, case-insensitive substring. An owner holding a
+ * shelf label or a POS printout knows the PLU, not the exact spelling the import gave the name.
+ * Nested under AND (specs/architecture.md: a fragment never puts OR at its top level).
+ */
+function adminProductSearchWhere(search: string | null | undefined): Prisma.ProductWhereInput {
+  if (!search) return {};
+  return {
+    AND: [
+      {
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { plu: { contains: search, mode: "insensitive" } },
+          { barcode: { contains: search, mode: "insensitive" } },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * #1523 — the "needs attention" worklists (see NEEDS_FILTERS in lib/staff-products-query.ts).
+ *
+ * #1572 — `low` compares two columns of the same Inventory row (count ≤ that row's own threshold).
+ * Prisma expresses that with a FIELD REFERENCE, so the database does the comparison: no raw SQL and
+ * no in-memory id list. `lowStockThreshold` returns `prisma.inventory.fields.lowStockThreshold`; it
+ * is a function, read only for `low`, because this helper has no client of its own. Same split as
+ * lib/low-stock.ts's isLowStock.
+ */
+function adminNeedsWhere(
+  needs: "price" | "ready" | "image" | "review" | "low" | undefined,
+  lowStockThreshold: () => Prisma.FieldRef<"Inventory", "Int">,
+): Prisma.ProductWhereInput {
+  if (needs === "price") return { basePrice: { lte: 0 } };
+  if (needs === "ready") return { isActive: false, basePrice: { gt: 0 }, restriction: null };
+  if (needs === "image") return { images: { none: {} } };
+  // #1786 R8 — the AI/third-party image worklist the quick view reviews.
+  if (needs === "review") return { imageNeedsReview: true };
+  if (needs === "low") {
+    return {
+      inventory: { stockMode: "TRACKED", quantity: { gt: 0, lte: lowStockThreshold() } },
+    };
+  }
+  return {};
+}
+
+/** The /staff/products filters, as listProductsForAdminPage and the bulk price preview take them. */
+export interface AdminProductFilters {
+  search?: string | null;
+  isActive?: boolean;
+  categoryIds?: readonly string[];
+  restriction?: "any" | "none" | ProductRestriction;
+  stockMode?: StockMode;
+  needs?: "price" | "ready" | "image" | "review" | "low";
+  /** #1572 — undefined is no filter, null is "no brand". */
+  brandId?: string | null;
+}
+
+/**
+ * The list's `where`, shared so "all items matching the current filters" (#1786 R12) selects
+ * exactly the rows the list shows — never a second, drifting copy of the filter logic.
+ */
+function adminProductFilterWhere(
+  prisma: Db,
+  vendorId: string,
+  f: AdminProductFilters,
+): Prisma.ProductWhereInput {
+  return combineWhere(
+    { vendorId },
+    f.isActive === undefined ? undefined : { isActive: f.isActive },
+    f.categoryIds && f.categoryIds.length > 0
+      ? { categoryId: { in: [...f.categoryIds] } }
+      : undefined,
+    restrictionWhere(f.restriction),
+    stockModeWhere(f.stockMode),
+    adminNeedsWhere(f.needs, () => prisma.inventory.fields.lowStockThreshold),
+    f.brandId === undefined ? undefined : { brandId: f.brandId },
+    adminProductSearchWhere(f.search),
+  );
+}
+
+/**
+ * #1523 — the staff product list with NUMBERED pages ("Page 3 of 63"), a total, a sort and the
+ * needs-attention worklists.
+ *
+ * OFFSET, deliberately, and the one scoped exception to specs/architecture.md's keyset rule that
+ * this list takes (see "Pagination" there). A numbered page has to be reachable without walking
+ * every page before it, which a keyset cursor cannot do. The rule's rationale, linear degradation
+ * on unbounded grids, is bounded here: the query is staff-only, vendor-scoped (Aheed's whole
+ * catalogue is ~6,200 rows), and `perPage` is at most 100, so the deepest page skips one vendor's
+ * catalogue at most. The page number is a parsed integer, never a row id, so the #682 cursor guard
+ * has nothing to guard. listProductsForAdmin (keyset) stays for the bundle picker.
+ *
+ * The count runs FIRST, not alongside the page read: clamping a stale "page 40" to the real last
+ * page needs the total. A product created between the two reads can shift a row by one place,
+ * which is harmless on an admin list.
+ */
+export async function listProductsForAdminPage(
+  prisma: Db,
+  vendorId: string,
+  {
+    page,
+    perPage,
+    sort,
+    ...filters
+  }: AdminProductFilters & {
+    page: number;
+    perPage: number;
+    sort: "newest" | "name" | "brand" | "price-asc" | "price-desc";
+  },
+): Promise<AdminProductNumberedPage> {
+  const take = Math.min(Math.max(1, Math.trunc(perPage) || 25), 100);
+  const where = adminProductFilterWhere(prisma, vendorId, filters);
+
+  const total = await prisma.product.count({ where });
+  const pageCount = Math.max(1, Math.ceil(total / take));
+  const requested = Number.isInteger(page) && page > 0 ? page : 1;
+  const served = Math.min(requested, pageCount);
+
+  const rows = await prisma.product.findMany({
+    where,
+    orderBy: adminProductOrderBy(sort),
+    skip: (served - 1) * take,
+    take,
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      plu: true,
+      basePrice: true,
+      originalPrice: true,
+      isActive: true,
+      imageNeedsReview: true,
+      restriction: true,
+      category: { select: { name: true } },
+      brand: { select: { name: true } },
+      netContentAmount: true,
+      netContentUnit: true,
+      inventory: { select: { quantity: true, stockMode: true, lowStockThreshold: true } },
+      priceTier: { select: { groupQuantity: true, groupPricePence: true, isActive: true } },
+      isHalal: true,
+      isFresh: true,
+      isOrganic: true,
+      isVegetarian: true,
+      isGlutenFree: true,
+      isFeatured: true,
+      allowsCustomNote: true,
+      // #1786 R1 — the thumbnail and quick view.
+      images: {
+        where: { isPrimary: true },
+        take: 1,
+        select: { id: true, storageKey: true, alt: true, source: true },
+      },
+    },
+  });
+
+  return {
+    items: rows.map((row) => ({
+      primaryImage: row.images[0] ?? null,
+      id: row.id,
+      slug: row.slug,
+      name: row.name,
+      plu: row.plu,
+      basePrice: row.basePrice,
+      originalPrice: row.originalPrice,
+      isActive: row.isActive,
+      categoryName: row.category?.name ?? "Unknown",
+      brandName: row.brand?.name ?? null,
+      netContentAmount: row.netContentAmount,
+      netContentUnit: row.netContentUnit,
+      quantity: row.inventory?.quantity ?? 0,
+      imageNeedsReview: row.imageNeedsReview,
+      restriction: row.restriction,
+      stockMode: stockModeOf(row.inventory),
+      lowStockThreshold: row.inventory?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
+      tier: row.priceTier ?? null,
+      isHalal: row.isHalal,
+      isFresh: row.isFresh,
+      isOrganic: row.isOrganic,
+      isVegetarian: row.isVegetarian,
+      isGlutenFree: row.isGlutenFree,
+      isFeatured: row.isFeatured,
+      allowsCustomNote: row.allowsCustomNote,
+    })),
+    total,
+    page: served,
+    pageCount,
+  };
+}
+
 export async function getProductForAdmin(
   prisma: Db,
   vendorId: string,
@@ -2497,7 +2751,7 @@ export async function getProductForAdmin(
     // shows zeroes and the first save creates it (see updateProductForVendor).
     quantity: inventory?.quantity ?? 0,
     stockMode: stockModeOf(inventory),
-    lowStockThreshold: inventory?.lowStockThreshold ?? 3,
+    lowStockThreshold: inventory?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD,
     expectedRestockDay: restockDayFromStored(inventory?.expectedRestockDate),
     tier,
     attributeValues: Object.fromEntries(
@@ -2916,13 +3170,37 @@ export async function updateProductForVendor(
  * here: ProductImage.alt is non-null, and an empty alt on a storefront image is
  * an accessibility defect rather than a tidy default.
  */
+/**
+ * #1671 — where an image came from when it was copied from the Merqify Image Hub. Absent for a
+ * staff upload, which keeps `source: "STAFF_UPLOAD"` and no hub reference.
+ */
+export interface ProductImageOrigin {
+  source: ProductImageSource;
+  hubAssetId: string;
+}
+
+/** A hub asset/usage pair a row carried before it was replaced or removed (#1671 R18). */
+export interface HubImageRef {
+  hubAssetId: string;
+  hubUsageId: string | null;
+}
+
+/**
+ * The write result for an image row: `CatalogueWriteResult` plus the row id (so a hub usage can be
+ * recorded against it) and, for a primary repoint, the hub reference the old row carried.
+ */
+export type ProductImageWriteResult =
+  | { ok: true; id: string; imageId: string; replacedHubRef: HubImageRef | null }
+  | { ok: false; error: string; field?: string };
+
 export async function setPrimaryProductImage(
   prismaWs: DbWs,
   vendorId: string,
   productId: string,
   storageKey: string,
   alt: string,
-): Promise<CatalogueWriteResult> {
+  origin?: ProductImageOrigin,
+): Promise<ProductImageWriteResult> {
   return await prismaWs.$transaction(async (tx) => {
     // Vendor-scoped: another vendor's product is indistinguishable from one that
     // never existed, exactly as updateProductForVendor treats it.
@@ -2935,30 +3213,31 @@ export async function setPrimaryProductImage(
     const altText = alt.trim() === "" ? product.name : alt.trim();
     const existing = await tx.productImage.findFirst({
       where: { productId, isPrimary: true },
-      select: { id: true },
+      select: { id: true, hubAssetId: true, hubUsageId: true },
     });
 
     // #900 — a staff upload, on both branches: replacing the primary's bytes replaces what the
-    // row depicts, so its old provenance (e.g. AI_GENERATED) must not survive the swap.
+    // row depicts, so its old provenance (e.g. AI_GENERATED) must not survive the swap. #1671 — the
+    // same goes for a hub reference: the new bytes either come from `origin` or from no hub asset.
+    const data = {
+      storageKey,
+      alt: altText,
+      source: origin?.source ?? ("STAFF_UPLOAD" as const),
+      hubAssetId: origin?.hubAssetId ?? null,
+      hubUsageId: null,
+    };
     if (existing) {
-      await tx.productImage.update({
-        where: { id: existing.id },
-        data: { storageKey, alt: altText, source: "STAFF_UPLOAD" },
-      });
-    } else {
-      await tx.productImage.create({
-        data: {
-          productId,
-          storageKey,
-          alt: altText,
-          isPrimary: true,
-          sortOrder: 0,
-          source: "STAFF_UPLOAD",
-        },
-      });
+      await tx.productImage.update({ where: { id: existing.id }, data });
+      const replacedHubRef = existing.hubAssetId
+        ? { hubAssetId: existing.hubAssetId, hubUsageId: existing.hubUsageId }
+        : null;
+      return { ok: true as const, id: productId, imageId: existing.id, replacedHubRef };
     }
-
-    return { ok: true as const, id: productId };
+    const created = await tx.productImage.create({
+      data: { productId, isPrimary: true, sortOrder: 0, ...data },
+      select: { id: true },
+    });
+    return { ok: true as const, id: productId, imageId: created.id, replacedHubRef: null };
   });
 }
 
@@ -2974,7 +3253,8 @@ export async function addProductImage(
   productId: string,
   storageKey: string,
   alt: string,
-): Promise<CatalogueWriteResult> {
+  origin?: ProductImageOrigin,
+): Promise<ProductImageWriteResult> {
   return await prismaWs.$transaction(async (tx) => {
     const product = await tx.product.findFirst({
       where: { id: productId, vendorId },
@@ -2991,18 +3271,20 @@ export async function addProductImage(
     const nextSortOrder = existing.length === 0 ? 0 : existing[0].sortOrder + 1;
     const altText = alt.trim() === "" ? product.name : alt.trim();
 
-    await tx.productImage.create({
+    const created = await tx.productImage.create({
       data: {
         productId,
         storageKey,
         alt: altText,
         isPrimary: existing.length === 0,
         sortOrder: nextSortOrder,
-        source: "STAFF_UPLOAD", // #900
+        source: origin?.source ?? "STAFF_UPLOAD", // #900; #1671 for a hub asset
+        hubAssetId: origin?.hubAssetId ?? null,
       },
+      select: { id: true },
     });
 
-    return { ok: true as const, id: productId };
+    return { ok: true as const, id: productId, imageId: created.id, replacedHubRef: null };
   });
 }
 
@@ -3038,7 +3320,8 @@ export async function promoteProductImage(
 }
 
 /** What removeProductImage deleted, so the caller (Service layer) can remove it from storage too. */
-export type RemoveImageResult = { ok: true; storageKey: string } | { ok: false; error: string };
+export type RemoveImageResult =
+  { ok: true; storageKey: string; hubRef: HubImageRef | null } | { ok: false; error: string };
 
 /**
  * Delete a ProductImage row (#211). Deliberately does NOT touch storage —
@@ -3063,7 +3346,7 @@ export async function removeProductImage(
 
     const target = await tx.productImage.findFirst({
       where: { id: imageId, productId },
-      select: { id: true, storageKey: true, isPrimary: true },
+      select: { id: true, storageKey: true, isPrimary: true, hubAssetId: true, hubUsageId: true },
     });
     if (!target) return { ok: false as const, error: "That image no longer exists." };
 
@@ -3080,8 +3363,31 @@ export async function removeProductImage(
       }
     }
 
-    return { ok: true as const, storageKey: target.storageKey };
+    // #1671 — the hub reference goes back to the Service layer, which removes the usage.
+    const hubRef = target.hubAssetId
+      ? { hubAssetId: target.hubAssetId, hubUsageId: target.hubUsageId }
+      : null;
+    return { ok: true as const, storageKey: target.storageKey, hubRef };
   });
+}
+
+/**
+ * #1671 R16 — store the hub usage id recorded for an image row. Vendor-scoped through the row's
+ * product; a singular update with no nested writes, so the HTTP client is fine (CLAUDE.md).
+ */
+export async function setProductImageHubUsage(
+  prisma: Db,
+  vendorId: string,
+  imageId: string,
+  hubUsageId: string,
+): Promise<boolean> {
+  const row = await prisma.productImage.findFirst({
+    where: { id: imageId, product: { vendorId } },
+    select: { id: true },
+  });
+  if (!row) return false;
+  await prisma.productImage.update({ where: { id: row.id }, data: { hubUsageId } });
+  return true;
 }
 
 /**
@@ -3240,7 +3546,10 @@ export async function quickUpdateInventory(
             quantity: data.quantity,
             // Staff entering a count (including 0) transitions UNKNOWN -> TRACKED
             stockMode: newMode,
-            lowStockThreshold: 3,
+            // #1572 — a new stock record starts at the store-wide default (read only when there is none).
+            lowStockThreshold: existing.inventory
+              ? existing.inventory.lowStockThreshold
+              : await readLowStockDefault(tx, vendorId),
             version: 1,
           },
           update: {
@@ -3273,6 +3582,376 @@ export async function quickUpdateInventory(
   } catch (error) {
     throw error;
   }
+}
+
+export interface BulkQuantityResult {
+  updated: number;
+  unchanged: number;
+  /** Ids that do not belong to this vendor (or no longer exist); nothing was written for them. */
+  missing: string[];
+}
+
+/**
+ * #1523 — set many products' stock counts from /staff/products in ONE interactive transaction.
+ *
+ * The same rules as quickUpdateInventory above, applied per row: entering a count (0 included)
+ * makes the product TRACKED, and every change writes an InventoryAuditLog row (STAFF_ADJUSTMENT).
+ * Validation of the numbers themselves (whole, 0–100000) is the caller's job
+ * (lib/bulk-quantity.ts); this layer refuses a negative anyway, because it can be handed anything.
+ *
+ * The CURRENT values are re-read inside the transaction, so a row whose count is already that
+ * number and already TRACKED writes nothing. A stale form cannot produce a no-op audit trail.
+ * Vendor-scoped by the `findMany` below: an id from another vendor is reported missing, never
+ * written. `getPrismaWs()` only — an interactive transaction (CLAUDE.md, Database).
+ */
+export async function bulkSetInventoryQuantities(
+  prismaWs: DbWs,
+  vendorId: string,
+  updates: readonly { productId: string; quantity: number }[],
+  reason = "Bulk quantity update (staff products list)",
+): Promise<BulkQuantityResult> {
+  if (updates.some((u) => !Number.isInteger(u.quantity) || u.quantity < 0)) {
+    throw new Error("bulkSetInventoryQuantities: quantities must be whole numbers, 0 or more.");
+  }
+  if (updates.length === 0) return { updated: 0, unchanged: 0, missing: [] };
+
+  return prismaWs.$transaction(
+    async (tx) => {
+      const ids = [...new Set(updates.map((u) => u.productId))];
+      const products = await tx.product.findMany({
+        where: { vendorId, id: { in: ids } },
+        select: {
+          id: true,
+          manuallyEditedFields: true,
+          inventory: { select: { quantity: true, stockMode: true } },
+        },
+      });
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const result: BulkQuantityResult = { updated: 0, unchanged: 0, missing: [] };
+      // #1572 — read once: a product with no stock record gets one at the store-wide default.
+      const lowStockDefault = await readLowStockDefault(tx, vendorId);
+
+      for (const { productId, quantity } of updates) {
+        const existing = byId.get(productId);
+        if (!existing) {
+          result.missing.push(productId);
+          continue;
+        }
+        const prevQty = existing.inventory?.quantity ?? 0;
+        const prevMode = existing.inventory?.stockMode ?? "UNKNOWN";
+        if (prevMode === "TRACKED" && prevQty === quantity) {
+          result.unchanged += 1;
+          continue;
+        }
+
+        const fieldSet = new Set(existing.manuallyEditedFields || []);
+        fieldSet.add("quantity");
+        await tx.product.update({
+          where: { id: productId },
+          data: {
+            isManuallyEdited: true,
+            manuallyEditedFields: Array.from(fieldSet),
+            lastManualEditAt: new Date(),
+          },
+        });
+        const inv = await tx.inventory.upsert({
+          where: { productId, vendorId },
+          create: {
+            vendorId,
+            productId,
+            quantity,
+            stockMode: "TRACKED",
+            // #1572 — a new stock record starts at the store-wide default.
+            lowStockThreshold: lowStockDefault,
+            version: 1,
+          },
+          update: { quantity, stockMode: "TRACKED", version: { increment: 1 } },
+        });
+        await tx.inventoryAuditLog.create({
+          data: {
+            vendorId,
+            productId,
+            inventoryId: inv.id,
+            previousQuantity: prevQty,
+            newQuantity: quantity,
+            changeAmount: quantity - prevQty,
+            previousStockMode: prevMode,
+            newStockMode: "TRACKED",
+            source: "STAFF_ADJUSTMENT",
+            reason,
+            actorType: "STAFF",
+          },
+        });
+        // Keep the in-memory row current, so a product listed twice in one submission is
+        // compared against what this transaction just wrote, not the stale read.
+        existing.inventory = { quantity, stockMode: "TRACKED" };
+        result.updated += 1;
+      }
+      return result;
+    },
+    // 100 rows x 3 writes over one socket; the 5s default is too tight on a cold compute.
+    { timeout: 30_000, maxWait: 10_000 },
+  );
+}
+
+/** #1786 R12a — why a price change deserves a second look on this item. Never blocks Apply. */
+export type BulkPriceWarning =
+  | { kind: "OFFER"; originalPrice: number; ends: boolean }
+  | { kind: "MULTIBUY"; groupQuantity: number; groupPricePence: number; noLongerSaving: boolean }
+  | { kind: "PROMOTION"; headline: string }
+  | { kind: "BUNDLE"; name: string };
+
+export interface BulkPricePreviewItem {
+  productId: string;
+  name: string;
+  currentPence: number;
+  /** null when the rule cannot apply to this item; `skipReason` says why. */
+  newPence: number | null;
+  skipReason: string | null;
+  warnings: BulkPriceWarning[];
+}
+
+export type BulkPriceTarget =
+  | { kind: "SELECTED"; productIds: readonly string[] }
+  | { kind: "FILTERED"; filters: AdminProductFilters };
+
+export type BulkPricePreview =
+  | { ok: true; total: number; items: BulkPricePreviewItem[] }
+  | { ok: false; error: string; total?: number };
+
+/**
+ * #1786 R12 — what a bulk price rule would do. Reads only; writes nothing. FILTERED re-resolves the
+ * rows from the list's own `where` (adminProductFilterWhere), so the preview covers exactly what the
+ * list shows. Over MAX_BULK_PRICE_ITEMS is refused without reading the rows.
+ */
+export async function previewBulkPriceChange(
+  prisma: Db,
+  vendorId: string,
+  rule: PriceRule,
+  target: BulkPriceTarget,
+  now: Date = new Date(),
+): Promise<BulkPricePreview> {
+  const where: Prisma.ProductWhereInput =
+    target.kind === "SELECTED"
+      ? { vendorId, id: { in: [...new Set(target.productIds)] } }
+      : adminProductFilterWhere(prisma, vendorId, target.filters);
+
+  const total = await prisma.product.count({ where });
+  if (total === 0) return { ok: false, error: "No items to change.", total };
+  if (total > MAX_BULK_PRICE_ITEMS) {
+    return { ok: false, error: "Narrow the filters to 2,000 items or fewer.", total };
+  }
+
+  const rows = await prisma.product.findMany({
+    where,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      basePrice: true,
+      originalPrice: true,
+      priceTier: {
+        select: { groupQuantity: true, groupPricePence: true, isActive: true },
+      },
+      promotions: {
+        where: {
+          isActive: true,
+          AND: [
+            { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+            { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+          ],
+        },
+        select: { headline: true },
+      },
+      bundleItems: {
+        where: { bundle: { isActive: true } },
+        select: { bundle: { select: { name: true } } },
+      },
+    },
+  });
+
+  const items = rows.map((row): BulkPricePreviewItem => {
+    const result = applyPriceRule(row.basePrice, rule);
+    const newPence = result.ok ? result.newPence : null;
+    const warnings: BulkPriceWarning[] = [];
+    if (row.originalPrice !== null) {
+      warnings.push({
+        kind: "OFFER",
+        originalPrice: row.originalPrice,
+        ends: newPence !== null && !keepsOriginalPrice(row.originalPrice, newPence),
+      });
+    }
+    if (row.priceTier?.isActive) {
+      warnings.push({
+        kind: "MULTIBUY",
+        groupQuantity: row.priceTier.groupQuantity,
+        groupPricePence: row.priceTier.groupPricePence,
+        noLongerSaving:
+          newPence !== null &&
+          newPence * row.priceTier.groupQuantity <= row.priceTier.groupPricePence,
+      });
+    }
+    for (const p of row.promotions) warnings.push({ kind: "PROMOTION", headline: p.headline });
+    for (const b of row.bundleItems) warnings.push({ kind: "BUNDLE", name: b.bundle.name });
+    return {
+      productId: row.id,
+      name: row.name,
+      currentPence: row.basePrice,
+      newPence,
+      skipReason: result.ok ? null : result.reason,
+      warnings,
+    };
+  });
+  return { ok: true, total, items };
+}
+
+export type BulkPriceApplyResult =
+  { ok: true; updated: number; skipped: number } | { ok: false; error: string };
+
+export const BULK_PRICE_STALE_ERROR = "Prices changed since the preview — preview again.";
+
+/**
+ * #1786 R13–R15 — apply a previewed price rule in ONE interactive transaction (`getPrismaWs()`
+ * only — CLAUDE.md, Database). Each new price is recomputed from the database value, never taken
+ * from the client. If any item's current price differs from what the preview showed, or it is no
+ * longer this vendor's, NOTHING is written. Items the rule cannot take (a result ≤ £0) are skipped,
+ * as the preview listed them. Price tiers, promotions and bundles are never touched.
+ */
+export async function bulkSetProductPrices(
+  prismaWs: DbWs,
+  vendorId: string,
+  rule: PriceRule,
+  items: readonly { productId: string; expectedPence: number }[],
+): Promise<BulkPriceApplyResult> {
+  if (items.length === 0) return { ok: false, error: "No items to change." };
+  if (items.length > MAX_BULK_PRICE_ITEMS) {
+    return { ok: false, error: "Narrow the filters to 2,000 items or fewer." };
+  }
+  const expected = new Map(items.map((i) => [i.productId, i.expectedPence]));
+
+  return prismaWs.$transaction(
+    async (tx) => {
+      const rows = await tx.product.findMany({
+        where: { vendorId, id: { in: [...expected.keys()] } },
+        select: {
+          id: true,
+          basePrice: true,
+          originalPrice: true,
+          netContentAmount: true,
+          netContentUnit: true,
+          manuallyEditedFields: true,
+        },
+      });
+      if (rows.length !== expected.size || rows.some((r) => expected.get(r.id) !== r.basePrice)) {
+        return { ok: false as const, error: BULK_PRICE_STALE_ERROR };
+      }
+
+      let updated = 0;
+      let skipped = 0;
+      const now = new Date();
+      for (const row of rows) {
+        const result = applyPriceRule(row.basePrice, rule);
+        if (!result.ok) {
+          skipped += 1;
+          continue;
+        }
+        if (result.newPence === row.basePrice) {
+          // Nothing to write; still counts as applied, the way the preview showed it.
+          updated += 1;
+          continue;
+        }
+        const fieldSet = new Set(row.manuallyEditedFields || []);
+        fieldSet.add("basePrice");
+        await tx.product.update({
+          where: { id: row.id },
+          data: {
+            basePrice: result.newPence,
+            // Same derivation as updateProductForVendor, from this write's own price.
+            unitPricePencePerBaseUnit: deriveUnitPricePenceForSort(
+              result.newPence,
+              row.netContentAmount !== null && row.netContentUnit !== null
+                ? { amount: row.netContentAmount, unit: row.netContentUnit }
+                : null,
+            ),
+            originalPrice: keepsOriginalPrice(row.originalPrice, result.newPence)
+              ? row.originalPrice
+              : null,
+            isManuallyEdited: true,
+            manuallyEditedFields: Array.from(fieldSet),
+            lastManualEditAt: now,
+          },
+        });
+        updated += 1;
+      }
+      return { ok: true as const, updated, skipped };
+    },
+    // Up to 2,000 single-row updates over one socket.
+    { timeout: 120_000, maxWait: 10_000 },
+  );
+}
+
+/**
+ * Bulk updates the lowStockThreshold for selected products (#1753).
+ * Operates within a transaction using DbWs. Scopes strictly to vendorId.
+ */
+export async function bulkSetLowStockThresholds(
+  prismaWs: DbWs,
+  vendorId: string,
+  productIds: readonly string[],
+  threshold: number,
+): Promise<{ updated: number; unchanged: number; missing: string[] }> {
+  if (!Number.isInteger(threshold) || threshold < 0 || threshold > MAX_LOW_STOCK_THRESHOLD) {
+    throw new Error(
+      `bulkSetLowStockThresholds: threshold must be an integer between 0 and ${MAX_LOW_STOCK_THRESHOLD}.`,
+    );
+  }
+  if (productIds.length === 0) return { updated: 0, unchanged: 0, missing: [] };
+
+  return prismaWs.$transaction(
+    async (tx) => {
+      const ids = [...new Set(productIds)];
+      const products = await tx.product.findMany({
+        where: { vendorId, id: { in: ids } },
+        select: {
+          id: true,
+          inventory: { select: { id: true, lowStockThreshold: true } },
+        },
+      });
+      const byId = new Map(products.map((p) => [p.id, p]));
+      const result = { updated: 0, unchanged: 0, missing: [] as string[] };
+
+      for (const id of ids) {
+        const existing = byId.get(id);
+        if (!existing) {
+          result.missing.push(id);
+          continue;
+        }
+        if (existing.inventory && existing.inventory.lowStockThreshold === threshold) {
+          result.unchanged += 1;
+          continue;
+        }
+
+        await tx.inventory.upsert({
+          where: { productId: id },
+          create: {
+            vendorId,
+            productId: id,
+            quantity: 0,
+            stockMode: "UNKNOWN",
+            lowStockThreshold: threshold,
+            version: 1,
+          },
+          update: {
+            lowStockThreshold: threshold,
+            version: { increment: 1 },
+          },
+        });
+        result.updated += 1;
+      }
+      return result;
+    },
+    { timeout: 30_000, maxWait: 10_000 },
+  );
 }
 
 /**
@@ -3432,6 +4111,113 @@ export async function getProductsWithoutImages(prisma: Db, vendorId: string, lim
   });
 }
 
+export interface TargetProductForImage {
+  id: string;
+  name: string;
+  plu: string | null;
+  barcode: string | null;
+  imageAttemptFailures: number;
+  images: { id: string; storageKey: string; isPrimary: boolean }[];
+}
+
+export interface FindTargetProductsForImageOptions {
+  mode: "selected" | "single" | "filtered" | "all_missing" | "retry_failed";
+  productIds?: string[];
+  productId?: string;
+  categoryIds?: readonly string[];
+  isActive?: boolean;
+  restriction?: "any" | "none" | ProductRestriction;
+  stockMode?: StockMode;
+  needs?: "price" | "ready" | "image" | "review" | "low";
+  brandId?: string | null;
+  search?: string | null;
+  limit?: number;
+  filters?: Record<string, unknown>;
+}
+
+/**
+ * Finds targeted products for image generation across multiple scenarios:
+ * - "selected": Explicitly user-selected product IDs (de-duplicated).
+ * - "single": A single product ID.
+ * - "filtered": Products matching the current catalogue filters that have missing images.
+ * - "all_missing": Products across the store catalogue with missing images.
+ * - "retry_failed": Products with recorded image attempt failures (> 0).
+ */
+export async function findTargetProductsForImage(
+  prisma: Db,
+  vendorId: string,
+  options: FindTargetProductsForImageOptions,
+): Promise<TargetProductForImage[]> {
+  const { mode, limit = 50 } = options;
+  const take = Math.min(Math.max(1, limit), 100);
+
+  let where: Prisma.ProductWhereInput = { vendorId };
+
+  if (mode === "single") {
+    if (!options.productId) return [];
+    where = { vendorId, id: options.productId };
+  } else if (mode === "selected") {
+    if (!options.productIds || options.productIds.length === 0) return [];
+    const uniqueIds = Array.from(new Set(options.productIds.filter(Boolean)));
+    if (uniqueIds.length === 0) return [];
+    where = { vendorId, id: { in: uniqueIds } };
+  } else if (mode === "filtered") {
+    const f = (options.filters ?? {}) as Record<string, any>;
+    const isActive = options.isActive ?? f.isActive;
+    const categoryIds = options.categoryIds ?? f.categoryIds;
+    const restriction = options.restriction ?? f.restriction;
+    const stockMode = options.stockMode ?? f.stockMode;
+    const needs = options.needs ?? f.needs;
+    const brandId = options.brandId ?? f.brandId;
+    const search = options.search ?? f.search;
+
+    where = combineWhere(
+      { vendorId },
+      isActive === undefined ? undefined : { isActive },
+      categoryIds && categoryIds.length > 0 ? { categoryId: { in: [...categoryIds] } } : undefined,
+      restrictionWhere(restriction),
+      stockModeWhere(stockMode),
+      adminNeedsWhere(needs, () => prisma.inventory.fields.lowStockThreshold),
+      brandId === undefined ? undefined : { brandId },
+      adminProductSearchWhere(search),
+      // Missing images only for filtered mode:
+      { images: { every: { storageKey: { endsWith: PLACEHOLDER_IMAGE_SUFFIX } } } },
+    );
+  } else if (mode === "all_missing") {
+    where = {
+      vendorId,
+      images: { every: { storageKey: { endsWith: PLACEHOLDER_IMAGE_SUFFIX } } },
+      imageAttemptFailures: { lt: MAX_IMAGE_ATTEMPT_FAILURES },
+    };
+  } else if (mode === "retry_failed") {
+    const idFilter =
+      options.productIds && options.productIds.length > 0
+        ? { id: { in: Array.from(new Set(options.productIds.filter(Boolean))) } }
+        : {};
+    where = {
+      vendorId,
+      imageAttemptFailures: { gt: 0 },
+      ...idFilter,
+    };
+  }
+
+  return await prisma.product.findMany({
+    where,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: mode === "selected" ? undefined : take,
+    select: {
+      id: true,
+      name: true,
+      plu: true,
+      barcode: true,
+      imageAttemptFailures: true,
+      images: {
+        select: { id: true, storageKey: true, isPrimary: true },
+      },
+    },
+  });
+}
+
 export async function approveProductImageRow(
   prisma: Db,
   vendorId: string,
@@ -3485,4 +4271,115 @@ export async function toggleProductImageConfirmedPhoto(
 
   await prisma.productImage.update({ where: { id: image.id }, data: { source: next } });
   return { ok: true, source: next };
+}
+
+export interface BulkUpdateLabelsAndVisibilityInput {
+  isHalal?: boolean;
+  isFresh?: boolean;
+  isOrganic?: boolean;
+  isVegetarian?: boolean;
+  isGlutenFree?: boolean;
+  isFeatured?: boolean;
+  isActive?: boolean;
+  allowsCustomNote?: boolean;
+}
+
+export interface BulkUpdateLabelsAndVisibilityResult {
+  updated: number;
+  skippedRestricted: number;
+}
+
+/**
+ * Bulk updates labels and visibility across selected products (#1759).
+ * Operates in an interactive transaction using DbWs.
+ *
+ * Supports partial updates: only attributes explicitly provided in `data`
+ * are updated in PostgreSQL; omitted (undefined) attributes remain untouched.
+ *
+ * Enforces the Product_restricted_inactive_check rule:
+ * If isActive=true is requested, restricted products (restriction !== null)
+ * keep isActive=false to satisfy database integrity constraints, and are reported
+ * in skippedRestricted.
+ */
+export async function bulkUpdateProductLabelsAndVisibility(
+  prismaWs: DbWs,
+  vendorId: string,
+  productIds: readonly string[],
+  data: BulkUpdateLabelsAndVisibilityInput,
+): Promise<BulkUpdateLabelsAndVisibilityResult> {
+  const ids = Array.from(new Set(productIds.filter(Boolean)));
+  if (ids.length === 0) return { updated: 0, skippedRestricted: 0 };
+
+  const labelUpdateData: Record<string, boolean> = {};
+  if (data.isHalal !== undefined) labelUpdateData.isHalal = data.isHalal;
+  if (data.isFresh !== undefined) labelUpdateData.isFresh = data.isFresh;
+  if (data.isOrganic !== undefined) labelUpdateData.isOrganic = data.isOrganic;
+  if (data.isVegetarian !== undefined) labelUpdateData.isVegetarian = data.isVegetarian;
+  if (data.isGlutenFree !== undefined) labelUpdateData.isGlutenFree = data.isGlutenFree;
+  if (data.isFeatured !== undefined) labelUpdateData.isFeatured = data.isFeatured;
+  if (data.allowsCustomNote !== undefined) labelUpdateData.allowsCustomNote = data.allowsCustomNote;
+
+  const hasLabelUpdates = Object.keys(labelUpdateData).length > 0;
+  if (!hasLabelUpdates && data.isActive === undefined) {
+    return { updated: 0, skippedRestricted: 0 };
+  }
+
+  return prismaWs.$transaction(async (tx) => {
+    if (data.isActive === true) {
+      const restricted = await tx.product.findMany({
+        where: {
+          vendorId,
+          id: { in: ids },
+          restriction: { not: null },
+        },
+        select: { id: true },
+      });
+      const skippedRestricted = restricted.length;
+      const restrictedIdSet = new Set(restricted.map((p) => p.id));
+      const unrestrictedIds = ids.filter((id) => !restrictedIdSet.has(id));
+
+      if (restricted.length > 0 && hasLabelUpdates) {
+        await tx.product.updateMany({
+          where: { vendorId, id: { in: restricted.map((p) => p.id) } },
+          data: labelUpdateData,
+        });
+      }
+
+      if (unrestrictedIds.length > 0) {
+        const { count } = await tx.product.updateMany({
+          where: { vendorId, id: { in: unrestrictedIds } },
+          data: {
+            ...labelUpdateData,
+            isActive: true,
+          },
+        });
+        const restrictedUpdatedCount =
+          restricted.length > 0 && hasLabelUpdates ? restricted.length : 0;
+        return { updated: count + restrictedUpdatedCount, skippedRestricted };
+      }
+
+      return {
+        updated: restricted.length > 0 && hasLabelUpdates ? restricted.length : 0,
+        skippedRestricted,
+      };
+    }
+
+    if (data.isActive === false) {
+      const { count } = await tx.product.updateMany({
+        where: { vendorId, id: { in: ids } },
+        data: {
+          ...labelUpdateData,
+          isActive: false,
+        },
+      });
+      return { updated: count, skippedRestricted: 0 };
+    }
+
+    // data.isActive is undefined: update only specified labels, keep isActive untouched
+    const { count } = await tx.product.updateMany({
+      where: { vendorId, id: { in: ids } },
+      data: labelUpdateData,
+    });
+    return { updated: count, skippedRestricted: 0 };
+  });
 }

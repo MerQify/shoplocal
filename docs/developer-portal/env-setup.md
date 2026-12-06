@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.36.0"
-updated: 2026-11-05
+version: "1.41.1"
+updated: 2026-11-30
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -68,7 +68,7 @@ vendor.
 
 **Hosting moves from the Nocaped Cloudflare account to the Merqify account, and the databases move
 to a new Neon account.** The Nocaped account dropped to the Workers Free plan, which refuses this
-app's `cpu_ms = 300` limit (`code 100328`), so nothing can deploy there.
+app's raised `cpu_ms` limit (`code 100328`; 300 then, 30000 since `#1621`), so nothing can deploy there.
 
 Spec: `specs/2026-10-29-merqify-platform-move/`. The old Workers, old Neon projects and old
 `secrets/staging.vars` / `secrets/production.vars` are **not touched**; they are the rollback.
@@ -122,6 +122,9 @@ environment.
    - Start from the "Edit Cloudflare Workers" template.
    - Set Account Resources to the Merqify account and Zone Resources to `merqify.com`.
    - Add Workers AI and R2 permissions.
+   - Add **Zone → Cache Purge → Purge** on `merqify.com`. The post-deploy purge (`#1644`, `#1664`)
+     needs it; without it every deploy shows a "Cloudflare cache purge" warning and serves stale
+     pages (added to both deploy tokens 2026-11-18).
    - On the **staging** token also add **Access: Apps and Policies Read**: the docs deploy runs with
      staging's secrets, and its `--pre` check reads the Access applications. Without it the check
      fails closed with a 403 and the docs never deploy.
@@ -144,6 +147,14 @@ the Aheed Food Centre **demo** store (`specs/architecture.md`, "Where it runs").
   data and no client data. Its **primary** direct URL is `UK_LOCATION_REF_DIRECT_URL` (never a read
   replica, `#1123`) and its pooled URL is `UK_LOCATION_REF_DATABASE_URL`. Both go in **both**
   `merqify-*.vars` files.
+  - **Branch `stagin-dev`** (`ep-flat-recipe-…`, created 2026-11-30) is the non-production copy.
+    `.env`, `.dev.vars`, `secrets/merqify-staging.vars` and `secrets/staging.vars` point at it, so
+    local reference work never writes production. `secrets/afc-staging.vars`, the **deployed**
+    staging Worker and the GitHub `staging` secret still read and write production's reference
+    database (`ep-late-mud-…`), so a sync dispatched for
+    `staging` writes production. Reference data is public and read-only at runtime, so this is
+    blast radius, not exposure. The schedule does not refresh the branch; run the sync against it
+    by hand ("Bootstrapping the reference database" below) when it needs a newer dataset.
 - **`Aheed Food Centre`** and **`Aheed Food Centre Staging`** are **not used by this move**. They
   belong to the Aheed Food Centre **dedicated cell**: the independent business at
   `aheedfoodcentre.co.uk`, with its own Workers, bucket and secrets, built in its own slice. Never
@@ -444,11 +455,37 @@ need a manual first run — but nothing else in either deploy workflow does this
 That workflow needs **two differently-stored values** in the GitHub environment it targets, and
 they are not interchangeable: `UK_LOCATION_REF_DIRECT_URL` as a **secret**, and
 `UK_LOCATION_REF_POSTCODE_AREAS` as a **variable** (`vars.`, not `secrets.` — a coverage list is
-not a credential, and a variable's value is readable, which makes it verifiable). Check both:
+not a credential, and a variable's value is readable, which makes it verifiable).
+
+Before it migrates or imports, the workflow runs
+`npx tsx scripts/check-reference-write-target.ts --env-file <file>` (`#1123`). It refuses a direct
+URL with a `-pooler` host, or one naming a read replica (`pg_is_in_recovery()` is `true`). Without
+it, a replica passes every month in which neither dataset changed, because the sync then writes
+nothing, and fails only when real data arrives. It is safe to run by hand against any vars file:
+one read-only query, host printed, never the URL. `scripts/verify-reference-coverage.ts` checks
+the direct and the pooled URL separately, each labelled `primary` or `replica`.
+
+**Checking it still works (post-ship sanity check, `#1123`).** Last run: 2026-11-30, on production
+(`d663d0b`, manual run 46450279916).
+
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `commit` is the deployed
+   merge, `reference.reachable` is `true` and `drift` is `false`.
+2. `npx tsx scripts/check-reference-write-target.ts --env-file .dev.vars` → "writable primary",
+   exit 0. The same with a pooled URL as the direct one → "names a pooled host", exit 1. With no
+   `--env-file` → exit 1.
+3. `npx tsx scripts/verify-reference-coverage.ts --env-file .dev.vars` → a `direct` and a `pooled`
+   section, each `(primary)` or `(replica)`, then `OK`.
+4. Owner, production: `node misc/probe-ref.mjs secrets/merqify-production.vars` (a gitignored
+   scratch probe) → `UK_LOCATION_REF_DIRECT_URL … PRIMARY (writable)`.
+5. Actions → `sync-reference-data` (scheduled on the 3rd, or dispatched with
+   `environment=production`) → "Check the write target is a primary" is green and comes before
+   "Apply reference-database migrations"; each source ends `SUCCEEDED`.
+
+Check both stored values:
 
 ```bash
-gh api repos/sriahead/aheed-online-store/environments/<env>/variables --jq '.variables[] | "\(.name)=\(.value)"'
-gh api repos/sriahead/aheed-online-store/environments/<env>/secrets   --jq '.secrets[].name'
+gh api repos/MerQify/shoplocal/environments/<env>/variables --jq '.variables[] | "\(.name)=\(.value)"'
+gh api repos/MerQify/shoplocal/environments/<env>/secrets   --jq '.secrets[].name'
 ```
 
 ### Removing a postcode area, and checking coverage matches configuration
@@ -631,7 +668,9 @@ npx tsx scripts/suggest-net-content.ts --env-file .dev.vars --product <id> --inc
   never-attempted products only. On a Worker it reads the existing `CLOUDFLARE_ACCOUNT_ID` and
   `CLOUDFLARE_API_TOKEN` Worker secrets, which both deploy workflows already
   `wrangler secret put`, plus the optional `NET_CONTENT_AI_MODEL`. No new secret is needed. A model
-  missing from the rate table is refused (the button has no `--unpriced-ok`).
+  missing from the rate table is refused (the button has no `--unpriced-ok`). Since `#697` the
+  button first runs a free rule step (`lib/net-content-rules.ts`, up to 500 products, model
+  `rules (no AI)`) that needs no AI configuration at all; the script does not.
 
 ### Workers AI model overrides and the per-vendor AI budget (`#1016`, `#1017`)
 
@@ -705,7 +744,136 @@ Until the object exists (or where `CDN_BASE_URL` is unset, e.g. local `preview`)
 back to the Aheed wordmark — never a broken image. SriMart has no logo yet (`logoStorageKey` null →
 wordmark); setting a real one later is data-only, no deploy.
 
+### Merqify Image Hub consumer keys (`#1671`)
+
+The store's image library (`/staff/image-library`) talks to the **Merqify Image Hub**, a separate
+service (`MerQify/image-hub`). The store needs only two optional Worker secrets:
+
+| Variable | Value |
+|---|---|
+| `IMAGE_HUB_URL` | `https://merqify-image-hub-staging.merqify-image-hub.workers.dev` (staging) or `https://merqify-image-hub-production.merqify-image-hub.workers.dev` (production) |
+| `IMAGE_HUB_API_KEY` | This Worker's own key: `mih_stg_…` or `mih_prd_…`. The other environment's key is refused. |
+
+- **Where keys come from:** the hub operator runs `npm run keys -- create --env <env> --app
+  shoplocal --tenant <vendor-slug> … --scopes read,write,review` in the hub repo. The key prints
+  once; paste it into the matching `secrets/<file>.vars`. One key per store Worker per
+  environment, so each can be revoked alone. The tenant is the store's `Vendor.slug`.
+- **Pushing:** both are in `configure-env`'s optional list, and an empty value is skipped. But
+  `configure-env` re-pushes **every** secret in the file, and it accepts only `staging` or
+  `production`, not the AFC cell's `afc-staging` / `afc-production`. To add just these two keys
+  to a running Worker, set them alone. Take `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+  from that Worker's own vars file, then pipe each value into
+  `npx wrangler secret put IMAGE_HUB_URL --env <env>` (and the same for `IMAGE_HUB_API_KEY`).
+  Check with `npx wrangler secret list --env <env>`. This is how staging was set on 2026-11-20
+  (`aheed-store-staging`, `afc-store-staging`). An environment without the keys shows "The image
+  library isn't set up yet" and nothing else changes.
+- **`secrets/image-hub-{staging,production}.vars` are NOT store config.** They hold the hub's own
+  Neon, R2 and Cloudflare credentials for the hub operator (`npm run keys`, `secrets:push` in the
+  hub repo). Never copy a value from them into a store vars file, `.env`, `.dev.vars` or a store
+  Worker.
+- **Check a key without printing it:** `npx tsx scripts/verify-image-hub.ts --env-file
+  secrets/merqify-staging.vars` prints `health ok (staging)` and `search ok`. It is read-only, so
+  it proves read access only.
+
+### Sanity check: image library (`#1671`, `#1678`)
+
+Last run: 2026-11-20 on staging, including the product-page picker (#1678) against hub staging with
+`sort=relevance` (#1677), and rejecting an approved image (#1682); all passed. Production: not yet promoted; its store Workers do not yet
+carry the hub keys.
+
+Quick checks (no credentials, read-only). Use `<host>` = a store host such as `aheed-staging.merqify.com`:
+
+| # | Command | Expected |
+|---|---|---|
+| 1 | `curl -sS https://<host>/api/health` | `commit` is the deploy, `db.ok: true` |
+| 2 | `curl -sS -i https://<host>/api/admin/image-library/00000000-0000-4000-8000-000000000000/content` | `401`, `"code":"unauthenticated"` |
+| 3 | `curl -sS -i https://<host>/staff/image-library` | `307` to `/login` |
+| 4 | `npx tsx scripts/verify-image-hub.ts --env-file secrets/<env-file>.vars` | `health ok (<env>)`, `search ok`, exit 0 |
+
+Live checks (**staging only**, signed in as the demo store admin):
+
+1. Upload a small WebP on `/staff/image-library` → its card shows "Pending review".
+2. Approve it → "Approved".
+3. Assign it as the main image of a product **that has no image** → the storefront product page's
+   image URL starts with the store's `CDN_BASE_URL` and contains `products/`.
+4. Remove that image on `/staff/products/<id>` → the hub asset's `usages` is `[]`
+   (`GET /v1/assets/<id>` with the staging key and `X-Image-Hub-Tenant: aheed-food-centre`).
+
+5. **Picker (#1678):** open `/staff/products/<id>` for an active product with no image. The Images
+   section shows "Or pick an approved image from the library" and **Choose from library**. Its
+   search box starts with the product's name, brand and department.
+6. Approve two test images: one titled with that product's exact name, and one titled with only
+   its department name. **Choose from library** lists the exact-name image first.
+7. Pick it, keep **Main image**, and click **Assign** → "Assigned to `<product>`", and the storefront
+   shows it. Remove it again → the hub asset's `usages` is `[]`. Do the same as the demo **staff**
+   user: staff may assign too. Reject both test images afterwards.
+8. **Reject an approved image (#1682):** as the admin, an approved card shows **Reject…** (the
+   staff user sees none). Rejecting an unused approved image with a reason → "Rejected". Assign
+   another approved image to a product, then **Reject…** → "This image is used on a product or
+   category. Remove it there first, then reject it.", and it stays Approved. Remove it from the
+   product, then reject it → "Rejected".
+
+Choose test targets the storefront actually shows: an **inactive** category is never rendered, so
+assigning to one proves nothing on the storefront (hit at `#1671`'s staging validation).
+
+### Nightly Image Hub sync (`#1705`)
+
+`.github/workflows/image-hub-sync.yml` runs `scripts/import-images-to-hub.ts --apply` for both
+production cells at 02:17 UTC, so an image created by any path (staff upload, generation,
+`fill-product-images.yml`, the category pipeline, bulk scripts) reaches the hub within a day.
+
+**It reads GitHub `production` environment secrets.** That store is separate from the Worker
+secrets: setting `IMAGE_HUB_API_KEY` on a Worker does not give it to this job, and the reverse is
+also true.
+
+| Written to the env file | `afc` job reads | `merqify` job reads |
+|---|---|---|
+| `AFC_DIRECT_URL` / `DIRECT_URL` | `AFC_DIRECT_URL` | `DIRECT_URL` |
+| `S3_ENDPOINT` | `AFC_S3_ENDPOINT` | `S3_ENDPOINT` |
+| `S3_BUCKET` | `AFC_S3_BUCKET` (`afc-images-production`) | `S3_BUCKET` (`shoplocal-images-production`) |
+| `S3_ACCESS_KEY` | `AFC_S3_ACCESS_KEY` | `S3_ACCESS_KEY` |
+| `S3_SECRET_KEY` | `AFC_S3_SECRET_KEY` | `S3_SECRET_KEY` |
+| `S3_REGION` | `AFC_S3_REGION` | `S3_REGION` |
+| `IMAGE_HUB_URL` | `IMAGE_HUB_URL` | `IMAGE_HUB_URL` |
+| `IMAGE_HUB_API_KEY` | `AFC_IMAGE_HUB_API_KEY` | `IMAGE_HUB_API_KEY` |
+
+- **Where the values come from:** the `afc` column comes from `secrets/afc-production.vars` (its
+  `S3_*` and `IMAGE_HUB_API_KEY`). The `merqify` column comes from
+  `secrets/merqify-production.vars`. Set each with
+  `gh secret set <NAME> --env production` and paste the value at the prompt. `AFC_DIRECT_URL`,
+  `DIRECT_URL` and `S3_*` already existed for other workflows.
+- **A missing secret fails the job by name**, for example
+  `Missing GitHub 'production' environment secret(s): AFC_S3_BUCKET`, before the script runs.
+- **A red run means something failed:** a storage read other than 404 (a bad key answers 403), a
+  hub import, or a usage record. A 404 is a warning only, because a row pointing at a deleted
+  object would otherwise fail every night. A failed row keeps `hubAssetId` null and is retried the
+  next night.
+
+#### Sanity check: nightly Image Hub sync
+
+Last run: 2026-11-21, quick checks only. Step 1: eight secrets missing (`IMAGE_HUB_URL`,
+`IMAGE_HUB_API_KEY`, `AFC_IMAGE_HUB_API_KEY` and the five `AFC_S3_*`), so the owner needs to add them.
+Step 2: not on `main` (merged to `staging` in PR #1707, not promoted). Steps 3–6 are owed. Pre-merge,
+the script was run against staging for both cells; results are in
+`specs/2026-11-21-nightly-image-hub-sync/validation.md`.
+
+1. `gh secret list --env production` lists all eight names in the `afc` column, plus
+   `IMAGE_HUB_API_KEY` → expected: all present (names only; values are never shown).
+2. `git ls-tree origin/main --name-only .github/workflows/ | grep image-hub-sync` → expected:
+   `.github/workflows/image-hub-sync.yml`.
+3. `gh workflow run image-hub-sync.yml -f cell=all -f dry_run=true -f limit=5`, then
+   `gh run watch` → expected: both matrix jobs green. Each log shows its own `Database:` host,
+   `Hub URL:`, and `Mode: DRY RUN`.
+4. `gh workflow run image-hub-sync.yml -f cell=all -f limit=5` → expected: both jobs green, with
+   `Failed: 0` in each summary.
+5. The morning after, `gh run list --workflow image-hub-sync.yml --limit 3` → expected: a
+   `schedule` run that succeeded. Note its real start time.
+6. Signed in as a store admin, `/staff/image-library` on `www.aheedfoodcentre.co.uk` → expected:
+   the store's catalogue images are listed.
+
 ## Local development (`dev`)
+
+
 
 A third environment tier, alongside staging and production — but **local-only**: no `wrangler.toml`
 `[env.dev]` block, no Cloudflare Worker deploy, no custom domain, no CI workflow, and no GitHub
@@ -996,8 +1164,11 @@ sender name and address, and the receiving addresses with the mailbox each forwa
 |---|---|---|
 | `EMAIL_FROM` | `wrangler.toml` `[vars]` (both envs) | The platform sender, used whenever a store's own domain is not verified. Required in production builds. |
 | `EMAIL_RECIPIENT_MODE` | `wrangler.toml` `[env.production.vars]` only | `open` mails anyone. **Unset means allowlist**, so staging only mails `EMAIL_ALLOWED_RECIPIENTS`. `NODE_ENV` cannot tell staging from production, so this is the only switch. |
-| `EMAIL_ALLOWED_RECIPIENTS` | Worker secret (staging) | Comma list of tester inboxes. Empty means staging sends nothing. A secret, so no personal address is committed. |
-| `EMAIL_VERIFIED_DOMAINS` | Worker secret (per env) | Comma list of domains onboarded in Email Sending. A store whose `senderEmail` domain is listed sends as itself; otherwise it sends from `EMAIL_FROM` with Reply-To set to the store. A secret rather than `[vars]`, so adding a domain needs no commit (secrets survive `wrangler deploy`). |
+| `EMAIL_ALLOWED_RECIPIENTS` | Worker secret (staging) | Comma list of tester inboxes. A secret, so no personal address is committed. In allowlist mode, two more recipients are also accepted (`#1546`): any forward-to mailbox saved under Client Setup → Receiving addresses (allowed while that receiving address exists), and Client Setup's test email to the signed-in platform admin. Every other recipient needs this list. |
+| `EMAIL_VERIFIED_DOMAINS` | Worker secret (per env) | Comma list of domains onboarded in Email Sending **in the same Cloudflare account as this Worker**. A store whose `senderEmail` domain is listed sends as itself; otherwise it sends from `EMAIL_FROM` with Reply-To set to the store. A secret rather than `[vars]`, so adding a domain needs no commit (secrets survive `wrangler deploy`). Listing a domain onboarded in a *different* account makes every send fail ("domain is not owned by the same account", `#1627`); use the relay below instead. |
+| `EMAIL_RELAY_URL` | `wrangler.toml` `[vars]` (AFC envs only) | `#1627`. Base URL of `workers/mail-relay`, the relay Worker in the account where the store's domain is onboarded. |
+| `EMAIL_RELAY_DOMAINS` | `wrangler.toml` `[vars]` (AFC envs only) | `#1627`. Comma list of store domains sent **as themselves through the relay**. `EMAIL_VERIFIED_DOMAINS` wins if a domain is in both. |
+| `EMAIL_RELAY_TOKEN` | Worker secret (AFC envs) | `#1627`. Must equal the relay Worker's `RELAY_TOKEN`. The relay is used only when this and `EMAIL_RELAY_URL` are both set; otherwise relay domains fall back to `EMAIL_FROM` with Reply-To the store. |
 | `EMAIL_PROVIDER` | Worker secret or unset | `cloudflare`, `resend` or `log`. Unset means Cloudflare when the binding exists. |
 | `RESEND_API_KEY` | Worker secret, optional | Read only when `EMAIL_PROVIDER=resend`. |
 | `INBOUND_EMAIL_TOKEN` | Worker secret on **both** the app and `aheed-inbound-email[-staging]` | Proves to the resolve route that a call came from the inbound Worker. `configure-env` pushes it to both. |
@@ -1005,6 +1176,7 @@ sender name and address, and the receiving addresses with the mailbox each forwa
 | `INBOUND_DEFAULT_FORWARD` | `wrangler.toml` `[vars]` (both envs) | The platform default inbox (`#1399`). It prefills **Forward to** when a receiving address is added in Client Setup, and stays editable. Unset means no prefill; a value that is not an email address prefills nothing, and Client Setup's status card shows "Invalid". |
 | `APP_ENV` | `wrangler.toml` `[vars]` (both envs) | Names the deployment (`#1409`): `staging` or `production`. Every outgoing subject, and the footer's `mailto:` subjects, gets `[STAGING] ` or `[DEV] `; production is untouched. **Anything else, unset included, means development**, so a forgotten value shows `[DEV]` rather than passing for production. |
 | `TELEGRAM_BOT_TOKEN` | Worker secret on the app only, optional (`#1390`) | The platform bot's token for order alerts (Client Setup, **Order alerts**). Unset means every alert is skipped and logged as skipped; nothing else changes. `configure-env` pushes it when present; the inbound-email Worker does not need it. |
+| `PLATFORM_ALERT_TELEGRAM_CHAT_ID` | Worker secret on the app only, optional (`#1552`) | The Telegram chat that hears about an **error-rate breach** (`/api/jobs/check-error-rate`, at most one message an hour). Use a chat the cell's own bot is in: for the AFC cells, the "AFC Orders & Alerts" channel `-1003925079524`. Unset keeps the log-only `error-rate alert:` line. `configure-env` pushes it when present. |
 
 **The contact form (`#1409`).** Each storefront has a **Contact us** page (`/contact`) for complaints
 and enquiries; the footer links to it. A message is emailed to the store's Client Setup receiving
@@ -1016,8 +1188,8 @@ type, the store and the order, for example `Complaint · <store> · Order <numbe
 Only a send that returns **failed** is kept, in the `ContactOutbox` table, and the scheduler's
 `/api/jobs/retry-contact-outbox` retries it (the `contact-outbox:pending` marker below), deleting it
 once sent. After **7 days** unsent it is deleted and logged by id and store only. A **skipped** send
-is not kept: in dev that is the log provider, and on staging an unlisted recipient, so add the
-forward-to to `EMAIL_ALLOWED_RECIPIENTS` to receive contact mail there. The rate limit is 5
+is not kept: in dev that is the log provider, and on staging an unlisted recipient. A forward-to saved under
+Receiving addresses counts as listed (`#1546`), so contact mail reaches it on staging too. The rate limit is 5
 messages an hour per store and IP (`ContactAttempt`). The footer prints the store's contact email
 only on the store's **own domain**; on a platform (`merqify.com`) host it is hidden, and shoppers use
 the form.
@@ -1072,6 +1244,42 @@ sender** is pressed.
 Set a secret by hand with `wrangler secret put <KEY> --env <env>`. For the inbound Worker, add
 `--config workers/inbound-email/wrangler.toml`.
 
+### AFC mail relay (`#1627`)
+
+**Why it exists.** A Worker's `send_email` binding can only send from a domain onboarded for Email
+Sending in the **same** Cloudflare account.
+- The AFC application Workers run in the **Merqify** account.
+- `aheedfoodcentre.co.uk` is onboarded in the **Aheed Food Centre** account, where its zone lives.
+
+So `workers/mail-relay` (`afc-mail-relay`) runs in the Aheed account. The app sends store mail to
+it, and it sends as `info@aheedfoodcentre.co.uk`.
+
+**How it is guarded.** A bearer token is required, and the relay accepts only `from` addresses in
+its `ALLOWED_FROM_DOMAINS` (`aheedfoodcentre.co.uk`).
+
+**When it fails.** If the relay fails or is unreachable, the app re-sends from `EMAIL_FROM`, with
+Reply-To set to the store. A confirmation is never lost.
+
+- **Prerequisites (owner):**
+  - **Workers Paid** on the Aheed Food Centre account. Email Sending needs it.
+  - An Aheed-scoped API token (**Workers Scripts: Edit**, **Account Settings: Read**) in
+    `secrets/afc-mail-relay.vars` as `CLOUDFLARE_ACCOUNT_ID` / `CLOUDFLARE_API_TOKEN`.
+- **Deploy.** It is manual, because CI holds no Aheed credentials. With those two values in the
+  environment, run `npx wrangler deploy --config workers/mail-relay/wrangler.toml`. The URL is
+  `https://afc-mail-relay.aheed-food-centre-f85.workers.dev` (the `EMAIL_RELAY_URL` var).
+- **Token.** Generate one random value. Then:
+  1. put it as `RELAY_TOKEN` on the relay (`wrangler secret put RELAY_TOKEN --config workers/mail-relay/wrangler.toml`);
+  2. put it as `EMAIL_RELAY_TOKEN` on `afc-staging` and `afc-production`, each with its own
+     account credentials from `secrets/afc-*.vars`.
+
+  To **rotate** it, repeat with a new value. Mail falls back to the platform sender during the
+  seconds the two disagree.
+- **Check.** Client Setup shows "Store domain … (verified, via relay)" and "Mail goes out as
+  `Aheed Food Centre <info@aheedfoodcentre.co.uk>`". **Send test email** then arrives from that
+  address with SPF, DKIM and DMARC passing.
+- **Do not** list `aheedfoodcentre.co.uk` in `EMAIL_VERIFIED_DOMAINS` on the AFC Workers. That
+  takes precedence, and every send then fails.
+
 ### Setting up a store, in order
 
 Client Setup shows these as a checklist per store, with links.
@@ -1108,8 +1316,8 @@ Client Setup shows these as a checklist per store, with links.
      No moderation, and add `no-reply@merqify.com` as a member with delivery **No email**. When a
      test seems lost, check in this order: Email Sending → Activity log (Delivered?), Email
      Routing → Activity log (Forwarded?), then the group's Conversations → **Pending**.
-7. **Send a test email** from Client Setup. It goes to your own signed-in address only. On staging
-   your address must be on `EMAIL_ALLOWED_RECIPIENTS`.
+7. **Send a test email** from Client Setup. It goes to your own signed-in address only. On staging it
+   is sent without `EMAIL_ALLOWED_RECIPIENTS` (`#1546`).
 
 A message counts as **order-related** when it is sent to an Orders address, or when its subject
 carries one of that store's own order numbers. `#1390` (WhatsApp alerts) builds on this.
@@ -1149,7 +1357,7 @@ Live checks (after the owner steps):
 
 6. In Client Setup on `aheed-staging.merqify.com`, open the Email section. Expected: Provider
    `cloudflare`, Platform sender `no-reply@merqify.com`, Recipients "Allowlist only".
-7. Click **Send test email** with your address on `EMAIL_ALLOWED_RECIPIENTS`. Expected: "Sent to …",
+7. Click **Send test email** (your address need not be on `EMAIL_ALLOWED_RECIPIENTS`, `#1546`). Expected: "Sent to …",
    and the message arrives. From is the store's address if its domain is verified, otherwise
    `no-reply@merqify.com` with Reply-To the store.
 8. Remove your address from the allowlist and repeat. Expected: "Skipped by recipient policy", and no
@@ -1314,15 +1522,16 @@ it:
    telegram 400: Bad Request: chat not found" means the bot is not in the group or the ID is wrong.
 6. Run `npx wrangler tail aheed-store-staging --format pretty`. As a guest, send a **Complaint**
    from `/contact`. Expected: the group receives five lines starting
-   `[STAGING] Order inquiry: Aheed Food Centre` and ending `Via: contact form`. The tail prints
+   `[STAGING] Complaint: Aheed Food Centre` and ending `Via: contact form` (an email alert still
+   starts `Order inquiry:`). The tail prints
    `order alert vendorId=<id> channel=TELEGRAM status=sent`, with no subject or name.
 7. Send an email to the store's **Orders** receiving address. Run
    `npx wrangler tail aheed-inbound-email-staging --format pretty` alongside step 6's tail.
    Expected: the email is forwarded as before, and the group receives an alert ending `Via: email`.
    Its `From:` line shows your display name, or `unknown` if your client sends only the address.
    The inbound tail shows no `inbound-email alert call failed`.
-8. An **Enquiry** with no order number sends no alert, and nor does an email to a Support address
-   whose subject names no order.
+8. An **Enquiry** with no order number also alerts, starting `[STAGING] Enquiry: Aheed Food Centre`
+   (`#1548`). An email to a Support address whose subject names no order still sends no alert.
 9. After promotion, set the production token, then repeat 1-7 on `aheed.merqify.com` with
    `aheed-store-production` and `aheed-inbound-email`. A production alert has no tag.
 
@@ -1652,7 +1861,7 @@ section. All config goes through validated `lib/config` (zod); nothing reads `pr
   materialised an env file with two empty values and failed closed at `npm run ref:migrate` on the
   next scheduled production run, which is the right direction but looks like a broken workflow
   rather than a missing variable. **Check both endpoints, not one**:
-  `gh api repos/sriahead/aheed-online-store/environments/<env>/variables --jq '.variables[] | "\(.name)=\(.value)"'`
+  `gh api repos/MerQify/shoplocal/environments/<env>/variables --jq '.variables[] | "\(.name)=\(.value)"'`
   and `… /environments/<env>/secrets --jq '.secrets[].name'`. Variable *values* are readable, which
   makes `UK_LOCATION_REF_POSTCODE_AREAS=MK,RG` verifiable rather than merely present — a reason to
   prefer a variable for anything that is not actually a credential.
@@ -1756,9 +1965,12 @@ A dedicated client cell provides complete physical database and edge isolation f
 | **GitHub environment secrets** | `gh secret set <NAME> --env staging\|production` | `AFC_DIRECT_URL` | Non-pooled Neon direct connection string for CI migrations (`Aheed Food Centre Staging` and `Aheed Food Centre`) |
 | **Cloudflare Worker secrets** | `wrangler secret put <NAME> --env afc-staging\|afc-production` | `DATABASE_URL` (pooled; `AFC_DATABASE_URL`), `BETTER_AUTH_SECRET`, `S3_*`, `STRIPE_*`, `JOB_INVOCATION_TOKEN`, `INBOUND_EMAIL_TOKEN` | Dedicated cell runtime environment variables and storage/payment credentials |
 
-### 2. Lockstep CI Deployment
-CI deploys the platform cell and the dedicated cell sequentially within the same run.
-When `AFC_DIRECT_URL` is set in GitHub environment secrets:
+### 2. Same-Commit CI Deployment (parallel jobs, #1505)
+Every push to `staging` or `main` deploys the platform cell and the dedicated cell from the **same commit** in the
+same workflow run, as two parallel jobs that each need only `quality`: `deploy` (platform) and `deploy-afc` (the
+cell). Each job builds its own bundle. A failure in one job does not stop the other, so a ShopLocal failure never
+withholds an Aheed release, and the reverse. Every code change still reaches both cells on the same release.
+When `AFC_DIRECT_URL` is set in GitHub environment secrets, `deploy-afc` builds, then:
 1. `npx prisma migrate deploy` applies schema migrations to `AFC_DIRECT_URL`.
 2. `scripts/verify-worker-routes.ts --env afc-staging` (or `afc-production`) verifies that routes in `wrangler.toml` match the cell's `VendorDomain` table.
 3. `wrangler deploy --env afc-staging` (or `afc-production`) deploys the application worker, job scheduler, and inbound email worker.
@@ -1775,3 +1987,51 @@ env DIRECT_URL="<afc-production-direct-url>" npx tsx scripts/bootstrap-dedicated
 Admin privileges are granted via `scripts/grant-role.ts`. Demo accounts are never created in production (#1332).
 
 
+### 4. Remove test orders, and refresh staging from production (#1512)
+
+Before go-live, Aheed production holds **no orders**, and every product stays inactive until launch
+(owner decision, 2026-11-11). Aheed staging is a **copy of production**, so a stock import is rehearsed
+on staging first, then repeated on production.
+
+**Remove every order from a cell database.** The owner runs this, because production database commands
+go through the owner. Back up first: Neon console → `Aheed Food Centre` → Branches → **Create branch**
+from `main`.
+
+```bash
+npx tsx scripts/delete-cell-orders.ts secrets/afc-production.vars AFC_DIRECT_URL              # dry run
+npx tsx scripts/delete-cell-orders.ts secrets/afc-production.vars AFC_DIRECT_URL --rehearse   # delete, then roll back
+npx tsx scripts/delete-cell-orders.ts secrets/afc-production.vars AFC_DIRECT_URL --apply --confirm-host <db host>
+```
+
+The dry run lists orders by number, date, status, total and Stripe mode, and nothing personal. The
+script refuses any order with a Stripe **live** payment. Deleting an order cascades to its items,
+payment, status events, loyalty ledger entries, discount redemptions, reconciliation and
+binding-refusal rows. In the same transaction it also:
+- deletes loyalty accounts left with no ledger entries;
+- gives back the redemptions those orders used on discount codes;
+- deletes guest addresses that only those orders used.
+
+**Staging as a copy of production (a Neon branch).** Aheed staging's database is a **branch of the
+production project**, so it starts as an exact copy and can be reset to production at any time:
+
+1. Neon console → `Aheed Food Centre` → Branches → **Create branch** `staging` from `main`. Do this
+   after the orders are removed, so staging starts clean too.
+2. Point the staging cell at the branch:
+   - Worker secret `DATABASE_URL` on `afc-store-staging`: the branch's **pooled** string.
+   - GitHub `staging` environment secret `AFC_DIRECT_URL`: the branch's **direct** string.
+   - Local `secrets/afc-staging.vars`: `AFC_DATABASE_URL` and `AFC_DIRECT_URL`.
+3. Put back the staging-only rows (store host, sender address, inbound addresses):
+   ```bash
+   npx tsx scripts/cell-staging-after-refresh.ts secrets/afc-staging.vars AFC_DIRECT_URL --domain aheedfoodcentre.co.uk
+   npx tsx scripts/cell-staging-after-refresh.ts secrets/afc-staging.vars AFC_DIRECT_URL --domain aheedfoodcentre.co.uk --apply --confirm-host <branch host>
+   ```
+   This step is required. The staging deploy's route check (#1198) fails while the database still names
+   `www.aheedfoodcentre.co.uk`, and staging emails would link to production. The script refuses the
+   production database.
+4. Check that `https://staging.aheedfoodcentre.co.uk/api/health` reports the branch, and that the
+   inventory (`scripts/aheed-data-inventory.ts`) shows the same counts as production.
+
+**Refresh later**, before an import rehearsal: Neon → the `staging` branch → **Reset from parent**, then
+step 3 again. A reset throws away everything written on staging since the last refresh; that is the point.
+The old staging project (`ep-shiny-thunder`) stays untouched as a fallback until the branch is proven,
+then it can be deleted.

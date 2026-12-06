@@ -10,6 +10,11 @@ import { recordSignUpMarketingConsent } from "./marketing-consent-signup";
 import { recordMarketingConsent } from "./repositories/marketing-consent";
 import { recordHandledErrorEvent } from "./error-events-service";
 import { recordWarmupActivity } from "./db-warmup/activity";
+import { alertNewRegistrationForRequest } from "./registration-alert-service";
+import { notifyExistingAccountSignUpForRequest } from "./existing-account-signup-service";
+import { getCurrentEmailBrand } from "./email-brand-service";
+import { getCurrentTemplateOverride } from "./email-templates-service";
+import { resetPasswordMessage, verifyEmailMessage } from "./email/templates/account";
 
 /**
  * Hide `$transaction` from the client handed to Better Auth's Prisma adapter
@@ -170,13 +175,14 @@ export async function getAuth() {
   const origin = await resolveAuthOrigin();
 
   const wrappedDb = authDb(getPrisma());
+  const baseURL = origin.baseURL === "https://" ? env.BETTER_AUTH_URL : origin.baseURL;
 
   const auth = betterAuth({
     database: prismaAdapter(wrappedDb, { provider: "postgresql" }),
     secret: env.BETTER_AUTH_SECRET,
     // Derived per request from the host; BETTER_AUTH_URL is only a fallback when
     // no host header is present (resolveAuthOrigin yields an empty host → "https://").
-    baseURL: origin.baseURL === "https://" ? env.BETTER_AUTH_URL : origin.baseURL,
+    baseURL,
     trustedOrigins: origin.trustedOrigins,
     ...(origin.crossSubDomainCookies
       ? { advanced: { crossSubDomainCookies: origin.crossSubDomainCookies } }
@@ -245,6 +251,8 @@ export async function getAuth() {
                 }),
               reportError: recordHandledErrorEvent,
             });
+            // #1552 — the store's Telegram recipients hear about every new account. Never rejects.
+            await alertNewRegistrationForRequest(context?.path);
           },
         },
       },
@@ -252,16 +260,28 @@ export async function getAuth() {
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
+      // #1558 — a sign-up with a registered address gets Better Auth's generic response (no
+      // enumeration); only the inbox owner is told they already have an account. Never rejects.
+      onExistingUserSignUp: async ({ user }) => {
+        await notifyExistingAccountSignUpForRequest(user, baseURL);
+      },
       sendResetPassword: async ({ user, url }) => {
         // Sender identity is the resolved vendor's (ADR-004 slice 4). The From address is the
         // vendor's own once its domain is verified, else the platform's with Reply-To (#1217).
         const sender = await getCurrentVendorSender();
         const senderName = sender?.name ?? DEFAULT_SENDER_NAME;
+        // #1564 — the branded `auth.reset_password` template; Better Auth's URL is unchanged.
+        const [brand, overrides] = await Promise.all([
+          getCurrentEmailBrand(baseURL ?? null, senderName),
+          getCurrentTemplateOverride("auth.reset_password"),
+        ]);
+        const message = resetPasswordMessage({ brand, url, overrides });
         await email.send({
           to: user.email,
           sender,
-          subject: `Reset your ${senderName} password`,
-          html: `<p>Click <a href="${url}">here</a> to reset your password. If you didn't request this, ignore this email.</p>`,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
         });
       },
     },
@@ -269,11 +289,18 @@ export async function getAuth() {
       sendVerificationEmail: async ({ user, url }) => {
         const sender = await getCurrentVendorSender();
         const senderName = sender?.name ?? DEFAULT_SENDER_NAME;
+        // #1564 — the branded `auth.verify_email` template; Better Auth's URL is unchanged.
+        const [brand, overrides] = await Promise.all([
+          getCurrentEmailBrand(baseURL ?? null, senderName),
+          getCurrentTemplateOverride("auth.verify_email"),
+        ]);
+        const message = verifyEmailMessage({ brand, url, overrides });
         await email.send({
           to: user.email,
           sender,
-          subject: `Verify your ${senderName} email`,
-          html: `<p>Click <a href="${url}">here</a> to verify your email.</p>`,
+          subject: message.subject,
+          html: message.html,
+          text: message.text,
         });
       },
     },

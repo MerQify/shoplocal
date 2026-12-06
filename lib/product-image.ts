@@ -16,6 +16,9 @@
 /** The only content type this slice will sign for, store, or accept back. */
 export const IMAGE_CONTENT_TYPE = "image/webp";
 
+/** #1630 — Immutable browser/CDN caching directive for R2-stored image assets. */
+export const STORAGE_CACHE_CONTROL_IMMUTABLE = "public, max-age=31536000, immutable";
+
 /**
  * 2 MiB. A 1200px WebP at quality 0.82 lands around 150-300 KB, so this is
  * roughly ten times the expected size — generous enough that no legitimate
@@ -191,6 +194,20 @@ export const PLACEHOLDER_IMAGE_SUFFIX = "/main.svg";
  */
 export function isPlaceholderImageKey(key: string): boolean {
   return key.endsWith(PLACEHOLDER_IMAGE_SUFFIX);
+}
+
+/**
+ * Does a product already have a real (non-placeholder) image?
+ *
+ * A product with no images or carrying only placeholders is considered to have
+ * a missing image. If at least one image has a non-placeholder key, the product
+ * has a real image and should not be overwritten unless explicitly requested.
+ */
+export function hasRealProductImage(
+  images: readonly { storageKey: string }[] | null | undefined,
+): boolean {
+  if (!images || images.length === 0) return false;
+  return images.some((img) => !isPlaceholderImageKey(img.storageKey));
 }
 
 /**

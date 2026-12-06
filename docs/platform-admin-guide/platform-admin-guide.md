@@ -4,8 +4,8 @@ title: "Platform & Technical Admin Guide"
 audience: [platform-admin]
 type: guide
 status: approved
-version: "1.12.0"
-updated: 2026-11-10
+version: "1.18.0"
+updated: 2026-11-21
 visibility: internal
 summary: "A guide for Platform Administrators managing the multi-tenant infrastructure, onboarding new vendors, and configuring global platform settings."
 tags: ["admin", "platform", "technical", "multi-tenancy"]
@@ -153,7 +153,7 @@ reload to see them.
 - **Send a test email.** Press **Send test email**. It always goes to your own signed-in address, and the page says whether it was sent, skipped by the recipient policy, or failed, with the reason.
 - **Check the limits.** A table shows Cloudflare's published email limits, with a link to Cloudflare's limits page.
 - **Set up order alerts.** The **Order alerts** card sends the store's staff a short Telegram message whenever a customer gets in touch about an order. To add a recipient, leave **Channel** on Telegram, type the chat's numeric **Chat ID**, and press **Add recipient**. A store can have several recipients, for example a staff group and the owner's own chat. Press **Send test alert** next to a recipient to check that the bot can reach that chat; the card says whether the test was sent, skipped or failed, with the reason. Press **Remove** to stop alerts to that chat. The card also shows **Telegram bot token: Set** or **Not set**.
-- **Know what triggers an alert.** An email to one of the store's receiving addresses alerts when it is order-related: it was sent to an **Orders** address, or its subject names one of the store's order numbers. A **Contact us** message alerts when it is a complaint, or when the shopper picked one of their own orders. An enquiry with no order does not alert.
+- **Know what triggers an alert.** An email to one of the store's receiving addresses alerts when it is order-related: it was sent to an **Orders** address, or its subject names one of the store's order numbers. Every **Contact us** message alerts (`#1548`), and its first line says whether it is a **Complaint** or an **Enquiry**. The shopper also gets a short "we've received your message" email that repeats none of what they typed (`#1552`). A new customer account alerts as **New account** (method and time only, no name or email), and an asynchronous payment that fails alerts as **Payment failed**, with an email to the shopper. An abandoned checkout that simply expires alerts nobody (`#1552`). A sign-up with an email that already has an account creates nothing and alerts nobody; the screen stays neutral so it never reveals who is registered, and only that inbox gets a "you already have an account" email with sign-in and password-reset links (`#1558`).
 - **Know what an alert says.** Five lines: the store name, the order number (or "not given"), the sender's name, the subject, and whether it came by email or the contact form. Alerts from staging start with `[STAGING]`. The message itself, the customer's email address and their phone number are never sent.
 - **Order notifications to the owner (`#1435`).** The same Telegram recipients, plus the store's mailbox, also hear about every paid-order event.
   - **The events:** a new paid order, *Out for delivery*, *Ready for collection*, *Delivered*, *Collected* and *Cancelled*.
@@ -162,6 +162,8 @@ reload to see them.
   - **A bulk status change** sends one summary per status ("Out for delivery: 12 orders") instead of a message per order.
   - **A store with no receiving address and no Telegram recipient** gets no owner notifications. Customers still get their emails.
   - **A message that fails to send** is retried by the scheduler every 15 minutes for up to 24 hours. **Send test alert** checks the Telegram side.
+- **Know what each store is sent (`#1554`).** The [notification matrix](../developer-portal/notification-matrix.md) lists every customer email, owner email and Telegram alert, what triggers it and what stops a duplicate. Abandoned-checkout reminders are the one **marketing** email: a store admin sends them from `/staff/abandoned-checkouts`, only to opted-in, signed-in customers.
+- **Platform error alerts.** Set the Worker secret `PLATFORM_ALERT_TELEGRAM_CHAT_ID` on each cell (for example `npx wrangler secret put PLATFORM_ALERT_TELEGRAM_CHAT_ID --env afc-production`) to a chat that cell's bot is in. An error-rate breach then posts there, at most once an hour (`#1552`). Unset, the breach is only logged.
 - **Find a group's chat ID.** Add the platform bot to the staff's Telegram group. In the group, send `/start@<bot username>`: by default a bot only sees commands addressed to it, so a plain message leaves `getUpdates` empty (`{"ok":true,"result":[]}`). Then open `https://api.telegram.org/bot<token>/getUpdates` in a browser, with the bot's token in place of `<token>`, and read `chat.id` from the newest message. A group's ID starts with `-`. A chat with one person works too: that person sends the bot any message first.
 
 **Important fields and filters:** The store picker (one button per store); the guide's step status (Done, Not done, Check in Cloudflare, Action on this page); Sender name and Sender email; each receiving address with its purpose (Orders or Support), grouped by its forward-to mailbox; the sending status (Provider, Platform sender, Recipients, Store domain, Mail goes out as, Default forward-to, Verified mailboxes); each order-alert recipient (channel and chat ID) and the Telegram bot token line.
@@ -175,7 +177,7 @@ reload to see them.
 - **Store admins cannot open this page**; they see a "Platform admin only" panel.
 - **An address can belong to only one store.** Adding one that is already registered is refused.
 - **A forward-to mailbox must not itself be a receiving address**, because mail would loop. That is refused too.
-- **On staging**, the test email only arrives if your address is on the environment's allowlist; otherwise the page reports "Skipped by recipient policy".
+- **On staging**, mail only goes to allowed addresses. Your test email is always allowed, and so is every forward-to mailbox listed under Receiving addresses, for as long as its receiving address exists (the card says so). Any other address must be on the environment's allowlist; otherwise the page reports "Skipped by recipient policy".
 - **The storefront Contact us form uses these addresses too.** A shopper's complaint, or any message about an order, is emailed to the store's **Orders** address's forward-to mailbox; an enquiry goes to its **Support** one. With neither, it goes to the platform default inbox. Register both so the hub inbox is only the fallback.
 - **Routing rules are created in Cloudflare, not here.** A registered address receives nothing until its rule sends it to the inbound-email Worker.
 - **The platform default inbox is a setting on the Worker** (`INBOUND_DEFAULT_FORWARD`), not a control on this page. Like any forward-to mailbox, it must be verified in Cloudflare before mail can reach it.
@@ -415,6 +417,40 @@ closures also recalculates the windows automatically.
 **Common mistakes and limitations:** What if values are not saved: reloading the page restores the committed values, and nothing typed there changes the figures in the other sections. The totals use the UK card rate; the EEA rate is recorded but not modelled, and nor is the card fee Stripe keeps on a refund. Comparators exclude disputes. Nothing is pulled live except Workers AI usage and what a refresh fetches, so each figure is only as current as its date; the refresh does not yet read the production cost, Connect, add-on or risk pages. Refresh suggestions are not saved: download them as CSV first if you need them. Each refresh uses Workers AI and is recorded as Pricing review on the AI usage page against the store whose site you are signed in on, so it counts against that store's daily AI budget. The risks section is not legal, tax or insurance advice. The page sends no alerts and no emails.
 
 **What happens after changes are saved:** Nothing is saved from this page. An edit to a file under `lib/` takes effect once deployed, and the page recalculates every figure, and reads Workers AI usage, fresh on each load.
+
+---
+
+## Stock & Catalogue Export — `/staff/platform/stock-export`
+
+**Purpose:** Download the current store's catalogue and operational data as spreadsheets — to audit stock, to edit in bulk and re-import, or to hand to the shop — plus blank import templates for adding new records.
+
+**Who can access:** Platform admins only
+
+**What you can do:** Download the **Master Operational Workbook** (`.xlsx`, seven sheets: Products, Categories, Bundles, Promotions, Discount Codes, Filters & Attributes, Field Instructions). Download the full stock list and the essential (core columns) stock list as CSV or Excel. Download bundles, promotions, discount codes, categories and filters as CSV. Download the blank import templates. Every live download is built from the database at the moment you click (`#1714`).
+
+**Typical workflow:** Pick a status (Active Only, All Records, or Archived / Inactive Only) and, optionally, a department or category, then click the download you need. Edit the file and bring it back through the stock import page. To add a product, leave its `Product ID [DO NOT EDIT]` cell empty.
+
+**Important fields and filters:** In the Master workbook, **Products** follows both the status and category filters; Categories, Bundles, Promotions and Discount Codes follow the status filter only; Filters & Attributes is always complete. `Is Active` shows whether each product is live on the storefront. `Stock Mode*` shows the value stored on the product: `UNKNOWN` means nobody has set one yet (the default), not a fault in the export. Each sheet has AutoFilter arrows on its header row, and Products has dropdowns on its fixed-choice columns. Filenames carry the status and date, e.g. `master-all-export-2026-11-21.xlsx`.
+
+**Common mistakes and limitations:** Never edit a `[DO NOT EDIT]` column — it is how an import matches the existing record. The Master workbook contains live discount codes, so treat every download as confidential and never place one in the code repository's `public/` folder (anything there can be downloaded by anyone; `tests/public-no-generated-exports.test.ts` fails if one appears). Before `#1714` the Excel buttons served a fixed 2026-11-17 snapshot that ignored the filters, and a copy was publicly downloadable; it no longer exists. Signed out, a download returns 401; a store admin gets 403. The full catalogue takes a few seconds to build.
+
+**What happens after changes are saved:** Nothing is saved from this page; downloads only read. Changes you make in a downloaded file take effect only when it is imported.
+
+### Sanity check: live stock-export downloads (`#1714`)
+
+**Last run: 2026-11-21, staging, commit `84bfb4e`.** Steps 1–5 passed. Step 6 (opening the file in Excel) not yet done. Production runs after promotion. In Git Bash, avoid `curl -w` and `-o /dev/null` (they report a false `000`).
+
+1. `curl -sS https://HOST/api/health`: expected `commit` is the deployed merge, `db.ok: true`, `reference.reachable: true`.
+2. `curl -sS -I https://HOST/templates/aheed-food-centre-master-stock-export.xlsx | head -1`, and the same for `aheed-food-centre-stock-export.csv`: expected `404`.
+3. `curl -sS -I https://HOST/templates/universal-product-template.csv | head -1`: expected `200` (blank templates are public by design).
+4. `curl -sS -i "https://HOST/staff/platform/stock-export/export?type=master&format=xlsx" | head -1` signed out: expected `401`.
+5. Signed in as a platform admin, download `…/export?type=master&format=xlsx&status=all` and `…/export?type=stock&format=csv&status=all`. Expected:
+   - Both `200` within 30 s.
+   - 7 sheets in the xlsx.
+   - The Products row count equals the CSV row count.
+   - `Is Active` holds both TRUE and FALSE.
+   - Last run on `aheed-staging.merqify.com`: 3,799 rows in both files, 175 TRUE and 3,624 FALSE, about 2 s.
+6. Open the Master file in Excel. Expected: no "repair" prompt, dropdowns work, and AutoFilter arrows on every sheet.
 
 ---
 

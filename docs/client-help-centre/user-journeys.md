@@ -4,8 +4,8 @@ title: "Client & Role User Journey Maps"
 audience: [store-admin, staff, platform-admin]
 type: guide
 status: approved
-version: "1.1.0"
-updated: 2026-11-01
+version: "1.2.1"
+updated: 2026-11-18
 visibility: internal
 summary: "Comprehensive end-to-end user journey maps with Mermaid flowcharts, step-by-step guides, permissions, and checklists for Platform Admin, Store Admin, Staff, and Customer."
 tags: [journey-maps, user-journeys, onboarding, roles, platform-admin, store-admin, staff, customer]
@@ -74,7 +74,7 @@ flowchart TD
 
 ### 2.1 Goal & Starting Point
 - **Goal:** Autonomously configure a tenant store, establish delivery zones, import products, customize and manage storefront themes, invite staff, set up customer FAQs, and achieve 100% launch readiness.
-- **Starting Point:** Accessing the store URL (e.g., `aheed.merqify.com/staff` or `srimart.merqify.com/staff`) with store admin credentials.
+- **Starting Point:** Accessing the store URL (`www.aheedfoodcentre.co.uk/staff`) with store admin credentials.
 
 ### 2.2 Visual Flow Diagram
 
@@ -135,7 +135,7 @@ flowchart TD
 
 ### 2.5 Decisions, Alternative Paths, & Common Errors
 - **Error: Theme deletion refused:** Only custom themes created by your store can be deleted. Platform global presets cannot be removed.
-- **Error: Excel import fails:** Ensure file contains mandatory columns (Name, Price, Category) and that prices are formatted as numeric values (parsed to integer pence). Download the template from `/staff/products/import`.
+- **Error: Excel import finds no products:** Check **Import settings** on `/staff/products/import`: the product-name column and whether the file has a heading row must match the file.
 - **Error: Product cannot be activated:** If the product's stock status is `UNKNOWN`, the system prevents activation until a verified stock count or tracking mode is entered.
 - **Customer unable to checkout due to postcode:** Ensure outcode prefix is registered in `/staff/delivery-areas`.
 
@@ -206,13 +206,13 @@ flowchart TD
 
 ### 4.1 Goal & Starting Point
 - **Goal:** Discover store, browse groceries, verify delivery eligibility, apply promotional discounts or loyalty points, complete secure checkout, and track delivery.
-- **Starting Point:** Visiting vendor storefront URL (e.g. `aheed.merqify.com`).
+- **Starting Point:** Visiting vendor storefront URL (`www.aheedfoodcentre.co.uk`).
 
 ### 4.2 Visual Flow Diagram
 
 ```mermaid
 flowchart TD
-    CU1["1. Store Discovery<br/>(Apex or Subdomain, e.g. aheed.merqify.com)"] --> CU2["2. Browse Catalogue<br/>(Home / Categories / Search)"]
+    CU1["1. Store Discovery<br/>(www.aheedfoodcentre.co.uk)"] --> CU2["2. Browse Catalogue<br/>(Home / Categories / Search)"]
     CU2 --> CU3["3. View Product Detail<br/>(Ingredients, Price, Halal/Organic Badges, Reviews)"]
     CU3 --> CU4["4. Add to Cart<br/>(Live Stock & Availability Verification)"]
     CU4 --> CU5["5. Cart Drawer & Threshold Check<br/>(Minimum Order & Free Delivery Progress Bar)"]
@@ -240,6 +240,7 @@ flowchart TD
 8. **Fulfilment Window:** Choose delivery date and time slot, or select click-and-collect.
 9. **Discount / Referral:** Enter promotional or friend referral code. System applies instant price reduction and displays net total in pence.
 10. **Secure Payment:** Card payment securely handled via Stripe Elements. Sensitive card data never touches the application servers.
+    - Left the payment page without paying: "Your payment wasn't finished" offers **Continue to payment** (same order, same payment) or **Change my order** (cancel, items back in the basket).
 11. **Confirmation & Tracking (`/orders/lookup`):** Immediate order confirmation page displaying order summary, delivery slot, and live status indicator (`PENDING_PAYMENT` -> `CONFIRMED` -> `PREPARING` -> `OUT_FOR_DELIVERY` -> `DELIVERED`).
 12. **Help & Role Journeys (`/help`):** Shopper visits Help Centre for interactive User Journey Maps, delivery rules, FAQs, and WhatsApp support.
 13. **Share Feedback (`/feedback`):** Customers can rate their shopping experience (1 to 5 stars) and write comments, displayed on the homepage 3D carousel once reviewed by store staff.
@@ -266,7 +267,7 @@ flowchart TD
 - Scoped strictly to `vendorId` of the current tenant host. Cross-tenant access is blocked with HTTP 403.
 
 ### 2.5 Decisions, Alternative Paths, & Common Errors
-- **Error: Excel import fails:** Ensure file contains mandatory columns (Name, Price, Category) and that prices are formatted as numeric values (parsed to integer pence). Download the template from `/staff/products/import`.
+- **Error: Excel import finds no products:** Check **Import settings** on `/staff/products/import`: the product-name column and whether the file has a heading row must match the file.
 - **Customer unable to checkout due to postcode:** Ensure outcode prefix is registered in `/staff/delivery-areas`.
 
 ### 2.6 Onboarding & Completion Checklist
@@ -361,6 +362,7 @@ flowchart TD
 8. **Fulfilment Window:** Choose delivery date and time slot, or select click-and-collect.
 9. **Discount / Referral:** Enter promotional or friend referral code. System applies instant price reduction and displays net total in pence.
 10. **Secure Payment:** Card payment securely handled via Stripe Elements. Sensitive card data never touches the application servers.
+    - Left the payment page without paying: "Your payment wasn't finished" offers **Continue to payment** (same order, same payment) or **Change my order** (cancel, items back in the basket).
 11. **Confirmation & Tracking (`/order/[id]`):** Immediate order confirmation page displaying order summary, delivery slot, and live status indicator (`PENDING_PAYMENT` -> `CONFIRMED` -> `PREPARING` -> `OUT_FOR_DELIVERY` -> `DELIVERED`).
 12. **Help & Inquiries (`/help`):** If questions arise, shopper visits Help Centre for vendor FAQs, delivery rules, or instant WhatsApp messaging.
 

@@ -1,10 +1,13 @@
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
+import { openLandingPromotionCache } from "@/lib/landing-promotion-cache";
+import { timeStorefrontRender } from "@/lib/storefront-render-timing";
 import { getCurrentVendorIdOrNull } from "@/lib/tenant";
 import {
   listPromotionsForAdmin as listAdminRepo,
   getPromotionById as getByIdRepo,
   listLivePromotions as listLiveRepo,
+  findNextPromotionStart,
   createPromotion as createRepo,
   updatePromotion as updateRepo,
   deletePromotion as deleteRepo,
@@ -23,13 +26,39 @@ import {
  */
 
 /**
+ * How many live promotions the landing-page hero rotates through. It was 3, which hid every live
+ * promotion past the third (an owner saw 3 of 7, 2026-11-12). The hero is a slideshow with dots,
+ * so more only adds slides; this bound keeps the query and the dot row small.
+ */
+export const HERO_PROMOTION_LIMIT = 12;
+
+/**
  * Storefront live promotions read (R11). Memoized per request with React `cache()`.
  */
 export const getLivePromotionsForStorefront = cache(
-  async (now = new Date(), limit = 3): Promise<PromotionRow[]> => {
+  async (now?: Date, limit = HERO_PROMOTION_LIMIT): Promise<PromotionRow[]> => {
+    const asOf = now ?? new Date();
     const vendorId = await getCurrentVendorIdOrNull();
     if (!vendorId) return [];
-    return listLiveRepo(getPrisma(), vendorId, now, limit);
+
+    const cache =
+      now === undefined && limit === HERO_PROMOTION_LIMIT
+        ? await openLandingPromotionCache(vendorId)
+        : null;
+    if (!cache) return listLiveRepo(getPrisma(), vendorId, asOf, limit);
+    const cached = await timeStorefrontRender("hero.promotions.cache-read", cache.read);
+    if (cached) return cached;
+
+    const prisma = getPrisma();
+    const [rows, schedule] = await Promise.all([
+      timeStorefrontRender("hero.promotions.db", () => listLiveRepo(prisma, vendorId, asOf, limit)),
+      findNextPromotionStart(prisma, vendorId, asOf).then(
+        (nextStart) => ({ nextStart }),
+        () => null,
+      ),
+    ]);
+    if (schedule) cache.write(rows, asOf, schedule.nextStart);
+    return rows;
   },
 );
 
@@ -96,6 +125,7 @@ export type {
  */
 export async function listEligiblePromotionalProductsForAdmin(
   vendorId: string,
+  includeIds: readonly string[] = [],
 ): Promise<EligiblePromotionalProduct[]> {
-  return listEligibleProductsRepo(getPrisma(), vendorId);
+  return listEligibleProductsRepo(getPrisma(), vendorId, includeIds);
 }
