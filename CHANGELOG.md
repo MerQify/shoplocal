@@ -6,7 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
-- Add the opt-in ShopLocal merchant hub, demo showcase and platform-admin application review.
+- **Merchant hub (#1799).** Add the opt-in ShopLocal merchant hub, demo showcase and platform-admin application review.
+  Applications are stored apart from vendors; only Pending can become Approved or Rejected, with
+  the reviewer and time recorded. The demo cards are named FoodLocal and MartLocal. The
+  `/staff/platform/stock-export` section of the platform admin guide, which an earlier commit on
+  this branch had overwritten, is restored. Spec: `specs/2026-12-05-central-merchant-hub/`.
+
+- **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
+  `release-approval` job on the `production-release` environment (required reviewers: sriahead,
+  merqifyhub; deploys from `main` only). Both `deploy` and `deploy-afc` wait for it, so a merge
+  to `main` no longer reaches the platform or the Aheed cell until someone approves the run.
+  Rejecting the job skips both deploys. The nightly jobs keep the `production` environment and are
+  not gated. Workflow-only; no application change.
 
 - **Tests: the assistant-launcher test no longer times out locally (#1796).** It loads the
   help assistant's code before it starts, so its 5-second limit measures opening and closing

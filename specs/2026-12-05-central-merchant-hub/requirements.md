@@ -1,4 +1,4 @@
-﻿# Central merchant hub
+# Central merchant hub
 
 Approved scope: public hub on an explicitly configured platform host, two unlinked demo cards,
 and applications reviewed by existing platform administrators. Store admins have no review access.

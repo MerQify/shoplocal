@@ -64,7 +64,7 @@ beforeEach(() => {
 
 describe("public merchant intake", () => {
   it("maps each demo entry to its distinct storefront", () => {
-    expect(demoStores.map((demo) => demo.name)).toEqual(["FoodsLocal", "MartLocal"]);
+    expect(demoStores.map((demo) => demo.name)).toEqual(["FoodLocal", "MartLocal"]);
     expect(demoStores.map((demo) => demo.url)).toEqual([
       "https://aheed.merqify.com/",
       "https://srimart.merqify.com/",

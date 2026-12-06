@@ -1,4 +1,4 @@
-﻿# Merchant hub validation
+# Merchant hub validation
 
 - Public intake tests cover required fields, unsupported URLs, exact host gating, repeat submissions,
   rate-limit refusal and the standalone demo entries.
