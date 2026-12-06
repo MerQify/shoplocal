@@ -1,6 +1,7 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
 import * as XLSX from "@e965/xlsx";
+import { buildWorkbook, type SheetDefinition } from "../../lib/spreadsheet/workbook";
 
 /**
  * #1216 R7, R8 — the ONE file that imports the spreadsheet package. Everything the importer does
@@ -59,4 +60,39 @@ export function readSourceGrid(path: string): SourceGrid {
     firstRowNumber: range ? range.s.r + 1 : 1,
     sheetName,
   };
+}
+
+/** Every sheet of a workbook as grids of strings (the review sheet carries two). */
+export function readWorkbookSheets(path: string): Map<string, string[][]> {
+  const workbook = XLSX.read(readFileSync(path), { type: "buffer" });
+  const sheets = new Map<string, string[][]>();
+  for (const name of workbook.SheetNames) {
+    const grid = XLSX.utils.sheet_to_json<string[]>(workbook.Sheets[name], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    sheets.set(
+      name,
+      grid.map((row) => row.map((cell) => String(cell ?? ""))),
+    );
+  }
+  return sheets;
+}
+
+// #1714 — the workbook writer moved to `lib/spreadsheet/workbook.ts` so the live xlsx download on
+// the Worker and this offline path build identical bytes. Re-exported so existing script imports keep
+// working; nothing is defined twice.
+export {
+  buildColumnValidations,
+  columnIndexToLetter,
+  ESSENTIAL_DROPDOWN_RULES,
+  UNIVERSAL_DROPDOWN_RULES,
+  type SheetDataValidation,
+  type SheetDefinition,
+} from "../../lib/spreadsheet/workbook";
+
+/** Write `buildWorkbook(sheets)` to `path`. */
+export function writeWorkbook(path: string, sheets: SheetDefinition[]): void {
+  writeFileSync(path, buildWorkbook(sheets));
 }

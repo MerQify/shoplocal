@@ -47,6 +47,13 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     icon: "globe",
   },
   {
+    href: "/staff/platform/stock-export",
+    label: "Stock & Template Export",
+    description:
+      "Export full catalogue stock records and download standardised Universal/Essential templates.",
+    icon: "download",
+  },
+  {
     href: "/staff/platform/settings",
     label: "Platform Settings",
     description: "Cloudflare routing, email sender, Stripe Connect, and shared infra.",
@@ -57,6 +64,13 @@ export const PLATFORM_NAV_ITEMS: readonly PlatformNavItem[] = [
     label: "System Health",
     description: "Database connectivity, ping latency, and environment diagnostics.",
     icon: "gauge",
+  },
+  {
+    // #1491 — keep this cell's database warm during opening hours / after signed-in activity.
+    href: "/staff/platform/db-warmup",
+    label: "Database Warm-up",
+    description: "Keep the database awake during opening hours, with a monthly cost estimate.",
+    icon: "clock",
   },
   {
     href: "/staff/platform/costs",

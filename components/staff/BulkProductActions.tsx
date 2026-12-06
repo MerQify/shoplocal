@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { bulkProductAction } from "@/features/admin/product-restrictions";
 import {
   BULK_ACTION_LABELS,
@@ -15,15 +15,17 @@ import {
   MAX_RESTRICTION_REASON_LENGTH,
   RESTRICTION_LABELS,
   summarisePlanRisks,
+  type BulkAction,
   type BulkPlanEntry,
 } from "@/lib/product-restriction";
 import { inputClass, labelClass } from "@/lib/form-classes";
+import { toCategoryOptionGroups, type CategoryOption } from "@/lib/catalogue-form";
 
 const selectClass =
   "rounded-2xl border border-black/10 bg-white px-3 py-2 text-sm font-normal text-primary";
 
 /**
- * #1211 (R22–R25) — bulk Make available / Hide / Mark stock as not tracked on /staff/products.
+ * #1211 (R22–R25) — bulk Move to Active / Move to Archived / Mark stock as not tracked on /staff/products.
  *
  * Two steps. PREVIEW plans and writes nothing; it lists every restricted product in the selection
  * by name and class, split into "will be skipped" (hard blocks, or anything a STAFF account cannot
@@ -31,15 +33,90 @@ const selectClass =
  * carrying the previewed ids, and the server recomputes the plan from the database inside the
  * write — the preview shown here is never what decides.
  */
-export function BulkProductActions() {
+export function BulkProductActions({
+  categories = [],
+}: {
+  categories?: readonly CategoryOption[];
+}) {
   const [state, action, pending] = useActionState(bulkProductAction, initialBulkActionState);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [prevPhase, setPrevPhase] = useState(state.phase);
+  const [selectedAction, setSelectedAction] = useState<BulkAction>("ENABLE");
+
+  // Synchronize selection state during render when phase transitions
+  if (state.phase !== prevPhase) {
+    setPrevPhase(state.phase);
+    if (state.phase === "applied") {
+      setSelectedIds(new Set());
+    } else if (state.phase === "preview" && state.productIds.length > 0) {
+      const next = new Set(selectedIds);
+      for (const id of state.productIds) next.add(id);
+      setSelectedIds(next);
+    }
+  }
+
+  // Listen for checkbox changes on the page to maintain selection state across renders/submits
+  useEffect(() => {
+    const handleCheckboxChange = (event: Event) => {
+      const target = event.target as HTMLInputElement;
+      if (
+        target &&
+        target.type === "checkbox" &&
+        target.getAttribute("form") === BULK_PRODUCTS_FORM_ID &&
+        target.name === "productId"
+      ) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          if (target.checked) {
+            next.add(target.value);
+          } else {
+            next.delete(target.value);
+          }
+          return next;
+        });
+      }
+    };
+
+    document.addEventListener("change", handleCheckboxChange);
+    return () => document.removeEventListener("change", handleCheckboxChange);
+  }, []);
+
+  // Ensure DOM checkboxes stay checked matching selectedIds whenever state or selections change
+  useEffect(() => {
+    const checkboxes = document.querySelectorAll<HTMLInputElement>(
+      `input[type="checkbox"][name="productId"][form="${BULK_PRODUCTS_FORM_ID}"]`,
+    );
+    checkboxes.forEach((box) => {
+      box.checked = selectedIds.has(box.value);
+    });
+  }, [selectedIds, state]);
 
   const selectAllOnPage = (checked: boolean) => {
-    document
-      .querySelectorAll<HTMLInputElement>(`input[type="checkbox"][form="${BULK_PRODUCTS_FORM_ID}"]`)
-      .forEach((box) => {
+    const checkboxes = document.querySelectorAll<HTMLInputElement>(
+      `input[type="checkbox"][name="productId"][form="${BULK_PRODUCTS_FORM_ID}"]`,
+    );
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      checkboxes.forEach((box) => {
         box.checked = checked;
+        if (checked) {
+          next.add(box.value);
+        } else {
+          next.delete(box.value);
+        }
       });
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    const checkboxes = document.querySelectorAll<HTMLInputElement>(
+      `input[type="checkbox"][name="productId"][form="${BULK_PRODUCTS_FORM_ID}"]`,
+    );
+    checkboxes.forEach((box) => {
+      box.checked = false;
+    });
+    setSelectedIds(new Set());
   };
 
   return (
@@ -51,13 +128,44 @@ export function BulkProductActions() {
             type="checkbox"
             className="h-4 w-4"
             aria-label="Select all products on this page"
+            checked={
+              selectedIds.size > 0 &&
+              typeof document !== "undefined" &&
+              document.querySelectorAll<HTMLInputElement>(
+                `input[type="checkbox"][name="productId"][form="${BULK_PRODUCTS_FORM_ID}"]`,
+              ).length > 0 &&
+              [
+                ...document.querySelectorAll<HTMLInputElement>(
+                  `input[type="checkbox"][name="productId"][form="${BULK_PRODUCTS_FORM_ID}"]`,
+                ),
+              ].every((cb) => selectedIds.has(cb.value))
+            }
             onChange={(event) => selectAllOnPage(event.target.checked)}
           />
           Select all on this page
         </label>
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+              {selectedIds.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-xs text-primary-muted hover:text-danger underline"
+            >
+              Clear selection
+            </button>
+          </div>
+        )}
         <label className="flex flex-col gap-1 text-xs font-bold uppercase tracking-wide text-primary">
           With selected
-          <select name="bulkAction" defaultValue="ENABLE" className={selectClass}>
+          <select
+            name="bulkAction"
+            value={selectedAction}
+            onChange={(e) => setSelectedAction(e.target.value as BulkAction)}
+            className={selectClass}
+          >
             {BULK_ACTIONS.map((value) => (
               <option key={value} value={value}>
                 {BULK_ACTION_LABELS[value]}
@@ -65,9 +173,31 @@ export function BulkProductActions() {
             ))}
           </select>
         </label>
+        {selectedAction === "ENABLE" && categories.length > 0 && (
+          <label className="flex flex-col gap-1 text-xs font-bold uppercase tracking-wide text-primary">
+            Destination category
+            <select name="destinationCategoryId" className={selectClass}>
+              <option value="">Keep current category</option>
+              {toCategoryOptionGroups(categories).map((group) => (
+                <optgroup key={group.parent.id} label={group.parent.name}>
+                  <option value={group.parent.id}>
+                    {group.parent.name}
+                    {!group.parent.isActive && " (inactive)"}
+                  </option>
+                  {group.children.map((child) => (
+                    <option key={child.id} value={child.id}>
+                      {child.name}
+                      {!child.isActive && " (inactive)"}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || selectedIds.size === 0}
           className="rounded-2xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
         >
           Preview
@@ -80,7 +210,9 @@ export function BulkProductActions() {
         </p>
       )}
 
-      {state.phase === "preview" && <Preview state={state} action={action} pending={pending} />}
+      {state.phase === "preview" && (
+        <Preview state={state} action={action} pending={pending} categories={categories} />
+      )}
       {state.phase === "applied" && <Summary state={state} />}
     </div>
   );
@@ -90,10 +222,12 @@ function Preview({
   state,
   action,
   pending,
+  categories = [],
 }: {
   state: Extract<BulkActionState, { phase: "preview" }>;
   action: (form: FormData) => void;
   pending: boolean;
+  categories?: readonly CategoryOption[];
 }) {
   // The preview plan is made with no confirmation, so for ENABLE each restricted product is
   // already SKIPPED with the reason that applies to THIS actor: HARD_BLOCK, ADMIN_ONLY (a STAFF
@@ -111,12 +245,22 @@ function Preview({
   const { hardBlocked, overridable } = summarisePlanRisks(state.plan);
   const isEnable = state.action === "ENABLE";
 
+  const targetCategory = state.destinationCategoryId
+    ? categories.find((c) => c.id === state.destinationCategoryId)
+    : null;
+
   return (
     <div className="mt-4 space-y-3 border-t border-black/10 pt-4">
       <p className="text-sm text-primary">
         <strong>{BULK_ACTION_LABELS[state.action]}</strong>: {state.plan.length} selected,{" "}
         {willUpdate} will change now.
       </p>
+
+      {targetCategory && (
+        <p className="text-xs font-semibold text-action">
+          Destination category: <strong>{targetCategory.name}</strong>
+        </p>
+      )}
 
       {isEnable && skippedRestricted.length > 0 && (
         <div className="rounded-xl bg-danger-tint p-3">
@@ -148,6 +292,9 @@ function Preview({
       {/* No hidden `intent` here: each button names its own, so Cancel cannot submit "apply". */}
       <form action={action} className="space-y-2">
         <input type="hidden" name="bulkAction" value={state.action} />
+        {state.destinationCategoryId && (
+          <input type="hidden" name="destinationCategoryId" value={state.destinationCategoryId} />
+        )}
         {state.productIds.map((id) => (
           <input key={id} type="hidden" name="productId" value={id} />
         ))}

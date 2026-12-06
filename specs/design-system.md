@@ -4,8 +4,8 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.26.0"
-updated: 2026-10-27
+version: "1.27.0"
+updated: 2026-11-12
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
 tags: [design-system, tokens, brand, multi-tenancy]
@@ -262,6 +262,66 @@ tile.
 - **`Icon` is decorative unless it has a `label`.** An icon-only control carries its own `aria-label`
   and the icon inside stays `aria-hidden`.
 
+### The Three Icon Families & Design Specifications
+
+To ensure consistent visual hierarchy and eliminate fragmented aesthetic treatments across the storefront:
+
+#### 1. Three Distinct Families
+- **Functional**: Interface controls, search, basket, navigation, account, chevrons, pagination, toggles, plus/minus, check, close.
+  - **Source & Format**: Lucide vector SVG on standard 24 × 24 grid.
+  - **Treatment**: Monochrome vector strokes, inheriting `currentColor` or semantic text tokens (`text-primary`, `text-action`). No decorative gradients or drop shadows.
+- **Category**: Department and grocery classifications (meat, poultry, seafood, groceries, vegetables, produce, dairy, bakery).
+  - **Source & Format**: Department SVGs, high-resolution photography, or Noto Emoji silhouettes.
+  - **Treatment**: Centered inside circular `IconMedallion` with standard 2px safe padding, maintaining optical weight across categories.
+- **Promotional**: Special offers, bundles, savings badges, delivery promises, loyalty rewards, trust signals.
+  - **Source & Format**: Studio 3D cutouts, Noto Emoji, or semantic SVGs.
+  - **Treatment**: Tinted medallions (`action` or `accent` tint), high visual salience, clear conversion and trust reinforcement.
+
+#### 2. Design Specifications
+| Property | Standard Specification | Rationale |
+|---|---|---|
+| **Base Grid** | 24 × 24px | Universal layout standard aligning with 8pt/4pt UI grid |
+| **Stroke Weight** | 1.5px baseline (2.0px bold) | Refined, modern weight with high legibility on retina displays |
+| **Safe Area** | 2px internal padding (20 × 20px live area) | Prevents visual clipping and stroke bleeding at bounding box edges |
+| **Corner Treatment** | 2px corner radius | Approximates friendly, approachable geometry matching UI radius tokens |
+| **Line Caps & Joins** | `round` caps and `round` joins | Avoids harsh industrial corners, maintaining retail food warmth |
+| **Scaling Steps** | 16px (`sm`), 20px (`md`), 24px (`lg`), 32px (`xl`), 48px (`2xl`) | Strict step scale preventing arbitrary one-off pixel dimensions |
+| **Colour System** | Semantic design tokens | Controlled contrast clamped against surfaces (WCAG AA) |
+| **Format** | Scalable Vector Graphics (SVG) | Infinite scaling without pixelation or artefacting |
+
+### AI-Generated Image & Visual Art Direction Standards
+
+All generated or curated visual assets across Aheed Food Centre must adhere to strict art direction guardrails:
+
+#### 1. Visual Simplicity & Cognitive Fluency
+- Every asset must have **one clear purpose and focal point**.
+- Eliminate visual clutter, busy patterned backgrounds, and extraneous decorative elements.
+- Immediate recognition: Shoppers must identify the product or category within 50 milliseconds.
+
+#### 2. Image Quality & Commercial Realism
+- **Natural, realistic, commercial food photography**: Halal meats must be shown as sold in-store—fresh raw cuts or prepared ready-to-cook with natural marbling. Fresh produce must look crisp and naturally harvested.
+- **Strict negative constraints**:
+  - NO live animals (lambs, chickens, cows).
+  - NO people, human faces, or distorted hands.
+  - NO AI-generated text, lettering, logos, watermarks, stickers, or price tags inside the image.
+  - NO artificial glowing food, unrealistic saturation, or hyper-stylised surrealism.
+- **Lighting & Perspective**: Warm, soft, diffused studio daylight with gentle ambient contact shadows; 3/4 camera perspective; shallow depth of field.
+- **Surfaces**: Clean, authentic surfaces such as light stone, slate, natural wood, or subtle ceramic.
+
+#### 3. Promotional Banner Composition (16:9)
+- **Asymmetric Composition**: Subject anchored on the right 50% of the canvas.
+- **Negative Space**: Generous empty background on the left 50% specifically reserved for high-contrast HTML/CSS headline, price, and CTA text overlays.
+
+### Consumer Psychology & Conversion Rate Optimisation (CRO)
+
+Visual assets directly influence customer purchasing decisions through validated behavioural economics and cognitive psychology principles:
+
+1. **Cognitive Fluency**: Familiar, standardised iconography (e.g. magnifying glass for search, supermarket basket for cart) reduces cognitive load, allowing shoppers to navigate effortlessly without thinking.
+2. **Visual Hierarchy & Salience**: Use contrast strategically. High-contrast action tokens (`#2E7D32`) and accent badges (`#A85400`) immediately draw eye tracking to primary conversion points (Add to Basket, Checkout, Free Delivery).
+3. **Halo Effect**: Premium, realistic, appetizing food photography elevates the perceived quality, freshness, and halal integrity of the entire store.
+4. **Value Framing**: Savings and promotional bundles must feature transparent pricing (`Save £X.XX` or `X for £Y`). Badges must never inflate or hallucinate savings.
+5. **Conversion Cues & Friction Reduction**: Conversion triggers (Add to Basket, Proceed to Checkout) are paired with clear micro-copy and familiar functional icons, eliminating hesitation.
+
 ## Shape
 
 Originally inferred from the brand kit's UI-elements panel (pill buttons/search, ~12–16px rounded
@@ -292,7 +352,60 @@ family registers `themeKeys: ["--radius"]`, so leaving it undeclared would make 
 in use still depending on a Tailwind default.
 
 Spacing scale and breakpoints are **not brand-derived** — Tailwind v4's defaults are used as-is.
-The one named spacing step is `tap` (below).
+The named spacing step is `tap` (below).
+
+## UI Component Standards & Sizing System (#1608)
+
+To establish website-wide visual quality, consistent proportions, and conversion rate optimisation (CRO), all UI components follow canonical sizing, spacing, and styling standards codified in `design-system/tokens/components.json`:
+
+### 1. Control Heights & Interactive Dimensions
+
+Interactive controls (buttons, inputs, dropdowns, steppers) are organised into four standardised height steps:
+
+| Step | Height (px) | Tailwind Height | Typical Application |
+|---|---|---|---|
+| `sm` | **32px** (2rem) | `h-8` | Compact inline table actions, filter toggles, small search inputs |
+| `md` | **40px** (2.5rem) | `h-10` | **Default control baseline**: standard form inputs, modal actions, primary buttons |
+| `tap` | **44px** (2.75rem) | `h-tap` / `size-tap` | Mobile-accessible touch targets (WCAG 2.5.5 AAA / iOS guidelines) |
+| `lg` | **48px** (3rem) | `h-12` | High-salience hero CTA buttons, checkout order submission, drawer action footers |
+
+Controls belonging to the same row or form group must share identical height steps to eliminate jagged baselines and visual clutter.
+
+### 2. 4px Layout & Spacing System
+
+All internal component padding, gaps, and section margins adhere strictly to a **4px geometric base grid**:
+
+- **Micro Spacing (`gap-1` / 4px, `gap-2` / 8px)**: Text-to-icon spacing, badge internal padding, tight metadata chips.
+- **Component Spacing (`gap-3` / 12px, `gap-4` / 16px)**: Form field stacks, card internal gaps, button row spacing.
+- **Card Padding**:
+  - `compact` (**14px** / `p-3.5`): Discovery cards in multi-column grids (`ProductCard`, `BundleCard`).
+  - `standard` (**16px** / `p-4`): Content cards, order history items, service cards.
+  - `panel` (**20px** / `p-5`): Admin hub panels, settings forms, customer account sections (`Card variant="default"`).
+  - `spacious` (**24px** / `p-6`): Modal dialogs, cart drawer headers, promotional feature cards.
+- **Macro Layout Spacing (`py-6` / 24px tight, `py-8` / 32px standard, `py-12` / 48px section breaks)**: Vertical section rhythm between storefront rails.
+
+### 3. Component Sizing & Proportions
+
+- **Grid Alignment**: Repeated cards in discovery grids (`ProductCard`, `BundleCard`) enforce `flex flex-col justify-between h-full` so that product titles, unit labels, price lines, and Add to Basket controls align optically across rows regardless of title length.
+- **Flexible Layouts over Fixed Heights**: Cards and containers allow content to breathe without artificial overflow or awkward white gaps.
+- **Card Images**: Strictly aspect-4/3 in discovery grids with `overflow-hidden` container and `object-cover` imagery.
+
+### 4. Canonical UI Primitives
+
+1. **`Button` (`components/ui/Button.tsx`)**:
+   - Zero-JS server component with standard variants: `action` (green CTA), `primary` (forest green), `secondary` (neutral surface), `outline` (action border), `danger` (destructive red), `ghost` (clean text).
+   - Standard size scale: `sm` (32px), `md` (40px, default), `lg` (48px), `tap` (44px).
+   - Enforced visible focus indicator: `focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2`.
+2. **`Badge` (`components/ui/Badge.tsx`)**:
+   - Pill-shaped (`rounded-full`) metadata tags for dietary flags (Halal, Fresh, Vegetarian), discount badges, and stock notices.
+   - Dual-tone architecture: `fill` (solid vibrant fill with white text) and `tint` (semantic light tint with high-contrast text).
+   - Standard sizes: `sm` (18px, `text-[10px] px-2 py-0.5` for card overlays) and `md` (22px, `text-xs px-2.5 py-0.5` for status and filters).
+3. **`Card` (`components/ui/Card.tsx`)**:
+   - `variant="default"`: `rounded-2xl border border-black/10 bg-white p-5` for admin and account panels.
+   - `variant="product"`: `rounded-2xl border border-black/10 bg-white skew-card group relative flex h-full cursor-pointer flex-col overflow-hidden hover:border-action/50` shared across `ProductCard` and `BundleCard`.
+4. **`FormField` (`components/ui/FormField.tsx`)**:
+   - Label, input/select/textarea, and error alert mapping.
+   - Inputs styled with `inputClass` (`h-10` equivalent, `rounded-xl`, `border-black/15 bg-surface-muted px-3 py-2 text-sm`).
 
 ## Touch targets (#961, 2026-10-02; #964 and #979, 2026-10-04; #981, 2026-10-06)
 
@@ -326,7 +439,7 @@ both the hook and the `tap` class:
 - `filter-panel`: the mobile filter disclosure's `<summary>`, which was already 50px tall and
   carries the hook only;
 - `subcategories` and `collections`: the subcategory pills and the collection links;
-- `pagination`: Previous page and Next page on the category and search pages;
+- `pagination`: the shared `components/ui/Pagination.tsx` bar (every link, the jump box and Go);
 - `cart-line-controls`: each cart line's decrease, increase and remove buttons, in the drawer and on
   `/cart`;
 - `scroller-arrow`: `HorizontalScroller`'s left and right arrows. Every row that uses it gets
@@ -691,6 +804,40 @@ follow-on work — a single sweep would be an unreviewable diff.
 **Not built, and not for lack of a complete-looking set:** `Toast` and `Skeleton`. Nothing in the app
 dispatches a toast and there are zero `loading.tsx` files. Building a primitive because the list has
 a gap is the same speculative reasoning retired above, and it is still wrong for those two.
+
+## Pagination: one bar everywhere (2026-11-12)
+
+**Every paginated list renders `components/ui/Pagination.tsx`**, a server component with no client
+JavaScript. Its design is the `/staff/products` bar (#1523), chosen by the owner as the standard:
+"Page X of Y · Showing a–b of N" on the left, then Previous, page numbers with gaps, Next, and a
+jump-to-page box once there are more than 7 pages. The current page is a filled `bg-primary` chip;
+every other control is a bordered chip with a `min-h-tap` touch target below `lg`. A list with a bar
+above and below passes `position`, so each bar has its own name and form ids.
+
+**There are two modes, because the architecture allows page numbers only on bounded lists**
+(`specs/architecture.md`, "Pagination").
+
+- **`numbered`** needs a total. It is used for Staff Products and Staff Customers (offset paging over
+  one vendor's rows) and for a typed search (a ranked set of at most 200 results, whose cursor is an
+  offset).
+- **`sequential`** is used for keyset lists: category browsing, browse-only search, and the staff and
+  account Orders lists. They get the same chips: "Page N" when the list knows it (the category cursor
+  stack does), Previous and Next when they exist, and "First page" for a next-only list once past the
+  start. There is no total or page list, because a keyset cursor cannot jump.
+
+The owner chose this split over numbered pages everywhere, which would have needed a new
+architecture exception and a count query on every category page a shopper opens.
+
+**Rules:**
+
+- Every href is built by the caller and must carry the list's filters. A next page that quietly
+  drops a filter reads as lost data (#503).
+- The copy is neutral. The caller passes the noun (`["product", "products"]`), because vendors sell
+  different things.
+- `?page=` is 1-based, parsed by `parsePageParam` (digits only, clamped), so a forged or stale page
+  never renders an empty list.
+- Do not hand-write Previous/Next links on a page. `tests/pagination.test.tsx` lists every paginated
+  page and fails on a hand-rolled "Next page", "Previous page" or "Older orders".
 
 ## Storefront components (P2.5b2)
 

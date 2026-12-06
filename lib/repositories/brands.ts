@@ -1,6 +1,8 @@
 import type { getPrisma, getPrismaWs } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/repositories/prisma-errors";
 import type { CatalogueWriteResult } from "@/lib/repositories/products";
+import { visibleCategoryWhere } from "@/lib/category-visibility";
+import { sortNamedEntities } from "@/lib/list-sorting";
 
 /**
  * Brand reads and writes (P2.6 slice 6, #569).
@@ -36,14 +38,32 @@ export interface AdminBrandRow extends BrandSummary {
   productCount: number;
 }
 
+export interface BrandProductQuickViewItem {
+  id: string;
+  name: string;
+  slug: string;
+  plu: string | null;
+  basePrice: number;
+  unitLabel: string;
+  netContentAmount: number | null;
+  netContentUnit: string | null;
+  isActive: boolean;
+  categoryName: string;
+  stockQuantity: number;
+  stockMode: string;
+}
+
 export interface BrandRepository {
   listForAdmin(): Promise<AdminBrandRow[]>;
   listSummaries(): Promise<BrandSummary[]>;
+  listShopperVisible(): Promise<BrandSummary[]>;
   getBySlug(slug: string): Promise<BrandSummary | null>;
+  listProducts(brandId: string): Promise<BrandProductQuickViewItem[]>;
   create(name: string): Promise<CatalogueWriteResult>;
   rename(id: string, name: string): Promise<CatalogueWriteResult>;
   setImageKey(id: string, imageKey: string | null): Promise<CatalogueWriteResult>;
   delete(id: string, confirmed: boolean): Promise<CatalogueWriteResult>;
+  unassignProduct(productId: string): Promise<CatalogueWriteResult>;
 }
 
 const DUPLICATE: CatalogueWriteResult = {
@@ -64,7 +84,7 @@ const NOT_CONFIRMED: CatalogueWriteResult = {
   field: "confirmDelete",
 };
 
-/** Every brand for the vendor, with product counts, for the staff admin list. */
+/** Every brand for the vendor, with product counts, for the staff admin list. Naturally sorted A-Z. */
 export async function listBrandsForAdmin(prisma: Db, vendorId: string): Promise<AdminBrandRow[]> {
   const rows = await prisma.brand.findMany({
     where: { vendorId },
@@ -77,22 +97,49 @@ export async function listBrandsForAdmin(prisma: Db, vendorId: string): Promise<
       _count: { select: { products: true } },
     },
   });
-  return rows.map((row) => ({
+  const mapped = rows.map((row) => ({
     id: row.id,
     name: row.name,
     slug: row.slug,
     imageKey: row.imageKey,
     productCount: row._count.products,
   }));
+  return sortNamedEntities(mapped);
 }
 
-/** The vendor's brands, smallest useful shape — feeds the admin product form's picker. */
+/** The vendor's brands, smallest useful shape — feeds the admin product form's picker. Naturally sorted A-Z. */
 export async function listBrandSummaries(prisma: Db, vendorId: string): Promise<BrandSummary[]> {
-  return prisma.brand.findMany({
+  const rows = await prisma.brand.findMany({
     where: { vendorId },
     orderBy: { name: "asc" },
     select: { id: true, name: true, slug: true },
   });
+  return sortNamedEntities(rows);
+}
+
+/**
+ * Shopper-visible brands for this vendor (#1131, ADR-004):
+ * Only returns brands that have at least one active product in a shopper-visible category.
+ * Sorted naturally A–Z.
+ */
+export async function listShopperVisibleBrands(
+  prisma: Db,
+  vendorId: string,
+): Promise<BrandSummary[]> {
+  const rows = await prisma.brand.findMany({
+    where: {
+      vendorId,
+      products: {
+        some: {
+          isActive: true,
+          category: visibleCategoryWhere,
+        },
+      },
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, slug: true },
+  });
+  return sortNamedEntities(rows);
 }
 
 /**
@@ -208,4 +255,62 @@ export async function deleteBrandForVendor(
   if (row._count.products > 0 && !input.confirmed) return NOT_CONFIRMED;
   await prisma.brand.deleteMany({ where: { id: input.id, vendorId } });
   return { ok: true, id: input.id };
+}
+
+/**
+ * List products assigned to a brand for staff quick view.
+ */
+export async function listProductsForBrand(
+  prisma: Db,
+  vendorId: string,
+  brandId: string,
+): Promise<BrandProductQuickViewItem[]> {
+  const rows = await prisma.product.findMany({
+    where: { vendorId, brandId },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      plu: true,
+      basePrice: true,
+      unitLabel: true,
+      netContentAmount: true,
+      netContentUnit: true,
+      isActive: true,
+      category: { select: { name: true } },
+      inventory: { select: { quantity: true, stockMode: true } },
+    },
+    orderBy: { name: "asc" },
+  });
+
+  return rows.map((p) => ({
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    plu: p.plu,
+    basePrice: p.basePrice,
+    unitLabel: p.unitLabel,
+    netContentAmount: p.netContentAmount,
+    netContentUnit: p.netContentUnit,
+    isActive: p.isActive,
+    categoryName: p.category?.name ?? "Uncategorised",
+    stockQuantity: p.inventory?.quantity ?? 0,
+    stockMode: p.inventory?.stockMode ?? "UNKNOWN",
+  }));
+}
+
+/**
+ * Unassign a product from a brand.
+ */
+export async function unassignProductFromBrand(
+  prismaWs: DbWs,
+  vendorId: string,
+  productId: string,
+): Promise<CatalogueWriteResult> {
+  const updated = await prismaWs.product.updateMany({
+    where: { id: productId, vendorId },
+    data: { brandId: null },
+  });
+  if (updated.count === 0) return NOT_FOUND;
+  return { ok: true, id: productId };
 }

@@ -69,6 +69,8 @@ export interface ProductFormValues {
   isActive: boolean;
   /** #1135 — shoppers may attach a note to this product's basket line. */
   allowsCustomNote: boolean;
+  /** Product-level VAT rate: 0 (zero-rated food) or 20 (standard-rated confectionery/alcohol/non-food). */
+  vatRate: number;
   quantity: number;
   /** #1211 — the product's stock mode, chosen explicitly on the form (a new product defaults to TRACKED). */
   stockMode: StockMode;
@@ -159,6 +161,53 @@ export const initialCatalogueState: CatalogueFormState = {
   error: null,
   field: null,
   saved: false,
+};
+
+export interface BulkLabelsAndVisibilityState {
+  status: "idle" | "ok" | "error";
+  message: string | null;
+}
+
+export const initialBulkLabelsAndVisibilityState: BulkLabelsAndVisibilityState = {
+  status: "idle",
+  message: null,
+};
+
+export type TriState = "keep" | "set-true" | "set-false";
+
+export const PRODUCT_LABEL_ATTRIBUTES = [
+  "isHalal",
+  "isFresh",
+  "isOrganic",
+  "isVegetarian",
+  "isGlutenFree",
+  "isFeatured",
+  "isActive",
+  "allowsCustomNote",
+] as const;
+
+export type ProductLabelAttribute = (typeof PRODUCT_LABEL_ATTRIBUTES)[number];
+
+export interface BulkLabelsAndVisibilityFields {
+  isHalal: TriState;
+  isFresh: TriState;
+  isOrganic: TriState;
+  isVegetarian: TriState;
+  isGlutenFree: TriState;
+  isFeatured: TriState;
+  isActive: TriState;
+  allowsCustomNote: TriState;
+}
+
+export const initialBulkLabelsAndVisibilityFields: BulkLabelsAndVisibilityFields = {
+  isHalal: "keep",
+  isFresh: "keep",
+  isOrganic: "keep",
+  isVegetarian: "keep",
+  isGlutenFree: "keep",
+  isFeatured: "keep",
+  isActive: "keep",
+  allowsCustomNote: "keep",
 };
 
 /** First and last code point of Unicode's Combining Diacritical Marks block. */
@@ -301,6 +350,22 @@ export function parseProductForm(raw: RawForm): ParseResult<ProductFormValues> {
     originalPrice = parsed;
   }
 
+  const vatRateRaw = text(raw, "vatRate");
+  let vatRate = 0;
+  if (vatRateRaw !== "") {
+    const parsedVat = Number(vatRateRaw);
+    if (parsedVat !== 0 && parsedVat !== 20) {
+      return {
+        ok: false,
+        error: {
+          field: "vatRate",
+          message: "VAT rate must be 0% (zero-rated food) or 20% (standard-rated).",
+        },
+      };
+    }
+    vatRate = parsedVat;
+  }
+
   const quantity = wholeNumber(raw, "quantity", "Stock", 0);
   if (!quantity.ok) return quantity;
 
@@ -366,6 +431,7 @@ export function parseProductForm(raw: RawForm): ParseResult<ProductFormValues> {
       isFeatured: checkbox(raw, "isFeatured"),
       isActive: checkbox(raw, "isActive"),
       allowsCustomNote: checkbox(raw, "allowsCustomNote"),
+      vatRate,
       quantity: quantity.value,
       stockMode: stockModeRaw,
       lowStockThreshold: lowStockThreshold.value,
@@ -642,6 +708,7 @@ export const PRODUCT_FIELDS = [
   "isFeatured",
   "isActive",
   "allowsCustomNote",
+  "vatRate",
   "quantity",
   "stockMode",
   "lowStockThreshold",
@@ -667,6 +734,8 @@ export const CATEGORY_FIELDS = [
 
 /** The shape of an `AdminCategoryRow` this module needs, so no repository
  *  module is pulled into the client bundle just for a type. */
+import { sortCategoryOptionGroups } from "@/lib/list-sorting";
+
 export interface CategoryOption {
   id: string;
   name: string;
@@ -716,6 +785,7 @@ export type CategoryOptionGroup = CategoryOptionGroupOf<CategoryOption>;
  */
 export function toCategoryOptionGroups<T extends CategoryOption>(
   categories: readonly T[],
+  options?: { sortAlphabetical?: boolean },
 ): CategoryOptionGroupOf<T>[] {
   const groups: CategoryOptionGroupOf<T>[] = [];
   const byParentId = new Map<string, CategoryOptionGroupOf<T>>();
@@ -734,5 +804,9 @@ export function toCategoryOptionGroups<T extends CategoryOption>(
     }
   }
 
-  return groups;
+  if (options?.sortAlphabetical === false) {
+    return groups;
+  }
+
+  return sortCategoryOptionGroups(groups);
 }

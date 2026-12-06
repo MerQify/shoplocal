@@ -1,3 +1,9 @@
+import {
+  DEFAULT_PLATFORM_NAME,
+  DEFAULT_PLATFORM_TAGLINE,
+  DEFAULT_PLATFORM_URL,
+  DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
+} from "./platform-defaults";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { z } from "zod";
 
@@ -94,6 +100,11 @@ const emailSchema = z
     EMAIL_VERIFIED_DOMAINS: z.string().optional(),
     EMAIL_RECIPIENT_MODE: z.string().optional(),
     EMAIL_ALLOWED_RECIPIENTS: z.string().optional(),
+    // #1627 — the AFC mail relay (workers/mail-relay): store senders whose domain is listed in
+    // EMAIL_RELAY_DOMAINS send as themselves through it. Used only when URL and token are both set.
+    EMAIL_RELAY_URL: z.string().optional(),
+    EMAIL_RELAY_TOKEN: z.string().optional(),
+    EMAIL_RELAY_DOMAINS: z.string().optional(),
     // Only read when EMAIL_PROVIDER=resend.
     RESEND_API_KEY: z.string().optional(),
   })
@@ -126,8 +137,17 @@ export function getEmailEnv(): EmailEnv {
     EMAIL_VERIFIED_DOMAINS: readEnv("EMAIL_VERIFIED_DOMAINS"),
     EMAIL_RECIPIENT_MODE: readEnv("EMAIL_RECIPIENT_MODE"),
     EMAIL_ALLOWED_RECIPIENTS: readEnv("EMAIL_ALLOWED_RECIPIENTS"),
+    EMAIL_RELAY_URL: readEnv("EMAIL_RELAY_URL"),
+    EMAIL_RELAY_TOKEN: readEnv("EMAIL_RELAY_TOKEN"),
+    EMAIL_RELAY_DOMAINS: readEnv("EMAIL_RELAY_DOMAINS"),
     RESEND_API_KEY: readEnv("RESEND_API_KEY"),
   });
+}
+
+/** #1627 — the relay's domains, or "" when the relay is not fully configured (URL and token). */
+export function activeRelayDomains(env: EmailEnv | undefined): string {
+  if (!env?.EMAIL_RELAY_URL?.trim() || !env.EMAIL_RELAY_TOKEN?.trim()) return "";
+  return env.EMAIL_RELAY_DOMAINS ?? "";
 }
 
 // #1217 — the inbound-email resolve route (app/api/inbound-email/resolve). Its own schema, like
@@ -170,6 +190,15 @@ export function getTelegramBotToken(): TelegramBotToken {
   return raw === "" ? { status: "unset" } : { status: "set", token: raw };
 }
 
+// #1552 — the Telegram chat for platform alerts (the error-rate breach, #437). Optional and read
+// like the bot token above: unset or blank means log-only, never an error. Never throws.
+export type PlatformAlertChat = { status: "set"; chatId: string } | { status: "unset" };
+
+export function getPlatformAlertChatId(): PlatformAlertChat {
+  const raw = (readEnv("PLATFORM_ALERT_TELEGRAM_CHAT_ID") ?? "").trim();
+  return raw === "" ? { status: "unset" } : { status: "set", chatId: raw };
+}
+
 // #1409 — which deployment this is. NODE_ENV is "production" on both Workers (see
 // EMAIL_RECIPIENT_MODE above), so wrangler.toml `[vars]` names it. Anything but "production" or
 // "staging", unset included, is development: a forgotten var then tags mail [DEV] rather than
@@ -187,8 +216,12 @@ export function getAppEnvironment(): AppEnvironment {
 // is Merqify (the operator, not a vendor), so unset or blank falls back to the platform's own name
 // and tagline in every environment, local included. wrangler.toml's per-environment `[vars]` sets
 // both explicitly; a value there overrides the default.
-export const DEFAULT_PLATFORM_NAME = "Merqify";
-export const DEFAULT_PLATFORM_TAGLINE = "Your Merchandise, Digitised Quickly";
+export {
+  DEFAULT_PLATFORM_NAME,
+  DEFAULT_PLATFORM_TAGLINE,
+  DEFAULT_PLATFORM_URL,
+  DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
+};
 
 const orDefault = (fallback: string) =>
   z
@@ -199,6 +232,7 @@ const orDefault = (fallback: string) =>
 const platformBrandingSchema = z.object({
   PLATFORM_NAME: orDefault(DEFAULT_PLATFORM_NAME),
   PLATFORM_TAGLINE: orDefault(DEFAULT_PLATFORM_TAGLINE),
+  PLATFORM_BRANDING_TERMINOLOGY: orDefault(DEFAULT_PLATFORM_BRANDING_TERMINOLOGY),
 });
 
 export type PlatformBrandingEnv = z.infer<typeof platformBrandingSchema>;
@@ -207,6 +241,7 @@ export function getPlatformBrandingEnv(): PlatformBrandingEnv {
   return platformBrandingSchema.parse({
     PLATFORM_NAME: readEnv("PLATFORM_NAME"),
     PLATFORM_TAGLINE: readEnv("PLATFORM_TAGLINE"),
+    PLATFORM_BRANDING_TERMINOLOGY: readEnv("PLATFORM_BRANDING_TERMINOLOGY"),
   });
 }
 
@@ -407,6 +442,42 @@ export function getSeoEnv(): SeoEnv {
 /** True only when this environment has explicitly opted in. See `seoSchema` for why. */
 export function isIndexable(): boolean {
   return getSeoEnv().SEO_INDEXABLE === "true";
+}
+
+/**
+ * #1671 — the Merqify Image Hub, a separate service the store consumes (#1669).
+ *
+ * The store holds ONLY these two values: the hub's base URL and this Worker's own key, issued by
+ * the hub operator (`npm run keys` in `MerQify/image-hub`). The hub's Neon, R2 and
+ * Cloudflare credentials never come here (`secrets/image-hub-*.vars` are the operator's files).
+ *
+ * Optional, and kept out of `schema`/`getEnv()` for the same reason SEO and payments are: an
+ * environment without a hub is a supported state, in which `/staff/image-library` explains it is
+ * not set up and nothing else changes. Configured means BOTH are set — a URL without a key would
+ * only produce `unauthorized` from every call.
+ */
+const imageHubSchema = z.object({
+  IMAGE_HUB_URL: z
+    .string()
+    .url()
+    .refine((value) => value.startsWith("https://"), "IMAGE_HUB_URL must be an https:// URL")
+    .optional(),
+  IMAGE_HUB_API_KEY: z.string().min(1).optional(),
+});
+
+export type ImageHubEnv = { configured: true; url: string; apiKey: string } | { configured: false };
+
+export function getImageHubEnv(): ImageHubEnv {
+  const parsed = imageHubSchema.parse({
+    IMAGE_HUB_URL: readEnv("IMAGE_HUB_URL") || undefined,
+    IMAGE_HUB_API_KEY: readEnv("IMAGE_HUB_API_KEY") || undefined,
+  });
+  if (!parsed.IMAGE_HUB_URL || !parsed.IMAGE_HUB_API_KEY) return { configured: false };
+  return {
+    configured: true,
+    url: parsed.IMAGE_HUB_URL.replace(/\/+$/, ""),
+    apiKey: parsed.IMAGE_HUB_API_KEY,
+  };
 }
 
 /**

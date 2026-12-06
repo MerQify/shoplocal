@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getCartRepository } from "@/lib/cart-service";
 import { getCartIdentity } from "@/lib/cart-identity";
 import { getCurrentVendorProfile } from "@/lib/vendor-service";
+import { AllergenNotice } from "@/components/product/AllergenNotice";
 import { getAuth } from "@/lib/auth";
 import { computeTotals } from "@/lib/order-totals";
 import { formatPrice } from "@/components/product/format-price";
@@ -141,6 +142,11 @@ export default async function CheckoutPage() {
         </div>
       </div>
 
+      {/* #1656 — the last place to ask about allergens before paying. */}
+      {vendor?.showAllergenNotice && (
+        <AllergenNotice phone={vendor.contactPhone} email={vendor.contactEmail} className="mb-6" />
+      )}
+
       {progress.kind === "below-minimum" && (
         <p className="mb-4 rounded-xl bg-danger-tint px-4 py-3 text-sm font-medium text-danger">
           This store has a minimum order of {formatPrice(minimumOrderPence)}. Add{" "}
@@ -190,6 +196,8 @@ export default async function CheckoutPage() {
               offerDeliverySlots={vendor?.offerDeliverySlots ?? false}
               expressCollectionEnabled={vendor?.expressCollectionEnabled ?? false}
               expressSchedules={vendor?.expressSchedules ?? []}
+              hoursOverrides={vendor?.hoursOverrides ?? []}
+              weeklyHours={vendor?.weeklyHours ?? []}
               timezone={vendor?.timezone ?? STORE_TIMEZONE}
               signedInEmail={signedInEmail}
               redeemable={redeemable}

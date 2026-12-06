@@ -395,6 +395,22 @@ export const ADMIN: RoleCatalogue = {
           status: "live",
         },
         {
+          name: "Abandoned checkouts",
+          what: "Lists checkouts that expired before payment and sends one consent-gated reminder email, optionally with a code.",
+          value: "Wins back some lost baskets without spamming anyone.",
+          demo: "Open Abandoned checkouts and send a reminder to an opted-in customer.",
+          route: "/staff/abandoned-checkouts",
+          status: "live",
+        },
+        {
+          name: "Email templates",
+          what: "Edits the wording of each customer email (subject, preview line, heading, intro, button, reassurance, sign-off) inside the store's branded design, with a live preview and a test send.",
+          value: "Emails sound like the store, without risking a broken layout or link.",
+          demo: "Open Email templates, change the order confirmation's heading, preview it and send yourself a test.",
+          route: "/staff/email-templates",
+          status: "live",
+        },
+        {
           name: "Help Centre answers",
           what: "Edits the store's own answers shown on the Help Centre.",
           value: "Answers the questions this store's shoppers really ask.",
@@ -576,6 +592,14 @@ export const STAFF: RoleCatalogue = {
           route: "/staff/icons",
           status: "live",
         },
+        {
+          name: "Image library",
+          what: "A shared, rights-checked library of product and category images: upload, review, assign.",
+          value: "One approved image can be reused anywhere in the catalogue.",
+          demo: "Upload an image, approve it, and assign it to a product.",
+          route: "/staff/image-library",
+          status: "live",
+        },
       ],
     },
     {
@@ -610,6 +634,14 @@ export const STAFF: RoleCatalogue = {
           value: "Protects the store's reputation.",
           demo: "Approve a piece of feedback and show it appear.",
           route: "/staff/feedback",
+          status: "live",
+        },
+        {
+          name: "Enquiries & Inbox",
+          what: "Lists customer messages from the Contact us form and the store's email addresses, and sends email replies as the store.",
+          value: "Every customer message answered once, from the store's own address.",
+          demo: "Submit the Contact us form, then reply to it from the inbox.",
+          route: "/staff/enquiries",
           status: "live",
         },
         {
@@ -687,6 +719,15 @@ export const PLATFORM: RoleCatalogue = {
           status: "partial",
           note: "Read-only: domains cannot be added or verified here yet (#1329).",
         },
+        {
+          name: "Stock and template export",
+          what: "Exports live catalogue stock records and provides standardised Universal and Essential bulk import templates.",
+          value:
+            "Platform admins can export stock and download standard creation templates for any store.",
+          demo: "Download the Universal template or live catalogue export in Excel or CSV.",
+          route: "/staff/platform/stock-export",
+          status: "live",
+        },
       ],
     },
     {
@@ -699,6 +740,14 @@ export const PLATFORM: RoleCatalogue = {
           value: "Confirms the platform is up before a demo.",
           demo: "Open it and read the database check.",
           route: "/staff/platform/health",
+          status: "live",
+        },
+        {
+          name: "Database warm-up",
+          what: "Keeps the cell's database awake during opening hours and after signed-in activity, with a monthly cost estimate.",
+          value: "Shoppers don't wait several seconds for a sleeping database on their first page.",
+          demo: "Switch it on and watch Last ping update during opening hours.",
+          route: "/staff/platform/db-warmup",
           status: "live",
         },
         {

@@ -19,6 +19,7 @@ import {
   listOrdersForStaff,
   listOrdersForUser,
   placeOrder,
+  type CancellationChoices,
   type OrderRepository,
   type PaymentBinding,
   type PaymentTransitionRefusal,
@@ -26,6 +27,7 @@ import {
 import { recordPaymentBindingRefusal } from "@/lib/repositories/payment-binding-refusals";
 import { markPaymentSweepDue } from "@/lib/job-signals";
 import { CHECKOUT_SWEEP_DELAY_MS } from "@/lib/job-signal-keys";
+import type { CancellationOriginValue } from "@/lib/cancellation-origin";
 
 /**
  * Request-scoped wrappers around `lib/repositories/orders.ts` (#252) — the three
@@ -177,8 +179,13 @@ export function getWebhookOrderService() {
       if (!result.ok) await persistRefusal(orderNumber, result.reason, binding);
       return result;
     },
-    fail: async (orderNumber: string, binding: PaymentBinding, reason: string) => {
-      const result = await failPayment(prisma, orderNumber, binding, reason);
+    fail: async (
+      orderNumber: string,
+      binding: PaymentBinding,
+      reason: string,
+      origin: CancellationOriginValue,
+    ) => {
+      const result = await failPayment(prisma, orderNumber, binding, reason, origin);
       if (!result.ok) await persistRefusal(orderNumber, result.reason, binding);
       return result;
     },
@@ -229,8 +236,8 @@ export function getOrderRecoveryService() {
  */
 export function getOrderCancelService() {
   return {
-    cancelUnpaid: async (orderNumber: string, reason: string) =>
-      cancelUnpaidOrder(getPrismaWs(), await getCurrentVendorId(), orderNumber, reason),
+    cancelUnpaid: async (orderNumber: string, reason: string, origin: CancellationOriginValue) =>
+      cancelUnpaidOrder(getPrismaWs(), await getCurrentVendorId(), orderNumber, reason, origin),
 
     /**
      * Staff cancellation of a PAID order (P9.2, #696). Takes an order NUMBER
@@ -242,7 +249,12 @@ export function getOrderCancelService() {
      * `getPrismaWs()` is mandatory, not stylistic: `cancelConfirmedOrder` uses
      * `updateMany`.
      */
-    cancelConfirmed: async (orderNumber: string, reason: string, actorUserId: string | null) => {
+    cancelConfirmed: async (
+      orderNumber: string,
+      reason: string,
+      actorUserId: string | null,
+      choices: CancellationChoices | null = null,
+    ) => {
       const prisma = getPrismaWs();
       const vendorId = await getCurrentVendorId();
       const order = await prisma.order.findFirst({
@@ -251,7 +263,14 @@ export function getOrderCancelService() {
       });
       if (!order) return null;
 
-      const cancelled = await cancelConfirmedOrder(prisma, vendorId, order.id, reason, actorUserId);
+      const cancelled = await cancelConfirmedOrder(
+        prisma,
+        vendorId,
+        order.id,
+        reason,
+        actorUserId,
+        choices,
+      );
       if (!cancelled) return null;
 
       // Re-read AFTER the commit for the caller's email, exactly as

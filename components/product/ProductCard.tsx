@@ -7,12 +7,13 @@ import { FavouriteButton } from "./FavouriteButton";
 import type { FavouriteState } from "@/lib/favourites";
 import { RestockNotice } from "@/components/product/RestockNotice";
 import { Card } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { ProductImage } from "./ProductImage";
 import { ProductRating } from "./ProductRating";
 import { useQuickView } from "./quick-view-context";
 import { composePublicUrl } from "@/lib/storage";
 import { showsLowStock } from "@/lib/cart-rules";
-import { tierThresholdQuantity } from "@/lib/tier-pricing";
+import { multiBuyLabel, savingLabel } from "@/lib/price-psychology";
 import { formatPrice } from "./format-price";
 import { deriveUnitPriceLabel } from "./unit-price";
 import type { ProductSummary } from "@/lib/repositories/products";
@@ -74,7 +75,8 @@ export function ProductCard({
 }) {
   const { openQuickView, prefetchQuickView } = useQuickView();
   const hasDiscount = product.originalPrice != null && product.originalPrice > product.basePrice;
-  const saving = hasDiscount ? product.originalPrice! - product.basePrice : 0;
+  // #1523 — "Save £1.00 (20%)", from the real prices only (lib/price-psychology.ts).
+  const discountLabel = savingLabel(product.originalPrice ?? null, product.basePrice);
   /**
    * P8.5d (#348) — the multi-buy tier, e.g. "3 for £10.00".
    *
@@ -87,11 +89,13 @@ export function ProductCard({
    * naming a quantity. Collapsing them into one "saving" would state something
    * false for whichever shopper isn't buying the group quantity.
    */
-  const tierQuantity = tierThresholdQuantity(product.tier);
-  const hasTier = tierQuantity !== null && product.tier !== null;
+  // #1523 — "4 for £18.00 · save £2.00"; the saving is what one group saves at checkout.
+  const tierLabel = multiBuyLabel(product.basePrice, product.tier);
+  // Unified stock determination ensuring consistency across card, details and quick view
+  const isInStock = product.inStock;
   // #1211 — one rule (lib/cart-rules.ts): TRACKED stock only, and only while
   // there is still stock to run out of.
-  const isLowStock = showsLowStock(product);
+  const isLowStock = isInStock && showsLowStock(product);
   // #398 (derivation half), R34 — the derived unit price where a product HAS net content,
   // computed at render time (never from the stored sort-key column, R32); unitLabel unchanged
   // otherwise. `product.netContentAmount`/`netContentUnit` are both null or both set.
@@ -109,15 +113,15 @@ export function ProductCard({
         {/* Top badges */}
         <div className="absolute top-2.5 left-2.5 z-10 flex flex-wrap gap-1">
           {product.isHalal && (
-            <span className="skew-card-badge flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-action-tint"></span>
+            <Badge variant="primary" size="sm" className="skew-card-badge shadow-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-action-tint" />
               Halal
-            </span>
+            </Badge>
           )}
           {product.isFresh && (
-            <span className="skew-card-badge rounded-full bg-action px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+            <Badge variant="action" size="sm" className="skew-card-badge shadow-xs">
               Fresh
-            </span>
+            </Badge>
           )}
           {/*
             #608 — filterable since #569, invisible until now: a shopper could narrow a listing to
@@ -132,24 +136,24 @@ export function ProductCard({
             the detail page rather than crammed onto a card.
           */}
           {product.isVegetarian && (
-            <span className="skew-card-badge rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-primary shadow-sm">
+            <Badge variant="primary" tone="tint" size="sm" className="skew-card-badge shadow-xs">
               Vegetarian
-            </span>
+            </Badge>
           )}
           {product.isGlutenFree && (
-            <span className="skew-card-badge rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-primary shadow-sm">
+            <Badge variant="primary" tone="tint" size="sm" className="skew-card-badge shadow-xs">
               Gluten free
-            </span>
+            </Badge>
           )}
           {product.isHmcCertified && (
-            <span className="skew-card-badge rounded-full bg-surface-muted px-2 py-0.5 text-[10px] font-semibold text-primary shadow-sm">
+            <Badge variant="primary" tone="tint" size="sm" className="skew-card-badge shadow-xs">
               HMC certified
-            </span>
+            </Badge>
           )}
           {hasDiscount && (
-            <span className="skew-card-badge rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-white shadow-sm">
+            <Badge variant="accent" size="sm" className="skew-card-badge shadow-xs">
               Offer
-            </span>
+            </Badge>
           )}
         </div>
 
@@ -170,9 +174,9 @@ export function ProductCard({
               <div className="h-full w-full bg-surface-muted" />
             )}
           </div>
-          {hasDiscount && (
+          {discountLabel && (
             <div className="skew-card-badge absolute right-2 bottom-2 rounded bg-danger px-1.5 py-0.5 text-[11px] font-bold text-white">
-              Save {formatPrice(saving)}
+              {discountLabel}
             </div>
           )}
 
@@ -306,7 +310,7 @@ export function ProductCard({
                 Only {product.stockQuantity} left
               </p>
             )}
-            {!product.inStock && product.expectedRestockDay !== null && (
+            {!isInStock && product.expectedRestockDay !== null && (
               <p className="mt-1.5">
                 <RestockNotice
                   day={product.expectedRestockDay}
@@ -334,9 +338,9 @@ export function ProductCard({
               )}
             </div>
 
-            {hasTier && (
+            {tierLabel && (
               <p className="skew-card-price -mt-1 text-[11px] font-semibold text-action">
-                {tierQuantity} for {formatPrice(product.tier!.groupPricePence)}
+                {tierLabel}
               </p>
             )}
 
@@ -345,7 +349,7 @@ export function ProductCard({
               existing add control, unchanged. An out-of-stock product always
               gets the disabled add control and never a stepper (R13).
             */}
-            {product.inStock && cartQuantity > 0 ? (
+            {isInStock && cartQuantity > 0 ? (
               <CartQuantityStepper
                 productId={product.id}
                 quantity={cartQuantity}
@@ -356,7 +360,7 @@ export function ProductCard({
               <AddToCartButton
                 productId={product.id}
                 productName={product.name}
-                disabled={!product.inStock}
+                disabled={!isInStock}
                 label={`Add ${product.name} to cart`}
                 variant="card"
               />

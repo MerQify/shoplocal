@@ -50,9 +50,38 @@ export const ERROR_SIGNAL_WINDOW_MS = 20 * 60 * 1000;
  */
 export const ERROR_SIGNAL_THROTTLE_MS = 5 * 60 * 1000;
 
+/** #1552 — when the error-rate Telegram alert last went out, as an ISO instant. */
+export const ERROR_RATE_ALERT_LAST_AT_KEY = "error-rate:last-alert-at";
+
+/** #1552 — at most one error-rate alert per hour: a sustained breach must not page every tick. */
+export const ERROR_RATE_ALERT_COOLDOWN_MS = 60 * 60 * 1000;
+
 /**
  * How far ahead a new checkout marks the sweep due: the 35-minute Checkout
  * Session lifetime (`CHECKOUT_SESSION_TTL_MS`) plus a 5-minute margin, so the
  * first sweep to see the order gets a definitive paid-or-expired answer.
  */
 export const CHECKOUT_SWEEP_DELAY_MS = 40 * 60 * 1000;
+
+/**
+ * #1491 — the database warm-up. The scheduler's every-4-minutes tick reads these and pings the database only
+ * while the published schedule (or recent signed-in activity) says so; it never reads the database to
+ * decide. Written only by `lib/job-signals.ts`.
+ *
+ * `db-warmup:schedule`: the JSON payload of `lib/db-warmup/payload.ts`, republished on every config
+ * or opening-hours save and daily. `db-warmup:last-ping`: ISO instant of the last ping.
+ * `db-warmup:last-activity`: ISO instant of the last signed-in request (a ping never writes it).
+ */
+export const DB_WARMUP_SCHEDULE_KEY = "db-warmup:schedule";
+export const DB_WARMUP_LAST_PING_KEY = "db-warmup:last-ping";
+export const DB_WARMUP_LAST_ACTIVITY_KEY = "db-warmup:last-activity";
+
+/**
+ * The activity marker is rewritten at most this often. Against a 30-minute activity window and a
+ * 4-minute tick, 3 minutes loses no accuracy and caps a continuously busy cell at 480 writes a day
+ * (KV's free tier allows 1,000 a day per account).
+ */
+export const WARMUP_ACTIVITY_THROTTLE_MS = 3 * 60 * 1000;
+
+/** Neon suspends a compute after this long with no active query (Launch plan, fixed). */
+export const NEON_SUSPEND_AFTER_MS = 5 * 60 * 1000;

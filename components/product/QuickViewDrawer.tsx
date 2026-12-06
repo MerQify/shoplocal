@@ -11,7 +11,7 @@ import { AddToCartButton } from "@/components/cart/AddToCartButton";
 import { formatPrice } from "./format-price";
 import { deriveUnitPriceLabel, isNetContentUnit } from "./unit-price";
 import { showsLowStock } from "@/lib/cart-rules";
-import { tierThresholdQuantity } from "@/lib/tier-pricing";
+import { multiBuyLabel, savingLabel } from "@/lib/price-psychology";
 import { submitReview } from "@/features/reviews/submit-review";
 import { deleteReview } from "@/features/reviews/delete-review";
 import type { ProductDetail } from "@/lib/repositories/products";
@@ -174,7 +174,10 @@ export function QuickViewDrawer() {
   const hasDiscount =
     displayProduct?.originalPrice != null &&
     displayProduct.originalPrice > (displayProduct?.basePrice ?? 0);
-  const saving = hasDiscount ? displayProduct!.originalPrice! - displayProduct!.basePrice : 0;
+  // #1523 — savings framing from the real prices only (lib/price-psychology.ts).
+  const discountLabel = displayProduct
+    ? savingLabel(displayProduct.originalPrice ?? null, displayProduct.basePrice)
+    : null;
 
   const unitDisplay = displayProduct
     ? displayProduct.netContentAmount !== null &&
@@ -198,8 +201,9 @@ export function QuickViewDrawer() {
       ].filter((facet): facet is string => facet !== null)
     : [];
 
-  const tierQuantity = tierThresholdQuantity(displayProduct?.tier ?? null);
-  const hasTier = tierQuantity !== null && displayProduct?.tier != null;
+  const tierLabel = displayProduct
+    ? multiBuyLabel(displayProduct.basePrice, displayProduct.tier ?? null)
+    : null;
 
   const description =
     currentData?.product?.description ??
@@ -216,8 +220,32 @@ export function QuickViewDrawer() {
       ? displayProduct.hmcReference
       : undefined);
 
-  // #1211 — the same rule as the card: TRACKED stock only.
-  const isLowStock = displayProduct ? showsLowStock(displayProduct) : false;
+  // Ensure consistent stock calculation across views: positive stock quantity, UNTRACKED mode, or initialProduct stock
+  const isInStock = displayProduct
+    ? Boolean(
+        displayProduct.inStock ||
+        (displayProduct.stockQuantity !== undefined && displayProduct.stockQuantity > 0) ||
+        displayProduct.stockMode === "UNTRACKED" ||
+        (validInitialProduct &&
+          (validInitialProduct.inStock ||
+            (validInitialProduct.stockQuantity !== undefined &&
+              validInitialProduct.stockQuantity > 0))),
+      )
+    : false;
+
+  const effectiveStockQuantity = Math.max(
+    displayProduct?.stockQuantity ?? 0,
+    validInitialProduct?.stockQuantity ?? 0,
+  );
+
+  // #1211 — low-stock notice applies only when product is actually in stock
+  const isLowStock =
+    displayProduct && isInStock
+      ? showsLowStock(displayProduct) ||
+        (displayProduct.stockMode === "TRACKED" &&
+          effectiveStockQuantity > 0 &&
+          effectiveStockQuantity <= (displayProduct.lowStockThreshold ?? 3))
+      : false;
 
   const displayImages =
     currentData?.product?.images ??
@@ -374,18 +402,14 @@ export function QuickViewDrawer() {
                         {formatPrice(displayProduct.originalPrice!)}
                       </span>
                     )}
-                    {hasDiscount && (
+                    {discountLabel && (
                       <span className="rounded-full bg-danger px-2 py-0.5 text-xs font-bold text-white">
-                        Save {formatPrice(saving)}
+                        {discountLabel}
                       </span>
                     )}
                   </div>
 
-                  {hasTier && (
-                    <p className="text-xs font-semibold text-action">
-                      {tierQuantity} for {formatPrice(displayProduct.tier!.groupPricePence)}
-                    </p>
-                  )}
+                  {tierLabel && <p className="text-xs font-semibold text-action">{tierLabel}</p>}
 
                   <p className="text-xs text-primary-muted">{unitDisplay}</p>
 
@@ -393,18 +417,18 @@ export function QuickViewDrawer() {
                   <div className="mt-1 flex items-center gap-2">
                     <span
                       className={`text-sm font-semibold ${
-                        displayProduct.inStock ? "text-action" : "text-danger"
+                        isInStock ? "text-action" : "text-danger"
                       }`}
                     >
-                      {displayProduct.inStock ? "In stock" : "Out of stock"}
+                      {isInStock ? "In stock" : "Out of stock"}
                     </span>
                     {isLowStock && (
                       <span className="flex items-center gap-1 text-xs font-semibold text-danger">
                         <Icon name="triangle-alert" className="h-3.5 w-3.5" />
-                        Only {displayProduct.stockQuantity} left
+                        Only {effectiveStockQuantity} left
                       </span>
                     )}
-                    {!displayProduct.inStock && displayProduct.expectedRestockDay !== null && (
+                    {!isInStock && displayProduct.expectedRestockDay !== null && (
                       <RestockNotice
                         day={displayProduct.expectedRestockDay}
                         className="text-xs"
@@ -456,14 +480,40 @@ export function QuickViewDrawer() {
                 )}
 
                 {/* Quantity Selector & Add to Cart */}
-                <div className="border-t border-black/10 pt-4">
+                <div className="border-t border-black/10 pt-4 flex flex-col gap-3">
                   <AddToCartButton
                     productId={displayProduct.id}
                     productName={displayProduct.name}
-                    disabled={!displayProduct.inStock}
+                    disabled={!isInStock}
                     variant="drawer"
                     label={`Add ${displayProduct.name} to cart`}
                   />
+
+                  {/* Trust Signals & Quality Guarantees */}
+                  <div className="rounded-xl border border-black/5 bg-surface-muted/40 p-2.5 flex items-center justify-around text-[11px] text-primary-muted font-medium">
+                    <span className="flex items-center gap-1">
+                      <Icon name="shield-check" className="h-3.5 w-3.5 text-action" />
+                      Freshness Guaranteed
+                    </span>
+                    <span className="text-black/60" aria-hidden="true">
+                      •
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Icon name="truck" className="h-3.5 w-3.5 text-action" />
+                      Pickup / Fast Delivery
+                    </span>
+                    {displayProduct.isHalal && (
+                      <>
+                        <span className="text-black/60" aria-hidden="true">
+                          •
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Icon name="circle-check" className="h-3.5 w-3.5 text-emerald-600" />
+                          Halal Verified
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
 
                 {/* Reviews & Ratings Section. #981 — `quick-view-body` is the measuring hook:

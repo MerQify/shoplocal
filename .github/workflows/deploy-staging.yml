@@ -30,6 +30,13 @@ jobs:
   deploy:
     needs: quality
     runs-on: ubuntu-latest
+    # #1509 — runs for the same Worker set QUEUE rather than overlap. Two merges a minute apart once ran
+    # two deploys of one Worker at the same moment; the second's `wrangler secret put` failed because the
+    # first had just uploaded a version. Not cancelled: an interrupted migrate or deploy is worse than
+    # waiting. GitHub keeps one pending run per group, so a burst of merges still ends on the newest commit.
+    concurrency:
+      group: deploy-staging-platform
+      cancel-in-progress: false
     environment: staging # uses GitHub 'staging' environment secrets
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +59,7 @@ jobs:
       # to exist for the schema to parse.
       - name: Generate Prisma clients
         env:
-          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DATABASE_URL }}
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
           UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
         run: npm run db:generate
 
@@ -115,3 +122,102 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # #1644 — purge Cloudflare edge cache so freshly deployed assets and pages appear immediately.
+      # #1664 — only this env's routed hosts; a failure is a warning annotation, never a red deploy.
+      - name: Purge Cloudflare edge cache
+        run: npx tsx scripts/purge-cloudflare-cache.ts --env staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      - name: Verify platform staging health and deployed commit
+        run: node scripts/verify-staging-health.mjs https://aheed-staging.merqify.com https://srimart-staging.merqify.com
+
+  # #1505 — the dedicated AFC cell deploys in its OWN job, in parallel with the platform's `deploy`.
+  # Its steps used to run at the end of `deploy`, so any platform failure (build, migrate, route
+  # check, wrangler) left Aheed undeployed, and Aheed's release always waited on ShopLocal's. Same
+  # commit, same code, same `quality` gate: every platform change still reaches the cell, but neither
+  # cell's failure blocks the other. Order inside the job is unchanged: build BEFORE migrating (#434),
+  # migrate before the route check (#1198), app Worker before its scheduler and inbound-email Workers.
+  deploy-afc:
+    needs: quality
+    runs-on: ubuntu-latest
+    # #1509 — same queueing as `deploy`, in the cell's OWN group, so the two cells still run in parallel.
+    concurrency:
+      group: deploy-staging-afc
+      cancel-in-progress: false
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+
+      # Same as `deploy`: both Prisma clients from the schema files; no database is contacted.
+      - name: Generate Prisma clients
+        env:
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
+          UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
+        run: npm run db:generate
+
+      - name: Build (OpenNext)
+        run: npx opennextjs-cloudflare build
+
+      - name: Apply migrations to AFC dedicated cell (direct connection)
+        if: env.AFC_DIRECT_URL != ''
+        run: npx prisma migrate deploy
+        env:
+          DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.AFC_DIRECT_URL }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      - name: Verify AFC Worker routes
+        if: env.AFC_DIRECT_URL != ''
+        run: npx tsx scripts/verify-worker-routes.ts --env afc-staging
+        env:
+          DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+          DATABASE_URL: ${{ secrets.AFC_DIRECT_URL }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      - name: Deploy AFC Dedicated Worker
+        if: env.AFC_DIRECT_URL != ''
+        run: |
+          echo "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}" | npx wrangler secret put CLOUDFLARE_ACCOUNT_ID --env afc-staging
+          echo "${{ secrets.CLOUDFLARE_API_TOKEN }}" | npx wrangler secret put CLOUDFLARE_API_TOKEN --env afc-staging
+          npx wrangler deploy --env afc-staging --var "GIT_COMMIT_SHA:$(git rev-parse --short HEAD)"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      - name: Deploy AFC job scheduler
+        if: env.AFC_DIRECT_URL != ''
+        run: npx wrangler deploy --config workers/scheduler/wrangler.toml --env afc-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      - name: Deploy AFC inbound email worker
+        if: env.AFC_DIRECT_URL != ''
+        run: npx wrangler deploy --config workers/inbound-email/wrangler.toml --env afc-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      # #1644 — purge Cloudflare edge cache for AFC cell (#1664: its own hosts only)
+      - name: Purge Cloudflare edge cache
+        if: env.AFC_DIRECT_URL != ''
+        run: npx tsx scripts/purge-cloudflare-cache.ts --env afc-staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+      - name: Verify AFC staging health and deployed commit
+        if: env.AFC_DIRECT_URL != ''
+        run: node scripts/verify-staging-health.mjs https://staging.aheedfoodcentre.co.uk
+        env:
+          AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}

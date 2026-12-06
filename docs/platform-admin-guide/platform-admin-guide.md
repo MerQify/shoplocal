@@ -4,8 +4,8 @@ title: "Platform & Technical Admin Guide"
 audience: [platform-admin]
 type: guide
 status: approved
-version: "1.11.0"
-updated: 2026-11-05
+version: "1.18.0"
+updated: 2026-11-21
 visibility: internal
 summary: "A guide for Platform Administrators managing the multi-tenant infrastructure, onboarding new vendors, and configuring global platform settings."
 tags: ["admin", "platform", "technical", "multi-tenancy"]
@@ -153,7 +153,7 @@ reload to see them.
 - **Send a test email.** Press **Send test email**. It always goes to your own signed-in address, and the page says whether it was sent, skipped by the recipient policy, or failed, with the reason.
 - **Check the limits.** A table shows Cloudflare's published email limits, with a link to Cloudflare's limits page.
 - **Set up order alerts.** The **Order alerts** card sends the store's staff a short Telegram message whenever a customer gets in touch about an order. To add a recipient, leave **Channel** on Telegram, type the chat's numeric **Chat ID**, and press **Add recipient**. A store can have several recipients, for example a staff group and the owner's own chat. Press **Send test alert** next to a recipient to check that the bot can reach that chat; the card says whether the test was sent, skipped or failed, with the reason. Press **Remove** to stop alerts to that chat. The card also shows **Telegram bot token: Set** or **Not set**.
-- **Know what triggers an alert.** An email to one of the store's receiving addresses alerts when it is order-related: it was sent to an **Orders** address, or its subject names one of the store's order numbers. A **Contact us** message alerts when it is a complaint, or when the shopper picked one of their own orders. An enquiry with no order does not alert.
+- **Know what triggers an alert.** An email to one of the store's receiving addresses alerts when it is order-related: it was sent to an **Orders** address, or its subject names one of the store's order numbers. Every **Contact us** message alerts (`#1548`), and its first line says whether it is a **Complaint** or an **Enquiry**. The shopper also gets a short "we've received your message" email that repeats none of what they typed (`#1552`). A new customer account alerts as **New account** (method and time only, no name or email), and an asynchronous payment that fails alerts as **Payment failed**, with an email to the shopper. An abandoned checkout that simply expires alerts nobody (`#1552`). A sign-up with an email that already has an account creates nothing and alerts nobody; the screen stays neutral so it never reveals who is registered, and only that inbox gets a "you already have an account" email with sign-in and password-reset links (`#1558`).
 - **Know what an alert says.** Five lines: the store name, the order number (or "not given"), the sender's name, the subject, and whether it came by email or the contact form. Alerts from staging start with `[STAGING]`. The message itself, the customer's email address and their phone number are never sent.
 - **Order notifications to the owner (`#1435`).** The same Telegram recipients, plus the store's mailbox, also hear about every paid-order event.
   - **The events:** a new paid order, *Out for delivery*, *Ready for collection*, *Delivered*, *Collected* and *Cancelled*.
@@ -162,6 +162,8 @@ reload to see them.
   - **A bulk status change** sends one summary per status ("Out for delivery: 12 orders") instead of a message per order.
   - **A store with no receiving address and no Telegram recipient** gets no owner notifications. Customers still get their emails.
   - **A message that fails to send** is retried by the scheduler every 15 minutes for up to 24 hours. **Send test alert** checks the Telegram side.
+- **Know what each store is sent (`#1554`).** The [notification matrix](../developer-portal/notification-matrix.md) lists every customer email, owner email and Telegram alert, what triggers it and what stops a duplicate. Abandoned-checkout reminders are the one **marketing** email: a store admin sends them from `/staff/abandoned-checkouts`, only to opted-in, signed-in customers.
+- **Platform error alerts.** Set the Worker secret `PLATFORM_ALERT_TELEGRAM_CHAT_ID` on each cell (for example `npx wrangler secret put PLATFORM_ALERT_TELEGRAM_CHAT_ID --env afc-production`) to a chat that cell's bot is in. An error-rate breach then posts there, at most once an hour (`#1552`). Unset, the breach is only logged.
 - **Find a group's chat ID.** Add the platform bot to the staff's Telegram group. In the group, send `/start@<bot username>`: by default a bot only sees commands addressed to it, so a plain message leaves `getUpdates` empty (`{"ok":true,"result":[]}`). Then open `https://api.telegram.org/bot<token>/getUpdates` in a browser, with the bot's token in place of `<token>`, and read `chat.id` from the newest message. A group's ID starts with `-`. A chat with one person works too: that person sends the bot any message first.
 
 **Important fields and filters:** The store picker (one button per store); the guide's step status (Done, Not done, Check in Cloudflare, Action on this page); Sender name and Sender email; each receiving address with its purpose (Orders or Support), grouped by its forward-to mailbox; the sending status (Provider, Platform sender, Recipients, Store domain, Mail goes out as, Default forward-to, Verified mailboxes); each order-alert recipient (channel and chat ID) and the Telegram bot token line.
@@ -175,7 +177,7 @@ reload to see them.
 - **Store admins cannot open this page**; they see a "Platform admin only" panel.
 - **An address can belong to only one store.** Adding one that is already registered is refused.
 - **A forward-to mailbox must not itself be a receiving address**, because mail would loop. That is refused too.
-- **On staging**, the test email only arrives if your address is on the environment's allowlist; otherwise the page reports "Skipped by recipient policy".
+- **On staging**, mail only goes to allowed addresses. Your test email is always allowed, and so is every forward-to mailbox listed under Receiving addresses, for as long as its receiving address exists (the card says so). Any other address must be on the environment's allowlist; otherwise the page reports "Skipped by recipient policy".
 - **The storefront Contact us form uses these addresses too.** A shopper's complaint, or any message about an order, is emailed to the store's **Orders** address's forward-to mailbox; an enquiry goes to its **Support** one. With neither, it goes to the platform default inbox. Register both so the hub inbox is only the fallback.
 - **Routing rules are created in Cloudflare, not here.** A registered address receives nothing until its rule sends it to the inbound-email Worker.
 - **The platform default inbox is a setting on the Worker** (`INBOUND_DEFAULT_FORWARD`), not a control on this page. Like any forward-to mailbox, it must be verified in Cloudflare before mail can reach it.
@@ -186,6 +188,111 @@ reload to see them.
 - **The bot must be a member of the group.** If it is not, or the chat ID is wrong, **Send test alert** reports "Failed" with Telegram's reason, for example "chat not found".
 - **When the token shows "Not set", every alert is skipped**, and **Send test alert** says "Skipped: TELEGRAM_BOT_TOKEN unset". The token is a secret on the Worker, not a control on this page (see the environment setup guide).
 - **A failed alert does not stop the email.** Forwarding and the contact form work exactly as before; alerts are a convenience on top, with no retry.
+
+##### Telegram order alerts — end-to-end setup
+
+The bullets above say what the **Order alerts** card does. This part says how to set it up for a
+client from nothing, what can go wrong, and where to get help. The card itself lists the same quick
+links under **Telegram quick links**, and marks the ones that are safe to send to a client as
+**Shareable**.
+
+**Why this exists (SCQA).**
+
+- **Situation:** A store's staff need to know within minutes when a customer emails about an order,
+  complains, or pays. Email alone is slow to notice on a busy shop floor.
+- **Complication:** Telegram can only post through a bot, and a bot only reaches a chat it has been
+  let into. The token belongs to a Worker, not to a store, so one wrong token or one missing step
+  produces `chat not found` or `TELEGRAM_BOT_TOKEN unset` with nothing obviously wrong on the page.
+- **Question:** How does a platform admin connect a client's own Telegram chat, prove it works, and
+  keep each client's alerts separate?
+- **Answer:** Give each deployment cell its own bot, let that bot into the client's group or
+  channel, read the chat ID once, register it on this card, and press **Send test alert**.
+
+**The model in one table.** Three things must line up. Each has one owner and one place it lives.
+
+| Piece | What it is | Where it lives | Who sets it |
+| --- | --- | --- | --- |
+| **Bot** | A Telegram account that posts the alerts, made in `@BotFather` | Telegram | Platform admin |
+| **Bot token** | The bot's password (`123456789:AA…`) | Worker secret `TELEGRAM_BOT_TOKEN`, one per Worker | Platform admin, with `wrangler secret put` |
+| **Chat ID** | The number naming the group, channel or person to post to | This card, one row per recipient, per store | Platform admin, on this page |
+
+**One bot per cell, not per store.** The token is a Worker secret, so every store served by the same
+Worker shares one bot. Today that means:
+
+| Cell | Workers | Bot |
+| --- | --- | --- |
+| Aheed Food Centre (dedicated) | `afc-store-production`, `afc-store-staging` | `@AheedFoodCentre_alerts_bot` |
+| Merqify (shared, multi-store) | `aheed-store-production`, `aheed-store-staging` | `@Merqify_alerts_bot` |
+
+A chat ID registered on a store only works if **that cell's** bot is in the chat.
+
+**Steps, in order.**
+
+1. **Create the bot** (once per cell). In Telegram open `@BotFather`, send `/newbot`, give a display
+   name (for example "Aheed Food Centre Alerts") and a username ending in `bot`. Copy the token it
+   replies with. Optionally `/setuserpic` to give it the store's logo.
+2. **Store the token on the cell's Workers.** Put it in the cell's local secrets file (for example
+   `secrets/afc-production.vars`), then upload it to both of that cell's Workers:
+   `wrangler secret put TELEGRAM_BOT_TOKEN --env afc-production` and the same for `afc-staging`.
+   On Windows set `CLOUDFLARE_ACCOUNT_ID` first, or wrangler refuses with "More than one account
+   available". No redeploy is needed. Reload this page: the card shows **Telegram bot token: Set**.
+3. **Create the client's alerts chat.** The client (or you) creates a Telegram **group** for a team
+   that may reply among themselves, or a **channel** for a one-way feed. Send the client the
+   **Shareable** links from the card if they need help.
+4. **Let the bot in.**
+   - **Group:** add the bot as a member, then send `/start@<bot username>` in the group. A plain
+     message is not enough: bots have privacy mode on and ignore it.
+   - **Channel:** open the channel's **Administrators**, add the bot as an admin with **Post
+     Messages** on, then post any message (for example `hello`). A bot added only as a subscriber
+     sees nothing and cannot post.
+   - **One person:** that person opens the bot and presses **Start**.
+5. **Read the chat ID.** Open `https://api.telegram.org/bot<token>/getUpdates` in your own browser
+   and copy `chat.id` from the newest entry (`message` for a group, `channel_post` for a channel).
+   Or open the chat in **Telegram Web**: the number after `#` in the address bar is the ID.
+6. **Register it.** On this page pick the store, leave **Channel** on Telegram, paste the chat ID
+   including its leading `-`, and press **Add recipient**.
+7. **Prove it.** Press **Send test alert** on the new row. Check the message arrives in the chat.
+   Remove any row that belongs to a different cell's bot.
+
+**Chat ID formats.**
+
+| Chat type | Looks like | The bot must be |
+| --- | --- | --- |
+| Channel | `-100` then digits, for example `-1003925079524` | An admin with **Post Messages** |
+| Supergroup | `-100` then digits | A member |
+| Basic group | `-` then digits, for example `-5277792253` | A member |
+| One person | Digits only, no `-` | Started by that person |
+
+**Boundary conditions and scenarios.**
+
+| Scenario | What happens | What to do |
+| --- | --- | --- |
+| `getUpdates` returns `{"ok":true,"result":[]}` | The bot has seen nothing yet | Group: send `/start@<bot username>`. Channel: make the bot an admin, then post a new message. Updates are kept by Telegram for about 24 hours, so an old message may have expired |
+| Test says **Skipped: TELEGRAM_BOT_TOKEN unset** | This Worker has no token | Step 2 for this cell's Workers. A token in a local file does nothing until it is uploaded |
+| Test says **Failed: telegram 400: Bad Request: chat not found** | The Worker's bot is not in that chat, or the ID is wrong | Check which bot the cell uses (`/getMe` with its token); add **that** bot to the chat; check the full ID, including `-100` |
+| **Failed: telegram 403: bot was kicked / blocked by the user** | Someone removed the bot or the person blocked it | Add it back (or ask them to press **Start**), then test again |
+| **Failed: telegram 401: Unauthorized** | The token was revoked or mistyped | Get the current token from `@BotFather` (`/token`) and repeat step 2 |
+| **Failed: telegram 400: … upgraded to a supergroup** | The group became a supergroup and got a new `-100…` ID | Read the new ID (step 5), add it, remove the old row |
+| Same chat ID on two stores in the same cell | Both stores' alerts go to that chat | Allowed. Use separate chats if the stores have different staff |
+| Moving a store to a dedicated cell | The new Workers have a different bot | Repeat steps 1–7 for the new cell; the old bot's chat IDs fail with `chat not found` |
+| Staging alerts | Sent with `[STAGING]` at the start | Point staging at a test chat, not the client's live one |
+| Telegram is down or slow | The send times out after 5 seconds; email delivery is not affected | Contact-form and inbound-email alerts are not retried. Paid-order notifications are retried every 15 minutes for 24 hours |
+| A token was pasted into chat, a ticket or a screenshot | Anyone holding it can post as the bot | In `@BotFather` send `/revoke`, then repeat step 2 with the new token |
+
+**Never do these.** Share the token or any `getUpdates` address (it contains the token). Put a
+customer's details in the chat: the alert deliberately carries only the order number, sender name
+and subject. Reuse one bot's chat ID on another cell.
+
+**Where to get help.**
+
+| Problem | Go to |
+| --- | --- |
+| Alert test fails with a Telegram reason | The scenarios table above, then Telegram's `@BotSupport` |
+| Bot creation, renaming, token revoke | `@BotFather` |
+| How `getUpdates` and privacy mode work | Telegram Bot API docs (`core.telegram.org/bots`) — linked on the card |
+| Uploading the token, or wrangler errors | `docs/developer-portal/env-setup.md`; the platform developer |
+| Alerts sent but staff never act on them | The store admin; the same messages are in **Enquiries & Inbox** (`/staff/enquiries`) |
+| A fault in the platform itself | **Error events** (`/staff/errors`), then raise a GitHub issue |
 
 ## Platform Domain Registry — `/staff/platform/domains`
 
@@ -221,6 +328,63 @@ reload to see them.
 **What happens after changes are saved:** Environment changes deployed to Cloudflare Workers or GitHub environment secrets are reflected upon worker restart.
 
 
+## Database Warm-up — `/staff/platform/db-warmup`
+
+**Purpose:** Keep this cell's database awake so shoppers don't wait for it to start. Neon stops the
+database after 5 minutes with no query; the next visitor then waits several seconds (7.1 s measured
+on Aheed staging, 2026-11-10). While warm-up is on, the scheduler sends one tiny query every 4
+minutes during the chosen windows, which keeps the database awake.
+
+**Who can access:** Platform admins only
+
+**What you can do:**
+
+- **Warm-up on:** switch it on or off for this cell. It starts **off**.
+- **When to keep the database warm:**
+  - **During store opening hours** (the default) uses every store's weekly hours in this cell, plus
+    holiday closures. A closed day has no pings.
+  - **Always** pings around the clock.
+  - **A fixed daily window** uses the From and Until times you set, in London time.
+  - **Only after signed-in activity** has no scheduled windows at all.
+- **Start this many minutes before opening** (opening-hours mode, default 30): so the first shopper
+  of the day finds it warm.
+- **Also keep warm after signed-in activity** (on by default) and **for this many minutes** (default
+  30): after any signed-in request, pings continue for that long. This helps someone who pauses on a
+  page for more than 5 minutes, and staff working outside opening hours. It cannot help the first
+  visitor after a quiet spell.
+- **Minimum compute size (CU)** and **Price per CU-hour (USD)**: inputs for the estimate only. Copy
+  the compute size from the Neon console. The price defaults to Neon Launch ($0.106).
+
+**Typical workflow:** Switch it on in opening-hours mode and save. The scheduler picks the change up
+within 4 minutes. Check **Last ping** during opening hours. After a week, compare the estimate with
+the compute hours shown in the Neon console.
+
+**Important fields and filters:**
+
+- **Status** shows whether warm-up is on, the **last ping**, the **last signed-in activity**, and
+  **Database expected to go cold at**. That is the later of those two times plus Neon's 5 minutes,
+  and it is approximate because shoppers who are not signed in are not recorded.
+- **Next 7 days (London time)** lists the ping windows per day, or "None".
+- **Estimated cost (per month)** gives the CU-hours and dollars for the scheduled windows, and the
+  always-on figure for comparison.
+
+**Common mistakes and limitations:**
+
+- **This applies to every store in this cell**, because they share one database.
+- **In opening-hours mode with no opening hours set** for any store, no pings run, and the page says
+  so. Set the hours under **Storefront**.
+- **The estimate is arithmetic, not a bill:** window hours × 30.4/7 days × compute size × price,
+  plus a 5-minute tail per window. It covers scheduled windows only; activity time adds on top.
+- **Neon's 5 minutes is fixed** on the Launch plan. The other option is turning scale-to-zero off in
+  the Neon console (always on, roughly double the cost of opening hours).
+- **If anything is in doubt**, the scheduler skips the ping rather than risk running all night. A
+  missing or out-of-date schedule means no pings until the next save or the daily refresh at 03:00.
+
+**What happens after changes are saved:** The settings are saved with your email and the time
+("Last changed by"), the next 8 days of windows are recalculated and published for the scheduler,
+and the change takes effect on the next 4-minute tick. Editing any store's opening hours or holiday
+closures also recalculates the windows automatically.
+
 ## Platform System Health — `/staff/platform/health`
 
 **Purpose:** Real-time health monitoring and latency diagnostics for the platform's database connection, health checks, and error logging infrastructure.
@@ -253,6 +417,40 @@ reload to see them.
 **Common mistakes and limitations:** What if values are not saved: reloading the page restores the committed values, and nothing typed there changes the figures in the other sections. The totals use the UK card rate; the EEA rate is recorded but not modelled, and nor is the card fee Stripe keeps on a refund. Comparators exclude disputes. Nothing is pulled live except Workers AI usage and what a refresh fetches, so each figure is only as current as its date; the refresh does not yet read the production cost, Connect, add-on or risk pages. Refresh suggestions are not saved: download them as CSV first if you need them. Each refresh uses Workers AI and is recorded as Pricing review on the AI usage page against the store whose site you are signed in on, so it counts against that store's daily AI budget. The risks section is not legal, tax or insurance advice. The page sends no alerts and no emails.
 
 **What happens after changes are saved:** Nothing is saved from this page. An edit to a file under `lib/` takes effect once deployed, and the page recalculates every figure, and reads Workers AI usage, fresh on each load.
+
+---
+
+## Stock & Catalogue Export — `/staff/platform/stock-export`
+
+**Purpose:** Download the current store's catalogue and operational data as spreadsheets — to audit stock, to edit in bulk and re-import, or to hand to the shop — plus blank import templates for adding new records.
+
+**Who can access:** Platform admins only
+
+**What you can do:** Download the **Master Operational Workbook** (`.xlsx`, seven sheets: Products, Categories, Bundles, Promotions, Discount Codes, Filters & Attributes, Field Instructions). Download the full stock list and the essential (core columns) stock list as CSV or Excel. Download bundles, promotions, discount codes, categories and filters as CSV. Download the blank import templates. Every live download is built from the database at the moment you click (`#1714`).
+
+**Typical workflow:** Pick a status (Active Only, All Records, or Archived / Inactive Only) and, optionally, a department or category, then click the download you need. Edit the file and bring it back through the stock import page. To add a product, leave its `Product ID [DO NOT EDIT]` cell empty.
+
+**Important fields and filters:** In the Master workbook, **Products** follows both the status and category filters; Categories, Bundles, Promotions and Discount Codes follow the status filter only; Filters & Attributes is always complete. `Is Active` shows whether each product is live on the storefront. `Stock Mode*` shows the value stored on the product: `UNKNOWN` means nobody has set one yet (the default), not a fault in the export. Each sheet has AutoFilter arrows on its header row, and Products has dropdowns on its fixed-choice columns. Filenames carry the status and date, e.g. `master-all-export-2026-11-21.xlsx`.
+
+**Common mistakes and limitations:** Never edit a `[DO NOT EDIT]` column — it is how an import matches the existing record. The Master workbook contains live discount codes, so treat every download as confidential and never place one in the code repository's `public/` folder (anything there can be downloaded by anyone; `tests/public-no-generated-exports.test.ts` fails if one appears). Before `#1714` the Excel buttons served a fixed 2026-11-17 snapshot that ignored the filters, and a copy was publicly downloadable; it no longer exists. Signed out, a download returns 401; a store admin gets 403. The full catalogue takes a few seconds to build.
+
+**What happens after changes are saved:** Nothing is saved from this page; downloads only read. Changes you make in a downloaded file take effect only when it is imported.
+
+### Sanity check: live stock-export downloads (`#1714`)
+
+**Last run: 2026-11-21, staging, commit `84bfb4e`.** Steps 1–5 passed. Step 6 (opening the file in Excel) not yet done. Production runs after promotion. In Git Bash, avoid `curl -w` and `-o /dev/null` (they report a false `000`).
+
+1. `curl -sS https://HOST/api/health`: expected `commit` is the deployed merge, `db.ok: true`, `reference.reachable: true`.
+2. `curl -sS -I https://HOST/templates/aheed-food-centre-master-stock-export.xlsx | head -1`, and the same for `aheed-food-centre-stock-export.csv`: expected `404`.
+3. `curl -sS -I https://HOST/templates/universal-product-template.csv | head -1`: expected `200` (blank templates are public by design).
+4. `curl -sS -i "https://HOST/staff/platform/stock-export/export?type=master&format=xlsx" | head -1` signed out: expected `401`.
+5. Signed in as a platform admin, download `…/export?type=master&format=xlsx&status=all` and `…/export?type=stock&format=csv&status=all`. Expected:
+   - Both `200` within 30 s.
+   - 7 sheets in the xlsx.
+   - The Products row count equals the CSV row count.
+   - `Is Active` holds both TRUE and FALSE.
+   - Last run on `aheed-staging.merqify.com`: 3,799 rows in both files, 175 TRUE and 3,624 FALSE, about 2 s.
+6. Open the Master file in Excel. Expected: no "repair" prompt, dropdowns work, and AutoFilter arrows on every sheet.
 
 ---
 

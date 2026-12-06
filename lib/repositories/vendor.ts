@@ -4,6 +4,8 @@ import { DEFAULT_PRODUCT_GRID_DENSITY, type ProductGridDensity } from "@/lib/pro
 import { orderPaymentBadges, type PaymentBadgeMethodName } from "@/lib/payment-badges";
 import type { HoursOverrideRow, WeeklyHoursRow } from "@/lib/footer-hours";
 import { calendarDayToUtcMidnight } from "@/lib/local-datetime";
+import { DEFAULT_LOW_STOCK_THRESHOLD } from "@/lib/low-stock";
+import { DEFAULT_PLATFORM_BRANDING_TERMINOLOGY } from "@/lib/platform-defaults";
 
 /**
  * Re-exported so the app/UI/feature layers can type a prop against the real
@@ -41,6 +43,8 @@ export interface VendorProfile {
   /** Vendor slug — used to derive the order-number prefix (P3b). */
   slug: string;
   name: string;
+  /** Primary canonical host for SEO and indexing (#1591). */
+  canonicalHost: string | null;
   tagline: string | null;
   logoStorageKey: string | null;
   /** #1069 — the square mark's `512.png` key; see `lib/vendor-mark.ts`. */
@@ -96,6 +100,8 @@ export interface VendorProfile {
   showVegetarianLabel: boolean;
   showGlutenFreeLabel: boolean;
   showHmcCertification: boolean;
+  /** #1656 — show the "ask us about allergens" notice on product, basket and checkout pages. */
+  showAllergenNotice: boolean;
   /** #905 — what the store sells, in its own words; the AI prompts' context. `null` = neutral. */
   storeDescription: string | null;
   /**
@@ -171,6 +177,11 @@ export interface VendorProfile {
   paymentBadges: PaymentBadgeMethodName[];
   /** #1023's gate, reused by the footer's Rewards link. */
   loyaltyEnabled: boolean;
+  /**
+   * #1585 — platform branding terminology ("Levelled Up by Merqify"), set from Client Setup.
+   * Defaults to DEFAULT_PLATFORM_BRANDING_TERMINOLOGY when unset or null in database.
+   */
+  platformBrandingTerminology: string;
 }
 
 // Fallbacks = the Aheed defaults already in design-system/tokens/tokens.css, so a
@@ -242,6 +253,7 @@ export async function fetchVendorProfile(
           showVegetarianLabel: true,
           showGlutenFreeLabel: true,
           showHmcCertification: true,
+          showAllergenNotice: true,
           storeDescription: true,
           productGridDensity: true,
           deliveryFeePence: true,
@@ -263,6 +275,7 @@ export async function fetchVendorProfile(
           registeredOffice: true,
           openingHoursNote: true,
           showSecureCheckoutNote: true,
+          platformBrandingTerminology: true,
         },
       },
       location: {
@@ -294,13 +307,21 @@ export async function fetchVendorProfile(
       vendorExpressSchedules: {
         select: { dayOfWeek: true, openTime: true, closeTime: true },
       },
+      domains: {
+        where: { isCanonical: true },
+        select: { host: true },
+        orderBy: { host: "asc" },
+        take: 1,
+      },
     },
   });
 
   const b = vendor?.branding;
+  const canonicalDomain = vendor?.domains?.[0]?.host ?? null;
   return {
     slug: vendor?.slug ?? "",
     name: b?.name ?? vendor?.name ?? DEFAULT_SENDER_NAME,
+    canonicalHost: canonicalDomain,
     tagline: b?.tagline ?? null,
     logoStorageKey: b?.logoStorageKey ?? null,
     markStorageKey: b?.markStorageKey ?? null,
@@ -342,6 +363,7 @@ export async function fetchVendorProfile(
     showVegetarianLabel: vendor?.config?.showVegetarianLabel ?? false,
     showGlutenFreeLabel: vendor?.config?.showGlutenFreeLabel ?? false,
     showHmcCertification: vendor?.config?.showHmcCertification ?? false,
+    showAllergenNotice: vendor?.config?.showAllergenNotice ?? false,
     storeDescription: vendor?.config?.storeDescription ?? null,
     productGridDensity: vendor?.config?.productGridDensity ?? DEFAULT_PRODUCT_GRID_DENSITY,
     deliveryPrefixes: (vendor?.deliveryAreas ?? []).map((a) => a.prefix),
@@ -378,6 +400,8 @@ export async function fetchVendorProfile(
     })),
     paymentBadges: orderPaymentBadges((vendor?.paymentBadges ?? []).map((b) => b.method)),
     loyaltyEnabled: vendor?.config?.loyaltyEnabled ?? false,
+    platformBrandingTerminology:
+      vendor?.config?.platformBrandingTerminology?.trim() || DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
   };
 }
 
@@ -512,6 +536,7 @@ export interface VendorStorefrontConfigInput {
   showVegetarianLabel?: boolean;
   showGlutenFreeLabel?: boolean;
   showHmcCertification?: boolean;
+  showAllergenNotice?: boolean;
   storeDescription?: string | null;
   /**
    * #962 — owned by the product-grid form alone. Same optionality rule: every other form omits it,
@@ -603,6 +628,7 @@ export async function updateVendorStorefrontConfig(
         showVegetarianLabel: data.showVegetarianLabel,
         showGlutenFreeLabel: data.showGlutenFreeLabel,
         showHmcCertification: data.showHmcCertification,
+        showAllergenNotice: data.showAllergenNotice,
         storeDescription: data.storeDescription,
         // #962 — same direct assignment: only the product-grid form supplies it.
         productGridDensity: data.productGridDensity,
@@ -959,4 +985,93 @@ export async function listVendorHosts(
     select: { host: true, isCanonical: true },
     orderBy: { host: "asc" },
   });
+}
+
+/**
+ * #1572 — the one read of the store-wide low-stock default, structural so an interactive
+ * transaction (`tx`), either real client, and the spreadsheet import's narrowed client type can all
+ * pass it. A store with no config row reads the schema default.
+ */
+export interface LowStockDefaultReader {
+  vendorConfig: {
+    findUnique(args: {
+      where: { vendorId: string };
+      select: { lowStockThreshold: true };
+    }): PromiseLike<{ lowStockThreshold: number } | null>;
+  };
+}
+
+export async function readLowStockDefault(
+  db: LowStockDefaultReader,
+  vendorId: string,
+): Promise<number> {
+  const row = await db.vendorConfig.findUnique({
+    where: { vendorId },
+    select: { lowStockThreshold: true },
+  });
+  return row?.lowStockThreshold ?? DEFAULT_LOW_STOCK_THRESHOLD;
+}
+
+/**
+ * #1572 — change the store-wide low-stock default, and move every product still on the OLD default
+ * to the new one, so "the default" means the same thing before and after. A product with its own
+ * number keeps it. One interactive transaction over the WebSocket client: the inventory change is
+ * an `updateMany`, which crashes over `getPrisma()` (#382).
+ *
+ * Returns how many products moved, or null for a store with no config row (nothing written).
+ */
+export async function setLowStockDefault(
+  prismaWs: ReturnType<typeof getPrismaWs>,
+  vendorId: string,
+  value: number,
+): Promise<{ previous: number; moved: number } | null> {
+  return prismaWs.$transaction(async (tx) => {
+    const existing = await tx.vendorConfig.findUnique({
+      where: { vendorId },
+      select: { lowStockThreshold: true },
+    });
+    if (!existing) return null;
+    const previous = existing.lowStockThreshold;
+    if (previous === value) return { previous, moved: 0 };
+    await tx.vendorConfig.update({ where: { vendorId }, data: { lowStockThreshold: value } });
+    const moved = await tx.inventory.updateMany({
+      where: { vendorId, lowStockThreshold: previous },
+      data: { lowStockThreshold: value },
+    });
+    return { previous, moved: moved.count };
+  });
+}
+
+/**
+ * #1585 — the vendor's platform branding terminology ("Levelled Up by Merqify"), set from the
+ * platform admin's Client Setup dashboard. Nullable; null falls back to the default platform branding.
+ */
+export async function updateVendorPlatformBranding(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  platformBrandingTerminology: string | null,
+): Promise<boolean> {
+  const existing = await prisma.vendorConfig.findUnique({
+    where: { vendorId },
+    select: { vendorId: true },
+  });
+  if (!existing) return false;
+  await prisma.vendorConfig.update({
+    where: { vendorId },
+    data: { platformBrandingTerminology: platformBrandingTerminology?.trim() || null },
+  });
+  return true;
+}
+
+/**
+ * #1585 — batch update the platform branding terminology across all client stores in Client Setup.
+ */
+export async function applyPlatformBrandingToAllVendors(
+  prisma: ReturnType<typeof getPrisma>,
+  platformBrandingTerminology: string | null,
+): Promise<number> {
+  const result = await prisma.vendorConfig.updateMany({
+    data: { platformBrandingTerminology: platformBrandingTerminology?.trim() || null },
+  });
+  return result.count;
 }

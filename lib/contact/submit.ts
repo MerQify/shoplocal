@@ -7,7 +7,10 @@ import {
   parseContactFields,
   type ContactFormState,
 } from "@/features/contact/validate-contact";
-import { contactHtml, contactSubject } from "./message";
+import type { EmailBrand } from "@/lib/email/layout/brand";
+import type { CopyOverrides } from "@/lib/email/templates/compose";
+import type { TemplateKey } from "@/lib/email/templates/registry";
+import { acknowledgementEmail, contactHtml, contactSubject } from "./message";
 import { resolveContactRecipient, type RecipientAddress } from "./recipient";
 
 /**
@@ -18,9 +21,12 @@ import { resolveContactRecipient, type RecipientAddress } from "./recipient";
  * The order is fixed (R14): honeypot, validation, rate limit, order ownership, recipient, send.
  * Only a submission that passes validation counts against the rate limit.
  *
- * #1390 R12 — after the send (or the outbox enqueue), a complaint or a message about the shopper's
- * own order alerts the store's staff. Awaited, because a Worker may cancel an unawaited promise once
+ * #1390 R12, widened by #1548 — after the send (or the outbox enqueue), every successful submission
+ * alerts the store's staff, its brief naming the contact type. Awaited, because a Worker may cancel an unawaited promise once
  * the response is sent; a failed alert is logged and never changes what the shopper sees.
+ *
+ * #1552 — then the shopper gets a fixed acknowledgement email (`acknowledgementEmail`), on the same
+ * terms: awaited, and a failure never changes their result.
  */
 
 export interface ContactDeps {
@@ -38,6 +44,12 @@ export interface ContactDeps {
   logError(message: string): void;
   /** #1390 — alert the store's staff. Expected never to reject, but guarded anyway. */
   alert(brief: OrderAlertBrief): Promise<void>;
+  /** #1552 — email the shopper their acknowledgement. Expected never to reject, but guarded. */
+  acknowledge(email: { to: string; subject: string; html: string; text: string }): Promise<void>;
+  /** #1564 — the store's email look; a neutral one when absent. */
+  loadBrand?(): Promise<EmailBrand>;
+  /** #1564 part 2 — the store's saved wording for one template, or null for the defaults. */
+  loadOverride?(key: TemplateKey): Promise<CopyOverrides | null>;
   vendorId: string;
   now(): Date;
 }
@@ -99,8 +111,10 @@ export async function processContactSubmission(
     message: input.message,
     submittedAt: deps.now(),
   };
+  // A branding read that fails costs the look, never the message or the acknowledgement.
+  const brand = deps.loadBrand ? await deps.loadBrand().catch(() => undefined) : undefined;
   const subject = contactSubject(message);
-  const html = contactHtml(message);
+  const html = contactHtml(message, brand);
 
   const result = await deps.send({ to: recipient, subject, html, replyTo: input.email });
   if (result.status === "failed") {
@@ -114,18 +128,33 @@ export async function processContactSubmission(
     await deps.markPending();
   }
 
-  if (input.type === "COMPLAINT" || orderNumber !== null) {
-    try {
-      await deps.alert({
-        source: "contact-form",
-        storeName: deps.storeName,
-        orderNumber,
-        senderName: input.name,
-        subject: input.subject,
-      });
-    } catch {
-      deps.logError(`contact form: order alert failed for vendor ${deps.vendorId}`);
-    }
+  try {
+    await deps.alert({
+      source: "contact-form",
+      storeName: deps.storeName,
+      orderNumber,
+      senderName: input.name,
+      subject: input.subject,
+      contactType: input.type,
+    });
+  } catch {
+    deps.logError(`contact form: order alert failed for vendor ${deps.vendorId}`);
+  }
+
+  try {
+    const key: TemplateKey =
+      input.type === "COMPLAINT" ? "contact.complaint_acknowledgement" : "contact.acknowledgement";
+    const overrides = deps.loadOverride ? await deps.loadOverride(key).catch(() => null) : null;
+    const { subject, html, text } = acknowledgementEmail({
+      storeName: deps.storeName,
+      type: input.type,
+      orderNumber,
+      brand,
+      overrides,
+    });
+    await deps.acknowledge({ to: input.email, subject, html, text });
+  } catch {
+    deps.logError(`contact form: acknowledgement failed for vendor ${deps.vendorId}`);
   }
   return succeeded(input.email);
 }

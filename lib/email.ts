@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import {
   DEFAULT_PLATFORM_NAME,
+  activeRelayDomains,
   getAppEnvironment,
   getEmailEnv,
   getPlatformBrandingEnv,
@@ -9,8 +10,10 @@ import {
 } from "./config";
 import { createCloudflareAdapter } from "./email/cloudflare";
 import { withEnvironmentTag } from "./email/environment-tag";
+import { htmlToText } from "./email/layout/text";
 import { createLogAdapter } from "./email/log";
 import { isRecipientAllowed, resolveSender } from "./email/policy";
+import { createRelayAdapter } from "./email/relay";
 import { createResendAdapter } from "./email/resend";
 import type { EmailAdapter, EmailSendResult, OutgoingEmail, SendEmailBinding } from "./email/types";
 
@@ -68,13 +71,39 @@ function createAdapter(
   }
 }
 
+/**
+ * #1546 — allowlist mode's second chance for a recipient EMAIL_ALLOWED_RECIPIENTS refused: Client
+ * Setup's test email to the signed-in admin, or a mailbox a store saved as a receiving address's
+ * forward-to (so removing the address withdraws it). The Worker cannot edit its own secret, so the
+ * policy reads what a platform admin already saved. Fails closed: a lookup error keeps the skip.
+ * Imported lazily so open mode (production) and every caller that never reaches here load no client.
+ */
+async function isAllowedByClientSetup(params: OutgoingEmail): Promise<boolean> {
+  if (params.recipientIsSignedInAdmin) return true;
+  try {
+    const [{ getPrisma }, { isRegisteredForwardTo }] = await Promise.all([
+      import("./db"),
+      import("./repositories/inbound-address"),
+    ]);
+    return await isRegisteredForwardTo(getPrisma(), params.to);
+  } catch (error) {
+    console.error(
+      `email allowlist lookup failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return false;
+  }
+}
+
 export function getPlatformSenderName(): string {
   return readOptional(getPlatformBrandingEnv)?.PLATFORM_NAME ?? DEFAULT_PLATFORM_NAME;
 }
 
 export function getEmailService(): EmailService {
   return {
-    async send({ to, subject: untagged, html, sender, replyTo: replyToOverride }) {
+    async send(params) {
+      const { to, subject: untagged, html, sender, replyTo: replyToOverride } = params;
+      // #1564 R4 — every email carries a plain-text part; a caller without one gets it derived.
+      const text = params.text?.trim() ? params.text : htmlToText(html);
       // #1409 — first, so the adapter and every log line below see the tagged subject.
       const subject = withEnvironmentTag(untagged, getAppEnvironment());
       let env: EmailEnv;
@@ -91,7 +120,8 @@ export function getEmailService(): EmailService {
           to,
           mode: env.EMAIL_RECIPIENT_MODE,
           allowedRecipients: env.EMAIL_ALLOWED_RECIPIENTS,
-        })
+        }) &&
+        !(await isAllowedByClientSetup(params))
       ) {
         const reason = "recipient is not on EMAIL_ALLOWED_RECIPIENTS (recipient mode is allowlist)";
         console.warn(`email send skipped (${reason}): ${subject}`);
@@ -114,6 +144,7 @@ export function getEmailService(): EmailService {
       const resolved = resolveSender({
         sender,
         verifiedDomains: env.EMAIL_VERIFIED_DOMAINS,
+        relayDomains: activeRelayDomains(env),
         platformFrom: env.EMAIL_FROM ?? "",
         platformName: getPlatformSenderName(),
       });
@@ -121,7 +152,34 @@ export function getEmailService(): EmailService {
       const from = resolved.from;
       const replyTo = replyToOverride?.trim() ? replyToOverride.trim() : resolved.replyTo;
 
-      const result = await adapter.deliver({ from, replyTo, to, subject, html });
+      // #1627 — a store sending as its own domain through the mail relay Worker. A relay failure
+      // falls back to the platform sender with Reply-To the store, so the mail still goes out.
+      if (resolved.via === "relay" && env.EMAIL_RELAY_URL && env.EMAIL_RELAY_TOKEN) {
+        const relay = createRelayAdapter(env.EMAIL_RELAY_URL, env.EMAIL_RELAY_TOKEN, (u, i) =>
+          fetch(u, i),
+        );
+        const relayed = await relay.deliver({ from, replyTo, to, subject, html, text });
+        if (relayed.status === "sent") return relayed;
+        console.error(
+          `email send failed via relay (${relayed.status === "failed" ? relayed.reason : relayed.status}); falling back to the platform sender: ${subject}`,
+        );
+        const fallback = await adapter.deliver({
+          from: { name: from.name, email: env.EMAIL_FROM ?? "" },
+          replyTo: replyToOverride?.trim() ? replyToOverride.trim() : from.email,
+          to,
+          subject,
+          html,
+          text,
+        });
+        if (fallback.status !== "sent") {
+          console.error(
+            `email send failed via ${adapter.name} after relay failure: ${fallback.status === "failed" ? fallback.reason : fallback.status}`,
+          );
+        }
+        return fallback;
+      }
+
+      const result = await adapter.deliver({ from, replyTo, to, subject, html, text });
       if (result.status === "failed") {
         console.error(`email send failed via ${adapter.name}: ${result.reason}`);
       } else if (result.status === "skipped") {

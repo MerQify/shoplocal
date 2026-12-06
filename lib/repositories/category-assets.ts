@@ -130,6 +130,8 @@ export async function createCategoryAsset(
     storageKey: string;
     style: string;
     isSelected?: boolean;
+    /** #1671 — the Merqify Image Hub asset these bytes were copied from. */
+    hubAssetId?: string | null;
   },
 ): Promise<CategoryAssetSummary> {
   const shouldSelect = data.isSelected ?? false;
@@ -155,6 +157,13 @@ export async function createCategoryAsset(
       },
       data: { isSelected: false },
     });
+    if (data.slot.startsWith("brand:")) {
+      const slug = data.slot.slice("brand:".length);
+      await prismaWs.brand.updateMany({
+        where: { vendorId, slug },
+        data: { imageKey: data.storageKey },
+      });
+    }
   }
 
   const asset = await prismaWs.categoryAsset.create({
@@ -165,6 +174,7 @@ export async function createCategoryAsset(
       storageKey: data.storageKey,
       style: data.style,
       isSelected: shouldSelect,
+      hubAssetId: data.hubAssetId ?? null,
     },
     include: {
       category: {
@@ -258,6 +268,12 @@ export async function selectCategoryAsset(
         where: { id: asset.categoryId, vendorId },
         data: { imageKey: asset.storageKey },
       });
+    } else if (asset.slot?.startsWith("brand:")) {
+      const brandSlug = asset.slot.replace("brand:", "");
+      await tx.brand.updateMany({
+        where: { vendorId, slug: brandSlug },
+        data: { imageKey: asset.storageKey },
+      });
     }
 
     return { ok: true, asset: toSummary(updated) };
@@ -294,6 +310,12 @@ export async function deactivateCategoryAsset(
         where: { id: asset.categoryId, vendorId },
         data: { imageKey: null },
       });
+    } else if (asset.slot?.startsWith("brand:")) {
+      const brandSlug = asset.slot.replace("brand:", "");
+      await tx.brand.updateMany({
+        where: { vendorId, slug: brandSlug },
+        data: { imageKey: null },
+      });
     }
 
     return { ok: true, asset: toSummary(updated) };
@@ -309,6 +331,8 @@ export async function deleteCategoryAsset(
   storageKey?: string;
   categoryId?: string | null;
   wasSelected?: boolean;
+  /** #1671 R18 — the hub reference the deleted row carried, for the caller to remove the usage. */
+  hubRef?: { hubAssetId: string; hubUsageId: string | null } | null;
   error?: string;
 }> {
   const asset = await prismaWs.categoryAsset.findFirst({
@@ -361,6 +385,19 @@ export async function deleteCategoryAsset(
         where: { id: nextCandidate.id },
         data: { isSelected: true },
       });
+      if (slot.startsWith("brand:")) {
+        const brandSlug = slot.replace("brand:", "");
+        await prismaWs.brand.updateMany({
+          where: { vendorId, slug: brandSlug },
+          data: { imageKey: nextCandidate.storageKey },
+        });
+      }
+    } else if (slot.startsWith("brand:")) {
+      const brandSlug = slot.replace("brand:", "");
+      await prismaWs.brand.updateMany({
+        where: { vendorId, slug: brandSlug },
+        data: { imageKey: null },
+      });
     }
   }
 
@@ -369,7 +406,26 @@ export async function deleteCategoryAsset(
     storageKey,
     categoryId,
     wasSelected,
+    hubRef: asset.hubAssetId
+      ? { hubAssetId: asset.hubAssetId, hubUsageId: asset.hubUsageId }
+      : null,
   };
+}
+
+/** #1671 R16 — store the hub usage id recorded for a category asset. Vendor-scoped. */
+export async function setCategoryAssetHubUsage(
+  prisma: Db,
+  vendorId: string,
+  assetId: string,
+  hubUsageId: string,
+): Promise<boolean> {
+  const row = await prisma.categoryAsset.findFirst({
+    where: { id: assetId, vendorId },
+    select: { id: true },
+  });
+  if (!row) return false;
+  await prisma.categoryAsset.update({ where: { id: row.id }, data: { hubUsageId } });
+  return true;
 }
 
 /**

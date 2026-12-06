@@ -4,11 +4,16 @@ import { getCurrentVendorIdOrNull } from "@/lib/tenant";
 import {
   listActiveBundles,
   getBundleWithItems,
+  getActiveBundleBySlug,
   listBundlesForAdmin,
   upsertBundle,
   setBundleItems,
   setBundleImage,
+  clearBundleImage,
+  approveBundleImage,
+  listBundlesWithoutImages,
   deleteBundle,
+  type BundleNeedingImage,
   type BundleWithItems,
   type BundleAdminRow,
   type BundleWriteInput,
@@ -43,6 +48,15 @@ export const getBundlesForStorefront = cache(async (): Promise<BundleWithItems[]
   if (!vendorId) return [];
   return listActiveBundles(getPrisma(), vendorId);
 });
+
+/** #1517 — `/bundles/[slug]`'s read: the current vendor's active bundle with that slug. */
+export async function getActiveBundleBySlugForStorefront(
+  slug: string,
+): Promise<BundleWithItems | null> {
+  const vendorId = await getCurrentVendorIdOrNull();
+  if (!vendorId) return null;
+  return getActiveBundleBySlug(getPrisma(), vendorId, slug);
+}
 
 /** The add-to-cart action's read. `vendorId` resolved here, bundle id stays untrusted. */
 export async function getBundleForCurrentVendor(bundleId: string): Promise<BundleWithItems | null> {
@@ -98,7 +112,32 @@ export function saveBundleImageForVendor(
   bundleId: string,
   imageKey: string,
   altText: string,
+  needsReview = false,
 ): Promise<BundleWriteResult> {
   // getPrismaWs(), not getPrisma(): same reason as saveBundleForVendor above (#382).
-  return setBundleImage(getPrismaWs(), vendorId, bundleId, imageKey, altText);
+  return setBundleImage(getPrismaWs(), vendorId, bundleId, imageKey, altText, needsReview);
+}
+
+/** #1535 — `removeBundleImage`. updateMany, so the WebSocket client (#382). */
+export function clearBundleImageForVendor(
+  vendorId: string,
+  bundleId: string,
+): Promise<BundleWriteResult> {
+  return clearBundleImage(getPrismaWs(), vendorId, bundleId);
+}
+
+/** #1535 — `approveBundleImage`. updateMany, so the WebSocket client (#382). */
+export function approveBundleImageForVendor(
+  vendorId: string,
+  bundleId: string,
+): Promise<BundleWriteResult> {
+  return approveBundleImage(getPrismaWs(), vendorId, bundleId);
+}
+
+/** #1535 — the "Fill missing bundle photos" batch. */
+export function listBundlesWithoutImagesForVendor(
+  vendorId: string,
+  limit: number,
+): Promise<BundleNeedingImage[]> {
+  return listBundlesWithoutImages(getPrisma(), vendorId, limit);
 }

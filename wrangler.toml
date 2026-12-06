@@ -15,8 +15,12 @@ compatibility_flags = ["nodejs_compat"]
 # what proves this account is not on the free plan's hard 10ms cap; paid Workers
 # allow up to 30000ms, so 300 is still conservative. Raising the ceiling does not
 # raise the bill on its own — Workers bills CPU actually used, not the limit.
+# 2026-11-15 (#1621): 300 -> 30000, the Workers Paid standard. 300 had become the
+# trip again as the bundle grew: AFC staging served 503/524 at random, and
+# `wrangler tail` showed `exceededCpu` "Worker exceeded CPU time limit" on /checkout
+# and /categories (16:22Z). Every [env.*] inherits this block, production included.
 [limits]
-cpu_ms = 300
+cpu_ms = 30000
 
 # P7d (#218) — Workers Logs. Until this block existed there was no way to take a
 # server-side latency measurement at all, while specs/mission.md sets API p95 < 400ms as a
@@ -87,11 +91,11 @@ UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
 PLATFORM_NAME = "Merqify"
 PLATFORM_TAGLINE = "Your Merchandise, Digitised Quickly"
 # #1217 — the platform sender every provider uses when a vendor's own domain is not yet verified.
-# EMAIL_RECIPIENT_MODE is deliberately NOT set here: unset means allowlist, so staging only mails
-# EMAIL_ALLOWED_RECIPIENTS. EMAIL_VERIFIED_DOMAINS and EMAIL_ALLOWED_RECIPIENTS are set with
-# `wrangler secret put` (not here) so onboarding a domain or a tester needs no commit or deploy,
-# and secrets survive `wrangler deploy` where dashboard vars do not.
 EMAIL_FROM = "no-reply@merqify.com"
+# EMAIL_RECIPIENT_MODE is deliberately UNSET on staging (owner, 2026-11-10, #1482; reverses #1459):
+# unset means allowlist, so staging only ever mails the EMAIL_ALLOWED_RECIPIENTS secret and can never
+# reach a real customer by accident. Only the production envs set "open"
+# (tests/staging-email-allowlist.test.ts).
 # #1399 — the platform default inbox, prefilled as Forward to in Client Setup. A business group
 # inbox, not a personal address, so committed config. The inbound Worker's INBOUND_FALLBACK_FORWARD
 # secret names the same inbox by convention; it must be a verified Email Routing destination.
@@ -115,6 +119,17 @@ custom_domain = true
 [[env.production.routes]]
 pattern = "srimart.merqify.com"
 custom_domain = true
+
+# #1482 phase B — the Cloudflare for SaaS FALLBACK ORIGIN: every custom hostname that names no origin
+# of its own (merqify.com → SSL/TLS → Custom Hostnames, Origin server left as default) reaches this
+# Worker. It belongs here because this Worker holds several vendors: an unmatched host resolves to no
+# vendor (lib/tenant.ts) and is sent to /coming-soon, so the fallback can never show one client's
+# store under another client's hostname. Never route it to a single-vendor cell (afc-*), where every
+# unmatched host resolves to that cell's one vendor — tests/worker-routes.test.ts enforces both.
+# Not a vendor host: scripts/verify-worker-routes.ts skips it (SAAS_ORIGIN_HOSTS).
+[[env.production.routes]]
+pattern = "fallback.merqify.com/*"
+zone_name = "merqify.com"
 
 [[env.production.r2_buckets]]
 binding = "IMAGES"
@@ -151,5 +166,98 @@ APP_ENV = "production"
 [[env.production.send_email]]
 name = "EMAIL"
 
+# ---- Aheed Food Centre Dedicated Cell (Staging) -------------------------
+# #1331 — Dedicated cell for Aheed Food Centre at staging.aheedfoodcentre.co.uk
+[env.afc-staging]
+name = "afc-store-staging"
+
+[[env.afc-staging.routes]]
+pattern = "staging.aheedfoodcentre.co.uk/*"
+zone_name = "merqify.com"
+
+# #1482 — this Worker's own ORIGIN for Cloudflare for SaaS. The custom hostname
+# staging.aheedfoodcentre.co.uk (merqify.com zone → SSL/TLS → Custom Hostnames) must name this as its
+# Origin server and Origin SNI. Its origin had been aheed-staging.merqify.com — the PLATFORM staging
+# Worker's custom domain — so staging traffic reached the platform Worker (platform DB, platform
+# Google client) whenever no route above intercepted it, as on 2026-11-10. A custom domain cannot be
+# taken by another Worker, so this pins the hostname to the AFC Worker. Not a vendor host: no
+# VendorDomain row; scripts/verify-worker-routes.ts skips it (SAAS_ORIGIN_HOSTS).
+[[env.afc-staging.routes]]
+pattern = "afc-staging-origin.merqify.com"
+custom_domain = true
+
+# #1503 — no R2 binding for this cell. The app writes images through the S3 API (lib/storage, S3_* secrets)
+# to the cell's bucket in the CLIENT's own Cloudflare account, served from images-staging.aheedfoodcentre.co.uk.
+# The IMAGES binding that stood here named a same-named, EMPTY bucket in the Merqify account; no code read it.
+
+# #1491 — the AFC cell's OWN namespace (afc-jobs-staging). It had reused the platform staging id, so the
+# two cells overwrote each other's job markers and warm-up schedule. Same id in both wrangler.toml files.
+[[env.afc-staging.kv_namespaces]]
+binding = "JOB_SIGNALS"
+id = "9b5c84f21e294e1ca00b78bb1af62328"
+
+[env.afc-staging.vars]
+UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
+PLATFORM_NAME = "Aheed Food Centre"
+PLATFORM_TAGLINE = "Independent Quality Groceries"
+EMAIL_FROM = "no-reply@merqify.com"
+# #1627 — store mail as @aheedfoodcentre.co.uk via workers/mail-relay (Aheed Food Centre account).
+# Active only once the EMAIL_RELAY_TOKEN Worker secret is also set.
+EMAIL_RELAY_URL = "https://afc-mail-relay.aheed-food-centre-f85.workers.dev"
+EMAIL_RELAY_DOMAINS = "aheedfoodcentre.co.uk"
+# EMAIL_RECIPIENT_MODE deliberately unset: allowlist (see [env.staging.vars], #1482).
+INBOUND_DEFAULT_FORWARD = "info-afc@googlegroups.com"
+APP_ENV = "staging"
+
+[[env.afc-staging.send_email]]
+name = "EMAIL"
+
+# ---- Aheed Food Centre Dedicated Cell (Production) ----------------------
+# #1331 — Dedicated cell for Aheed Food Centre at www.aheedfoodcentre.co.uk
+[env.afc-production]
+name = "afc-store-production"
+
+[[env.afc-production.routes]]
+pattern = "www.aheedfoodcentre.co.uk/*"
+zone_name = "merqify.com"
+
+# #1482 — production's counterpart of afc-staging-origin.merqify.com: this Worker's own ORIGIN for
+# Cloudflare for SaaS. The www.aheedfoodcentre.co.uk custom hostname names it as Origin server and Origin
+# SNI, and the Aheed zone's www CNAME points at it (both confirmed 2026-11-11). Not a vendor host: no
+# VendorDomain row; scripts/verify-worker-routes.ts skips it (SAAS_ORIGIN_HOSTS).
+#
+# This Worker deliberately does NOT route fallback.merqify.com/* (removed 2026-11-11). The SaaS fallback
+# origin serves every custom hostname that names no origin of its own, and this cell holds exactly one
+# vendor, so lib/tenant.ts resolves ANY unmatched host to Aheed: another client's hostname on the
+# fallback would have shown Aheed's store. The fallback belongs to the multi-vendor platform Worker,
+# where an unmatched host resolves to no vendor and gets /coming-soon ([env.production], phase B).
+[[env.afc-production.routes]]
+pattern = "afc-origin.merqify.com"
+custom_domain = true
+
+# #1503 — no R2 binding for this cell; see afc-staging above. Images live in afc-images-production in the
+# CLIENT's own Cloudflare account, written through S3_* and served from images.aheedfoodcentre.co.uk.
+
+# #1491 — the AFC cell's OWN namespace (afc-jobs-production); see afc-staging above.
+[[env.afc-production.kv_namespaces]]
+binding = "JOB_SIGNALS"
+id = "21b5000fa6c34de09e644599d3d103f7"
+
+[env.afc-production.vars]
+UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
+SEO_INDEXABLE = "true"
+PLATFORM_NAME = "Aheed Food Centre"
+PLATFORM_TAGLINE = "Independent Quality Groceries"
+EMAIL_FROM = "no-reply@merqify.com"
+# #1627 — see [env.afc-staging.vars].
+EMAIL_RELAY_URL = "https://afc-mail-relay.aheed-food-centre-f85.workers.dev"
+EMAIL_RELAY_DOMAINS = "aheedfoodcentre.co.uk"
+EMAIL_RECIPIENT_MODE = "open"
+INBOUND_DEFAULT_FORWARD = "info-afc@googlegroups.com"
+APP_ENV = "production"
+
+[[env.afc-production.send_email]]
+name = "EMAIL"
+
 # NOTE: secrets (DATABASE_URL, UK_LOCATION_REF_DATABASE_URL, S3_*, STRIPE_*, BETTER_AUTH_SECRET)
-# are NOT set here. Add them per environment with:  wrangler secret put NAME --env staging|production
+# are NOT set here. Add them per environment with:  wrangler secret put NAME --env <env>

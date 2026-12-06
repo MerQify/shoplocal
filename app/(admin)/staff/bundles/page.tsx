@@ -7,6 +7,7 @@ import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
 import { IconMedallion } from "@/components/icons/IconMedallion";
+import { BackfillBundleImagesButton } from "@/components/staff/BackfillBundleImagesButton";
 
 // Reads the session and this vendor's bundles — must render per-request.
 export const dynamic = "force-dynamic";
@@ -35,23 +36,42 @@ export default async function StaffBundlesPage() {
   }
 
   const bundles = await listBundlesForVendor(auth.vendorId);
+  const missingCount = bundles.filter((bundle) => !bundle.hasImage).length;
+  // #1535 — AI generation is paid and its route is admin-only, so staff do not see the button.
+  const canGenerate = auth.via !== "STAFF";
 
   return (
     <PageContainer width="wide">
       <div className="mb-1 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-primary">Bundles</h1>
-        <Link
-          href="/staff/bundles/new"
-          className="flex items-center gap-1.5 rounded-xl bg-action px-3 py-2 text-xs font-bold text-white"
-        >
-          <Icon name="plus" className="h-4 w-4" />
-          New bundle
-        </Link>
+        <div className="flex items-center gap-2">
+          <a
+            href="/api/staff/bundles/export"
+            download
+            className="flex items-center gap-1.5 rounded-xl border border-black/10 bg-white px-3 py-2 text-xs font-semibold text-primary hover:bg-black/5"
+          >
+            <Icon name="download" className="h-4 w-4" />
+            Export CSV
+          </a>
+          <Link
+            href="/staff/bundles/new"
+            className="flex items-center gap-1.5 rounded-xl bg-action px-3 py-2 text-xs font-bold text-white"
+          >
+            <Icon name="plus" className="h-4 w-4" />
+            New bundle
+          </Link>
+        </div>
       </div>
       <p className="mb-6 text-sm text-primary-muted">
         A named group of products shoppers can add in one tap. The price is added up from the
         products&apos; live prices, so there is nothing to keep in step by hand.
       </p>
+
+      {canGenerate && bundles.length > 0 && (
+        <div className="mb-6">
+          <BackfillBundleImagesButton missingCount={missingCount} />
+        </div>
+      )}
 
       {bundles.length === 0 ? (
         <div className="rounded-2xl border border-black/10 bg-surface-muted p-8 text-center">
@@ -74,6 +94,10 @@ export default async function StaffBundlesPage() {
                   </Link>
                   <p className="text-xs text-primary-muted">
                     {bundle.itemCount} {bundle.itemCount === 1 ? "product" : "products"}
+                    {!bundle.hasImage && " · No photo"}
+                    {bundle.imageNeedsReview && (
+                      <span className="font-semibold text-accent"> · Photo needs review</span>
+                    )}
                   </p>
                 </div>
                 <span

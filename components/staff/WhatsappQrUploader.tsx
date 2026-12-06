@@ -6,36 +6,9 @@ import {
   removeWhatsappQr,
   requestWhatsappQrUpload,
 } from "@/features/admin/storefront";
-import {
-  IMAGE_CONTENT_TYPE,
-  IMAGE_QUALITY,
-  MAX_IMAGE_EDGE_PX,
-  fitWithinEdge,
-} from "@/lib/product-image";
+import { IMAGE_CONTENT_TYPE, STORAGE_CACHE_CONTROL_IMMUTABLE } from "@/lib/product-image";
+import { convertToWebp } from "@/lib/webp-convert";
 import { Icon } from "@/components/icons/Icon";
-
-async function toWebp(file: File): Promise<Blob> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  try {
-    const { width, height } = fitWithinEdge(bitmap.width, bitmap.height, MAX_IMAGE_EDGE_PX);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("This browser can't process images.");
-    context.drawImage(bitmap, 0, 0, width, height);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, IMAGE_CONTENT_TYPE, IMAGE_QUALITY),
-    );
-    if (!blob) throw new Error("This browser can't produce WebP images.");
-    return blob;
-  } finally {
-    bitmap.close();
-  }
-}
 
 /**
  * #1233 — upload, replace, or remove the vendor's WhatsApp group QR code image on `/staff/storefront`.
@@ -62,7 +35,7 @@ export function WhatsappQrUploader({ currentQrUrl }: { currentQrUrl: string | nu
     startTransition(async () => {
       let blob: Blob;
       try {
-        blob = await toWebp(file);
+        blob = await convertToWebp(file);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "That image couldn't be read.");
         return;
@@ -78,7 +51,10 @@ export function WhatsappQrUploader({ currentQrUrl }: { currentQrUrl: string | nu
       try {
         put = await fetch(ticket.value.url, {
           method: "PUT",
-          headers: { "Content-Type": IMAGE_CONTENT_TYPE },
+          headers: {
+            "Content-Type": IMAGE_CONTENT_TYPE,
+            "cache-control": STORAGE_CACHE_CONTROL_IMMUTABLE,
+          },
           body: blob,
         });
       } catch (cause) {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireVendorRole } from "@/lib/auth-rbac";
 import {
   getEmailSectionData,
+  getBrandingSectionData,
   listClientSetupVendors,
   toClientSetupFacts,
 } from "@/lib/client-setup-service";
@@ -19,12 +20,18 @@ import {
   type SectionStatus,
 } from "@/lib/client-setup/sections";
 import { groupAddressesByForwardTo } from "@/lib/client-setup/inbound-groups";
-import { DESTINATIONS_UNAVAILABLE_SHORT } from "@/lib/client-setup/destination-copy";
+import {
+  ALLOWLIST_FORWARD_NOTE,
+  DESTINATIONS_UNAVAILABLE_SHORT,
+} from "@/lib/client-setup/destination-copy";
+import { TELEGRAM_QUICK_LINKS } from "@/lib/client-setup/telegram-links";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { Icon } from "@/components/icons/Icon";
 import {
+  AddDestinationAddressForm,
   AddInboundAddressForm,
+  InboundAddressRow,
   RemoveInboundAddressButton,
   SenderForm,
   TestEmailButton,
@@ -34,6 +41,7 @@ import {
   RemoveOrderAlertRecipientButton,
   TestOrderAlertButton,
 } from "@/components/staff/client-setup/OrderAlertForms";
+import { PlatformBrandingForm } from "@/components/staff/client-setup/PlatformBrandingForm";
 
 export const dynamic = "force-dynamic";
 
@@ -160,9 +168,10 @@ async function ClientSetupSections({
   vendorId: string;
   adminEmail: string;
 }) {
-  const [email, alertRecipients] = await Promise.all([
+  const [email, alertRecipients, branding] = await Promise.all([
     getEmailSectionData(vendorId),
     listOrderAlertRecipientsForVendor(vendorId),
+    getBrandingSectionData(vendorId),
   ]);
   const facts = toClientSetupFacts(email);
   const botTokenSet = isTelegramBotTokenSet();
@@ -262,7 +271,11 @@ async function ClientSetupSections({
                   <dt className="text-primary-muted">Store domain</dt>
                   <dd className="font-semibold">
                     {email.senderDomain || "None"}{" "}
-                    {email.senderDomainVerified ? "(verified)" : "(not verified)"}
+                    {email.senderDomainViaRelay
+                      ? "(verified, via relay)"
+                      : email.senderDomainVerified
+                        ? "(verified)"
+                        : "(not verified)"}
                   </dd>
                   <dt className="text-primary-muted">Mail goes out as</dt>
                   <dd className="font-semibold" data-effective-from>
@@ -302,6 +315,11 @@ async function ClientSetupSections({
               </Card>
 
               <Card title="Receiving addresses">
+                {email.platform.recipientMode === "allowlist" && (
+                  <p className="mb-3 text-xs text-primary-muted" data-allowlist-forward-note>
+                    {ALLOWLIST_FORWARD_NOTE}
+                  </p>
+                )}
                 {email.addresses.length === 0 ? (
                   <p className="mb-3 text-sm text-primary-muted">No receiving addresses yet.</p>
                 ) : (
@@ -323,18 +341,12 @@ async function ClientSetupSections({
                         </p>
                         <ul className="divide-y divide-slate-100">
                           {group.addresses.map((a) => (
-                            <li
+                            <InboundAddressRow
                               key={a.id}
-                              className="flex flex-wrap items-center justify-between gap-2 py-2"
-                            >
-                              <span className="min-w-0">
-                                <span className="font-semibold">{a.address}</span>
-                                <span className="ml-2 text-xs text-primary-muted">
-                                  {a.purpose === "ORDERS" ? "Orders" : "Support"}
-                                </span>
-                              </span>
-                              <RemoveInboundAddressButton vendorId={vendorId} id={a.id} />
-                            </li>
+                              vendorId={vendorId}
+                              address={a}
+                              destinations={email.destinations}
+                            />
                           ))}
                         </ul>
                       </li>
@@ -346,6 +358,10 @@ async function ClientSetupSections({
                   defaultForward={email.platform.defaultForward}
                   destinations={email.destinations}
                 />
+              </Card>
+
+              <Card title="Verify team mailbox">
+                <AddDestinationAddressForm />
               </Card>
 
               <Card title="Test email">
@@ -396,6 +412,40 @@ async function ClientSetupSections({
                   </ul>
                 )}
                 <AddOrderAlertRecipientForm vendorId={vendorId} />
+
+                {/* Quick links for setting up Telegram alerts; "Shareable" ones can go to the client. */}
+                <div className="mt-5 border-t border-slate-100 pt-4" data-telegram-quick-links>
+                  <p className="mb-2 text-xs font-semibold uppercase text-primary-muted">
+                    Telegram quick links
+                  </p>
+                  <ul className="space-y-2 text-sm">
+                    {TELEGRAM_QUICK_LINKS.map((link) => {
+                      const external = link.href.startsWith("https://");
+                      return (
+                        <li key={link.href}>
+                          <a
+                            href={link.href}
+                            {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                            className="inline-flex items-center gap-1 font-semibold text-action underline"
+                          >
+                            {link.label}
+                            {external ? <Icon name="external-link" className="h-3 w-3" /> : null}
+                          </a>
+                          {link.shareable ? (
+                            <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary-muted">
+                              Shareable
+                            </span>
+                          ) : null}
+                          <span className="block text-xs text-primary-muted">{link.hint}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-3 text-xs text-primary-muted">
+                    Never share the bot token or a getUpdates address: it contains the token, and
+                    anyone holding it can post as the bot.
+                  </p>
+                </div>
               </Card>
 
               <div className="lg:col-span-2">
@@ -428,6 +478,17 @@ async function ClientSetupSections({
                   >
                     Cloudflare&apos;s limits page <Icon name="external-link" className="h-3 w-3" />
                   </a>
+                </Card>
+              </div>
+
+              <div className="lg:col-span-2">
+                <Card title="Platform Branding & Ecosystem Identity">
+                  <PlatformBrandingForm
+                    vendorId={vendorId}
+                    currentTerminology={branding.platformBrandingTerminology}
+                    customTerminology={branding.customTerminology}
+                    defaultTerminology={branding.defaultTerminology}
+                  />
                 </Card>
               </div>
             </div>

@@ -203,6 +203,21 @@ Separately, `deploy-staging.yml` (on push to `staging`) and `deploy-production.y
 and `wrangler deploy`. These are the only places a migration actually reaches a shared database in
 the normal flow — CI applies migrations, not a developer's machine, not the Worker at request time.
 
+**Scheduled workflows that touch production data** run on GitHub Actions, because the OpenNext
+Worker exports no `scheduled` handler. Each does nothing until it is on `main`:
+
+- `image-hub-sync.yml` (`#1705`), cron `17 2 * * *` (02:17 UTC), plus a manual dispatch with
+  `cell`, `limit` and `dry_run`. For the `afc` and `merqify` production cells it runs
+  `scripts/import-images-to-hub.ts --apply`. That copies every product and category image without
+  a hub record into the Merqify Image Hub. The job goes red when any import, storage read or usage
+  record fails, or when a GitHub secret it needs is missing (the missing secret is named in the
+  log). Secrets and its sanity check: `env-setup.md`, "Nightly Image Hub sync".
+- `fill-product-images.yml` (`#518`), cron `0 3 * * *`, fills a small batch of placeholder-only
+  products on Merqify production.
+
+GitHub starts scheduled runs late, often by hours (`fill-product-images.yml`'s 03:00 ran at about
+11:00 UTC on 2026-11-18..20). Read a run's actual start time; never assume the cron time.
+
 ---
 
 ## Global cross-cutting gotchas
@@ -1081,7 +1096,13 @@ field and the GitHub milestone already carry phase information (`#546`).
 - `feature/<slug>` → PR into **`staging`** (auto-deploys to `staging.aheedfoodcentre.nocaped.com`).
 - **`staging` → `main`** via PR, deploying to `aheedfoodcentre.nocaped.com`. Never push directly to
   `main`/`staging`.
-- **THIS REPOSITORY IS PUBLIC** — `gh api repos/sriahead/aheed-online-store --jq .visibility`
+- **The repository lives at `MerQify/shoplocal`** (the MerQify GitHub organisation), transferred on
+  2026-11-27 (#1771). The old names `sriahead/merqify` and `sriahead/aheed-online-store` redirect
+  to it, as `sriahead/merqify-image-hub` does to `MerQify/image-hub`. **Never create a repository
+  under any of those old names** — that silently ends the redirect, and every old link, clone and
+  remote breaks. Older specs and change-log rows keep the old names on purpose. The delivery board
+  (Project #2) did not move: board commands keep `--owner sriahead`.
+- **THIS REPOSITORY IS PUBLIC** — `gh api repos/MerQify/shoplocal --jq .visibility`
   returns `"public"`, confirmed 2026-09-07 (#644). That matters because this section spent weeks
   asserting a **private-repo, free-plan** limitation as a current constraint on what protection is
   available here, and it is not one: the paid-plan restriction on required reviewers applies to
@@ -1091,11 +1112,15 @@ field and the GitHub milestone already carry phase information (`#546`).
   `.visibility`.
 - **Partially closed gap — a PR can no longer be merged with red checks, but the branch strategy is
   still not fully enforced.** Two separate controls; the second is now in place:
-  1. **No environment approval gate.** Required reviewers were rejected with a 422 when this repo
-     was private. It is public now, so this is likely available — but it was **deliberately not
-     adopted** at #644: as sole maintainer the user would be approving their own deploys, which
-     adds a click and no independent check. `environment: production` in `deploy-production.yml`
-     selects that environment's secret set and nothing more. Revisit if a second maintainer joins.
+  1. **Production deploys have an approval gate (6 Dec 2026).** At #644 it was deliberately not
+     adopted: as sole maintainer the user would only approve their own deploys. With Aheed Food
+     Centre live and launching on 10 Dec 2026, the owner approved it as a deliberate stop against
+     an accidental release: any merge to `main` deploys both cells. `deploy-production.yml` has a
+     `release-approval` job on the `production-release` environment (required reviewers sriahead
+     and merqifyhub, self-review allowed, deploys from `main` only). `deploy` and `deploy-afc`
+     need it; rejecting it skips both. `environment: production` still only selects the secret
+     set, so the nightly jobs that share it are not gated. To remove the gate, drop the job and
+     its `needs`, then delete the environment.
   2. **Required status checks ARE now configured on both branches** (#644, 2026-09-07), closing the
      half of #472 that mattered most. Each ruleset carries a `required_status_checks` rule naming
      exactly three contexts — **`docs-gates`, `quality / kms`, `quality / quality`** — with
@@ -1110,11 +1135,11 @@ field and the GitHub milestone already carry phase information (`#546`).
      Note **both branches ARE covered by repository
      rulesets**, and this line said "No branch protection at all, on either branch" until
      2026-09-02 (#537). **The check it cited cannot see rulesets.**
-     `gh api repos/sriahead/aheed-online-store/branches/main/protection` queries *classic* branch
+     `gh api repos/MerQify/shoplocal/branches/main/protection` queries *classic* branch
      protection and returns **`404 Branch not protected`** whether or not a ruleset is active, so
      P9.2's verification was structurally incapable of finding the thing it concluded was absent.
-     **Use `gh api repos/sriahead/aheed-online-store/rulesets` instead** (add `/<id>` for the
-     rules), and **`gh api repos/sriahead/aheed-online-store/rules/branches/<branch>` to ask what
+     **Use `gh api repos/MerQify/shoplocal/rulesets` instead** (add `/<id>` for the
+     rules), and **`gh api repos/MerQify/shoplocal/rules/branches/<branch>` to ask what
      actually applies to a branch** — that second endpoint is the one that catches a ruleset
      created successfully with a ref condition matching nothing, which a reading of the
      declaration alone cannot.

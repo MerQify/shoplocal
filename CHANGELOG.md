@@ -6,7 +6,1133 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
+  `release-approval` job on the `production-release` environment (required reviewers: sriahead,
+  merqifyhub; deploys from `main` only). Both `deploy` and `deploy-afc` wait for it, so a merge
+  to `main` no longer reaches the platform or the Aheed cell until someone approves the run.
+  Rejecting the job skips both deploys. The nightly jobs keep the `production` environment and are
+  not gated. Workflow-only; no application change.
+
+- **Tests: the assistant-launcher test no longer times out locally (#1796).** It loads the
+  help assistant's code before it starts, so its 5-second limit measures opening and closing
+  the assistant rather than vitest's first compile of that code. Test-only. Spec:
+  `specs/2026-11-30-assistant-launcher-test-warmup/`.
+
+- **Docs: roadmap change-log rows for `#1123`** and its promotion (PR #1794), so `sdd:audit` stays
+  clean, and the post-ship sanity check in `env-setup.md`.
+
+- **Reference database: the monthly sync refuses a read-only write target (#1123).**
+  - `.github/workflows/sync-reference-data.yml` now runs
+    `scripts/check-reference-write-target.ts` before it migrates or imports. It stops the run with
+    a clear message when `UK_LOCATION_REF_DIRECT_URL` is a `-pooler` host or names a read replica.
+    Before this, a replica passed every month in which neither dataset changed, because the sync
+    then writes nothing, and would have failed only when real data arrived.
+  - `scripts/verify-reference-coverage.ts` checks the direct URL (what the sync writes) and the
+    pooled URL (what the live site reads) separately, each labelled `primary` or `replica`.
+    Before, it checked only the direct one.
+  - The deploy workflows' "Generate Prisma clients" steps no longer read
+    `secrets.UK_LOCATION_REF_DATABASE_URL`, which exists in no GitHub environment and was blank.
+    They pass the direct secret for both, as the sync workflow does. No build change.
+  - `env-setup.md` documents the guard and the new non-production reference branch
+    `stagin-dev`, which `.env`, `.dev.vars` and `secrets/merqify-staging.vars` now use.
+  - Spec: `specs/2026-11-30-reference-write-guard/`.
+
+- **Docs: roadmap change-log rows for `#1786` and `#1788`** and their promotion (PR #1791), so
+  `sdd:audit` stays clean, and a post-ship sanity check in the staff guide's Catalogue section.
+
+- **Staff products: filters open in a window, and the table uses the full width (#1788).**
+  - The left filter sidebar and its "Show filter sidebar — Filters hidden to maximise table space"
+    bar are gone from `/staff/products`. A **Filters** button in the Quick views row, with the count
+    of filters on, opens the same filter form in a window like the image quick view: **Apply
+    filters**, **Cancel** or Escape, and **Clear all**. Nothing else about filtering, links or
+    paging changes.
+  - A line beside the button lists what is applied, by name ("Category: Rice & Grains · Search:
+    “rice”"), with **Clear all**.
+  - The thumbnail column header now reads **Image**.
+  - The `staff_products_filters_collapsed` browser preference is no longer used.
+  - **Phones:** the page no longer lays out wider than the screen. A screen-reader label inside
+    the table was anchored outside its scroll box and stretched a 390 px phone to 932 px, so the
+    Filters window and the image quick view opened off-screen. Those windows (and the bulk
+    confirm and price windows) now open as a bottom sheet sized to the visible screen, the page
+    behind stops scrolling, and the bulk bar wraps.
+  - Spec: `specs/2026-11-29-staff-products-filters-modal/`.
+
+- **Staff products: photo review, bulk prices, and a check before every bulk change (#1786).**
+  - **Photo column and quick view.** Each row on `/staff/products` shows its main photo, or "No
+    photo", with a "Needs review" strip on unchecked ones. Clicking it opens the photo large. From
+    there staff can:
+    - **Approve** the photo;
+    - **choose another from the library**;
+    - **generate one with AI**. Only a store admin can press "Use this image"; a staff account's
+      picture waits in the library for approval.
+  - **"Image needs review" quick view** lists the photos still to check, such as the AI images
+    added on 2026-11-29.
+  - **Change prices** for the ticked items or for every item matching the filters, up to 2,000.
+    The price can be set, raised or lowered by an amount in £, or raised or lowered by a percentage
+    rounded to the penny.
+    - A preview shows every current → new price before anything is saved.
+    - It warns about items on offer, in a multibuy, a promotion or a bundle. It says "offer ends"
+      where the was-price will be removed, and "no longer a saving" for a multibuy.
+    - Items that would reach £0 are skipped.
+    - Nothing is saved if a price changed after the preview.
+    - The unit price for sorting is recomputed from the new price.
+  - **Every sticky-bar change now asks first.** Stock counts, the low-stock alert, and labels and
+    visibility show each product's current → new value before Apply. Cancel changes nothing.
+
+- **Image prompts: "Baby Chicken" no longer blocked by the safety filter (#1783).** The rewording
+  kept the word "baby" ("fresh raw dressed whole baby poultry"), which the 8007 filter refuses.
+  "Baby" before meat or poultry now becomes "small"; baby corn, spinach and potatoes keep it. When
+  the filter still refuses, staff see a plain message instead of the API's JSON body.
+  - **Category fallback.** If the product's own wording is refused, product generation retries
+    with a prompt for its category and no product name ("food photography of Chicken products"),
+    so the product still gets a representative photo.
+
+- **Image prompts: the gaps left by #1777 and #1779 are closed (#1781).**
+  - **No more "no food" on food.** Products that the keyword lists missed, such as dal, ghee,
+    plantain, tahini and Weetabix, fell into a "general" bucket whose guardrails said "no food".
+    The food vocabulary now covers those staples. Anything still unplaced gets new
+    `GENERAL_PROMPT_GUARDRAILS`, which never say "no food".
+  - **Bundles and banners get the same treatment as products.** Bundle names and every item name,
+    and banner subjects and headlines, are reworded for the safety filter. Their guardrails follow
+    what is pictured, so "Medium Chicken" no longer reaches the model raw, and electronics bundles
+    are not called "appetising".
+  - **Heads are allowed where the goods have one** (lamb head, whole fish). A dressed whole chicken
+    is still pictured without one.
+  - **More rewording, and safer rewording.**
+    - **Added:** chicken wings, legs, feet and offal; whole birds and bird-only names (quail, duck,
+      poussin, turkey…); goat → goat meat.
+    - **Fixed:** sweetcorn niblets, moringa drumsticks and fruit or prawn cocktail are no longer
+      turned into poultry or a "party".
+    - **Idempotent:** the rewording is now idempotent; it used to rewrite its own drumsticks
+      output.
+  - **The 8007 retry** now runs only when rewording changes the prompt, and never sends a doubled
+    prompt.
+
+- **Domain-specific commercial photography prompts and anti-live-animal guardrails (#1779).**
+  - **Commercial Photography Steering (`detectPhotographyDomain`):** Added domain detection in `lib/ai-image-prompts.ts` classifying products into Food/Grocery (`"Commercial food photography of..."`), Electronics/Tech (`"Commercial electronic goods photography of..."`), Household/Cleaning (`"Commercial household goods photography of..."`), Health/Beauty (`"Commercial health and beauty product photography of..."`), and General Studio (`"Commercial studio product photography of..."`) based on category name, product description, and product name.
+  - **Culinary Dressed Cut Sanitization:** Refined `sanitizePromptForSafety` to convert butchery terms to explicit dressed cuts ready to cook (e.g., `baby chicken` -> `fresh raw dressed whole baby poultry ready to cook`, `chicken breasts` -> `fresh raw poultry fillets ready to cook`), eliminating trigger phrases like `"cornish game hens"` and `"on butcher block"` that caused diffusion models to render live farm birds standing on chopping boards.
+  - **Strict Negative Exclusions:** Appended domain-specific guardrails to all product studio prompts (`FOOD_PROMPT_GUARDRAILS` / `NON_FOOD_PROMPT_GUARDRAILS`) explicitly enforcing `"No live animals, strictly no living birds, no feathers, no heads, no people, no hands"` and restricting food imagery to goods ready to cook or in retail packaging.
+  - **Pipeline and Script Updates:** Extended `PipelineOptions` in `lib/product-image-pipeline.ts` to accept `categoryName` and `description`, and updated `scripts/generate-product-images-ai.ts` to pass category and description to `buildProductStudioPrompt`.
+
+
+- **AI image generation NSFW false-positive disambiguation and automatic retry (#1777).**
+  - **Butchery Cuts Sanitization (`sanitizePromptForSafety`):** Added pre-prompt sanitization in `lib/ai-image-prompts.ts` mapping collision-prone anatomical cuts (`chicken breasts`, `chicken thighs`, `baby chicken`, `drumsticks`, `cocktail sausages`, `pork butt`) to safe culinary synonyms, preventing Cloudflare Workers AI false-positive NSFW filter blocks (error 8007) while preserving non-butchery grocery products and non-food vendor items untouched.
+  - **Vendor-Neutral Commercial Studio Prompting (`buildProductStudioPrompt`):** Replaced hardcoded "food photography" assumptions with category-aware commercial packshots (`Studio product photograph of [Sanitized Product], [Category], clean plain white background, professional commercial lighting, crisp focus, centered, 4k`).
+  - **Automatic Transparent Filter Recovery:** Updated `getImageGenerationService().generateImage` in `lib/image-generation.ts` to intercept HTTP 400 code 8007 responses and immediately retry with sanitized prompt before failing.
+  - **UI and Pipeline Integration:** Pre-populated sanitized prompts in `/staff/image-library` (`components/staff/ImageAiGeneratorPanel.tsx`), `lib/product-image-pipeline.ts`, and batch generation CLI tools (`scripts/generate-product-images-ai.ts`, `scripts/backfill-visual-assets.ts`). Unit tested in `tests/image-prompt-safety.test.ts`.
+
+- **Docs: roadmap change-log rows for `#1771` and `#1773`** and their promotion (PR #1775), so
+  `sdd:audit` stays clean after the promotion.
+- **The repository now carries a proprietary licence (#1773).** `MerQify/shoplocal` stays public
+  until it earns revenue, so a root `LICENSE` now states it plainly: all rights reserved, © 2026
+  Srikanth Gedela, trading as MerQify; viewing on GitHub is allowed, and anything else needs written
+  permission. Third-party dependencies keep their own licences and client material belongs to its
+  owners. `package.json` gains `"license": "UNLICENSED"` and `README.md` a "Licence" section. No
+  behaviour change.
+- **Repository references now name `MerQify/shoplocal` (#1771).** This repository moved from
+  `sriahead/merqify` to the MerQify organisation on 2026-11-27, and the Image Hub to
+  `MerQify/image-hub`. The staff pricing dashboard's issue links, the docs site's repository link,
+  two code comments and the current developer-portal and spec docs now name the new home. The
+  operator runbook records the old names, which redirect and must never be recreated. Dated specs,
+  the roadmap change log and this file keep the old names as a record. No behaviour change.
+- **Docs: backfilled the SDD record for 2026-11-21 to 2026-11-26.** `npm run sdd:audit` reported 34
+  gaps on `staging`, because these slices shipped without a final Document pass. `specs/roadmap.md`
+  gains 16 change-log rows covering 22 slice folders and the nine promotions PR #1710 to PR #1766
+  (including the two `release/*` promotions, and the `#1744` icon rollout reverted on staging). Ten
+  requirements-only slices gain a short indexed `plan.md`, and `ARTIFACT_INDEX.md` and the staff
+  runbook index are rebuilt. No code changes.
+
+- **Category sortOrder preservation for icon displays, alphabetical sorting for text/lists, and dual top/bottom pagination (#1763).**
+  - **Icon Categories Sort Order Preservation:** Updated `listTopLevelCategories` and `getCategoryBySlug` in `lib/repositories/categories.ts` to return departments and subcategories respecting the database `sortOrder` (`orderBy: [{ sortOrder: "asc" }, { name: "asc" }]`) rather than overriding them with alphabetical collation. Ensures visual category and subcategory icon rails (`DepartmentScroller`, `DepartmentHero`, `SubcategoryLinks`) across the homepage, `/categories`, `/categories/[slug]`, `/search`, `/bundles`, and `/help` honour store-configured ordering.
+  - **Cloudflare Edge KV Cache Invalidation:** Bumped `METADATA_VERSION` from 1 to 2 in `lib/cloudflare-metadata.ts` to invalidate stale cached category payloads across all Cloudflare Workers, ensuring live storefronts immediately serve the database-configured `sortOrder` (e.g. Meat & Poultry first).
+  - **Alphabetical Collation for Text & Lists:** Preserved natural A–Z alphabetical collation across text lists, dropdown selectors, category forms, and filters (`toCategoryOptionGroups`, `listCategoryTreeForStorefront`, and `/staff/categories`).
+  - **Dual Top & Bottom Table & List Pagination:** Deployed pagination controls at both the top (above table/list) and bottom (below table/list) across all 6 paginated views in the application: `/staff/products`, `/staff/orders`, `/staff/customers`, `/categories/[slug]`, `/search`, and `/account/orders`. Each instance passes its explicit `position="top"` or `position="bottom"` prop, providing unique accessible landmarks and jump-form element IDs.
+
+- **Tri-state partial label preservation in bulk action bar (#1759).**
+  - **Tri-State Attribute Controls (Keep / Yes / No):** Upgraded bulk mode in `StickyBulkActionBar` to initialize all 8 labels to `— Keep current` (`"keep"`). Clicking any label cycles through `Keep current` -> `✓ Set to Yes` (`"set-true"`) -> `✕ Set to No` (`"set-false"`) -> `Keep current`, allowing staff to update one or a subset of labels across selected products without unintentionally overwriting other attributes.
+  - **Partial Database Updates:** Modified `bulkUpdateProductLabelsAndVisibility` in `lib/repositories/products.ts` and `bulkUpdateLabelsAndVisibilityAction` in `features/admin/catalogue.ts` to execute partial SQL updates that only modify explicitly targeted attributes, preserving all untouched columns in PostgreSQL.
+  - **Single vs. Bulk Mode Distinction:** Retained direct 2-state toggling (`Yes` / `No`) when a single product is selected, reflecting that product's current attribute values.
+
+- **Fix server action export for sticky bar labels state (#1759).**
+  - **Server Action Purity Compliance:** Moved `initialBulkLabelsAndVisibilityState` from `features/admin/catalogue.ts` (`"use server"`) to plain module `lib/catalogue-form.ts`, resolving Next.js `ensureServerEntryExports` runtime violation.
+
+
+- **Sticky action bar labels and visibility options (#1759).**
+  - **Labels & Visibility Floating Popover:** Added an interactive "Labels & visibility" floating card to `StickyBulkActionBar` on `/staff/products`, matching the drilldown editor design with Active/Archived and selection badges, full-width "Save changes" action button, and granular controls for 8 product attributes: `Halal`, `Fresh`, `Organic`, `Vegetarian`, `Gluten free`, `Featured on homepage`, `Visible in the shop`, and `Customers can add a note to this item`.
+  - **Single & Bulk Operational Modes:** When a single product is checked, pre-populates all 8 toggles with that product's current values; when multiple products are checked, allows staff to assign/remove labels and toggle visibility across all selected items simultaneously.
+  - **Safe Bulk Transaction & Restriction Protection:** Implemented `bulkUpdateProductLabelsAndVisibility` in `lib/repositories/products.ts` and `lib/products-service.ts` using WebSocket transaction (`getPrismaWs()`). Safely protects against `Product_restricted_inactive_check` violation by preventing restricted products from being set to `isActive: true` while updating their labels and notes, reporting count of restricted products kept hidden.
+  - **Server Action & Edge Cache Invalidation:** Added `bulkUpdateLabelsAndVisibilityAction` in `features/admin/catalogue.ts` authenticated with `requireVendorRole("STAFF", "ADMIN")`, invalidating Cloudflare KV metadata cache (`invalidateVendorMetadata`) and revalidating `/staff/products` and `/staff/inventory`.
+
+
+- **Targeted product image generation for selected items and multi-scenario bulk actions.**
+  - **Selected Items Image Generation:** Scoped the "Auto-fill Missing Images" action on `/staff/products` to explicitly selected products by default, avoiding unintended catalogue-wide generation when specific products are checked.
+  - **Multi-Scenario Generic Service:** Consolidated image generation onto a unified, reusable `generateProductImages` service in `lib/products-service.ts` and repository query `findTargetProductsForImage` in `lib/repositories/products.ts`, supporting 5 operational modes: selected items, single product, filtered sets, all missing, and retrying failed generations without interfering with background jobs.
+  - **Edge-Case & Overwrite Protection:** Added deduplication, empty selection validation, and guarded against overwriting existing real images unless explicitly requested (`overwriteExisting: true`).
+  - **Rich Action Drawer & Feedback:** Added target scope selection, safety toggles (Open Food Facts preference, overwrite protection), live generation progress, and granular post-run outcome breakdown pills (generated, skipped with reasons, failed with errors) to `BackfillImagesButton`.
+
+- **Staff storefront 2-column responsive layout and untracked product inline quantity editing.**
+  - **Responsive 2-Column Storefront Layout:** Reorganised `/staff/storefront` from an overly tall, narrow single column into a modern, balanced 2-column responsive layout on desktop (`lg:grid-cols-12`, with `lg:col-span-7` primary settings column and `lg:col-span-5` secondary settings column) while smoothly collapsing to a single column on tablet and mobile viewports.
+  - **Page Container Width Upgrade:** Upgraded `PageContainer` width from `standard` (`max-w-4xl`) to `wide` (`max-w-7xl`) to make full use of widescreen real estate without cramped sections.
+  - **Modular Panel Card Architecture:** Grouped storefront configuration into clean, self-contained panel cards (`border border-black/10 bg-white p-6 shadow-sm rounded-2xl`) across themes, branding & colors (with an 8-color 2-column subgrid), delivery rules, footer hours/legal, visual asset uploaders, grid density, catalogue labels, social channels, marketing consent, and customer review links.
+  - **Inline Stock Quantity for Untracked Products:** Preserved the numeric quantity input for untracked and unknown products on `/staff/products`, displaying `placeholder="—"` alongside the `Not tracked` status label so staff can enter a count and immediately mark products as tracked right from the catalogue table.
+
+- **Staff products collapsible filters, compact age restriction, and bulk low-stock alerts.**
+  - **Collapsible Sidebar Filters:** Added interactive sidebar collapse/expand controls (`ProductCatalogLayout`, `FilterToggleBtn`, `panel-left-close` / `panel-left-open`) on `/staff/products` to reclaim horizontal space on desktop and tablet displays, seamlessly expanding the product table across the full viewport (`w-full`) while remembering user preference via `localStorage`.
+  - **Compact Age Restriction Badge:** Replaced the bulky, multi-line `"AGE-RESTRICTED — CANNOT BE SOLD ONLINE YET"` banner in the Status column with a clean, compact **`Age Restricted`** label underneath the product name alongside PLU and net content, complete with informative tooltip. Clears the Status column for crisp `Active`, `Archived`, and `Image Review` tags without row height inflation.
+  - **Bulk Low-Stock Threshold on Selected Products:** Differentiated store-wide default management (in the top popover) from selection-scoped low-stock alert updates in `StickyBulkActionBar` (`bulkSetLowStockThresholdAction` and `bulkSetLowStockThresholds`), allowing staff to apply custom low-stock thresholds directly to checked products.
+
+- **Staff product edit 2-column responsive layout and sticky low-stock alert.**
+  - **Sticky Action Bar Low-Stock Alert:** Added a dedicated `Low-stock alert at:` threshold input and `Save default` action to `StickyBulkActionBar` on `/staff/products`, allowing store admins to adjust and save the default low-stock alert threshold directly from the floating toolbar.
+  - **Product Drilldown Top Navigation & Back Option:** Added a prominent `← Back to products` navigation button, breadcrumbs (`Products / {product.name}`), and status/stock/price metrics pill group at the top of `/staff/products/[id]`.
+  - **Responsive 2-Column Product Edit Layout:** Upgraded `/staff/products/[id]` to `width="wide"` (`max-w-7xl`). On desktop (`lg:` breakpoint and above), the screen presents an elegant 2-column layout (`lg:col-span-8` main form for details, pricing, stock, attributes, multi-buy, and HMC; `lg:col-span-4` sidebar for status/visibility, images, and restrictions). Smoothly collapses into a single-column layout on smaller devices.
+  - **Form Association Cleanliness:** Used standard HTML form association (`form="product-form"`) across sidebar controls to ensure all fields submit to `saveProduct` without invalid nested form tags.
+
+- **Staff products sidebar filters and docked sticky bulk action bar.**
+  - **Sidebar Filter Panel:** Moved the 8 product filter dimensions (Status, Category, Brand, Restriction, Stock, Needs attention, Sort by, Per page) into a dedicated `lg:w-72` left sidebar, decluttering the header and bringing the product data table directly above the fold.
+  - **Status Counts & Cascading Filters:** Displayed real-time counts for All statuses, Active, and Archived directly in the sidebar, powered by cached Cloudflare metadata facets.
+  - **Docked Floating Sticky Action Bar:** Replaced competing multi-row bulk controls with a unified, floating dark-navy toolbar docked to the bottom viewport (`StickyBulkActionBar`), appearing only when ≥ 1 product is checked or row quantities are altered.
+  - **Relocated Store Settings:** Compacted the global low-stock threshold configuration form into a clean header popover (`Low-stock default: {n}`) for store administrators.
+
+- **Staff products filter dropdown widths and layout stability.**
+  - **Optimal Fixed Dropdown Widths:** Assigned dedicated, optimal fixed widths (`w-36` to `w-56`) and `shrink-0` to each filter dropdown label on `/staff/products`, preventing controls from shuffling across rows when selections or cascaded option sets change.
+  - **Clean Closed Truncation:** Added `w-full truncate` to filter select elements ensuring long selected option names truncate cleanly with ellipsis inside the closed box while maintaining full readability in native dropdown menus upon interaction.
+  - **Action Group Alignment:** Anchored "Apply filters" and "Clear all" buttons with `shrink-0` to eliminate orphan line-wrapping.
+
+- **Cascading catalogue filters & Cloudflare metadata facets.**
+  - **Cascading Filter Visibility:** `/staff/products` dynamically cascades options based on status and category. Filtering by Active shows only active categories, brands, restrictions, and stock modes; filtering by Archived shows only archived ones; selecting a category narrows brands to that category.
+  - **Cloudflare KV Facet Metadata:** Pre-computed `metadata:v1:facets:<vendorId>` cached in Cloudflare KV / edge cache with automatic Postgres fallback, scheduled overnight warming (`0 3 * * *`), and immediate invalidation on catalogue mutations.
+
+- **Category selector alphabetical sorting & staff category collation.**
+  - **Alphabetical Category Option Groups:** Centralised default alphabetical (A–Z) sorting in `toCategoryOptionGroups` across departments and child subcategories, automatically applying to `/staff/products`, `BulkProductActions`, `ProductForm`, and `PromotionForm` category selectors.
+  - **Staff Categories Collation:** Applied alphabetical natural tree collation on `/staff/categories`.
+  - **Hardened Image Library Test:** Stabilised async rejection assertions in `tests/image-library-client.test.tsx`.
+
+- **Platform-wide list optimisation, Cloudflare metadata architecture, and staff active/archived management.**
+  - **Alphabetical Sorting (A–Z) by Default:** Case-insensitive natural collation across categories, subcategories, brands, selectors, and navigation menus (`lib/list-sorting.ts`). Preserves two-tier parent-child hierarchies.
+  - **Shopper Visibility Filtering:** Enforced `visibleCategoryWhere` and shopper-visible brands (`listShopperVisibleBrands`) ensuring inactive/hidden items never leak to shoppers while maintaining complete staff access.
+  - **Cloudflare-Native Metadata Cache:** Pre-built, versioned, validated category trees, visible brands, and navigation structures stored in Cloudflare KV with zero-failure database fallback (`lib/cloudflare-metadata.ts`).
+  - **Automated Metadata Refresh:** Overnight scheduled cron job (`/api/jobs/refresh-metadata`), post-deploy CI workflow hooks, and automatic invalidation on administrative category/brand mutations.
+  - **Staff Products Active & Archived Controls:** Added Active and Archived status filter options on `/staff/products` with bulk "Move to Active" action and category destination assignment.
+
+- Trial a tenant-keyed homepage promotions cache on Aheed staging with scheduled expiry (#439).
+
+- Trial streaming the homepage account and cart controls independently of the first render (#439).
+
+- Post-ship docs for #1730: roadmap row, staff-guide sanity check, and a `CLAUDE.md` rule for migration-timestamp collisions between parallel agents.
+
+- **Staff-controlled checkout recovery (#1732, #1733).**
+  - `/staff/abandoned-checkouts` now lists every checkout a customer didn't pay for, with why (slice A's
+    reason), each item's availability and today's price, a recovery status (Pending, Reviewed, Email
+    sent, Recovered, Expired, Don't contact) and "Bought later".
+  - Admins review, mark "Don't contact", allocate a single-use incentive locked to that customer
+    (% off, £ off, or the new **free delivery** discount kind), preview the exact email, and send it
+    themselves; a second email needs an explicit confirmation. Nothing is automatic.
+  - The email shows product images and today's prices, says the payment wasn't taken, and links to a
+    `/recover/<token>` page that restores the basket at today's prices (only the token's SHA-256 is
+    stored; 14-day expiry; opening the link changes nothing).
+  - A payment within 14 days of the email marks the checkout **Recovered** with the new order number,
+    inside `confirmPayment`'s transaction.
+  - Migration `20261122140000_checkout_recovery`: `CheckoutRecovery`, `CheckoutRecoveryEvent`,
+    `DiscountKind.FREE_DELIVERY`, `DiscountCode.restrictedToUserId`; #1554's `AbandonedCheckoutReminder`
+    rows are copied over and the table dropped. Spec: `specs/2026-11-22-checkout-recovery/`.
+
+- Add manual product allergen declarations and reviewed barcode lookup.
+
+- Allow Wikimedia thumbnails in the staff Image Library image policy.
+
+- **Unpaid checkouts no longer show as cancelled orders; every cancellation records why (#1730).**
+  - A shopper who goes to pay and then presses back, changes their basket or lets the payment link
+    expire no longer sees a "Cancelled" order in My orders. Opening its link says "Payment not
+    completed. You haven't been charged." A paid order the store cancelled still shows as cancelled.
+  - New `CancellationOrigin` on the CANCELLED status event (`CHECKOUT_CHANGED`, `PAYMENT_EXPIRED`,
+    `PAYMENT_FAILED`, `CHECKOUT_ABANDONED`, `PROVIDER_UNAVAILABLE`, `STAFF`), required by
+    `releaseOrder`. Hand-authored migration `20261122130000_cancellation_origin` backfills only
+    exact historical notes; anything else stays "Reason not recorded".
+  - "Unpaid" is read from `Payment` (no SUCCEEDED/REFUNDED payment), not from the reason, so it is
+    right for old orders and can never hide a paid one. `/staff/orders` hides unpaid checkouts by
+    default ("Show unpaid checkouts", `?unpaid=1`) and labels every cancelled order.
+  - Stock hold and release are unchanged. Spec: `specs/2026-11-22-unpaid-checkout-cancellations/`.
+
+- Resolve Wikimedia and Open Food Facts imports by provider ID and add exact file and barcode searches.
+
+- Defer optional storefront panels and restore standard script priority on Aheed staging.
+- Add a root `AGENTS.md` pointing Codex, OpenCode and other agents to `CLAUDE.md`, so every AI agent loads the same project constitution, whatever the provider (#1725).
+
+- Trial lower startup-script fetch priority on the Aheed staging homepage.
+
+- Add opt-in server render timings on Aheed staging for homepage performance investigation.
+
+- Reduce storefront rendering waits and exclude documentation and test fixtures from the application stylesheet.
+
+- Reject redirects in licensed Image Hub downloads using Cloudflare Workers-compatible manual redirect handling.
+
+- Update OpenNext for the Next.js 16.4 preview manifest and verify runtime health and commit identity after both staging deploys.
+
+- Prepare the staging launch candidate with checkout privacy, verified Image Hub imports, dependency security updates, daily retention, delayed Stripe settlement, and faster homepage rendering. Record the audit and validation evidence in the internal KMS.
+
+### Security
+
+- **Stock-export Excel downloads built live behind the platform-admin check; the generated export
+  files are no longer public (#1714, 2026-11-21).**
+  - The Universal, Essential and Master `.xlsx` downloads used to 302 to workbooks committed under
+    `public/templates/`. Cloudflare served those as static assets with no sign-in on every production
+    host. They were also a stale 2026-11-17 snapshot that ignored the status and category filters.
+  - `/staff/platform/stock-export/export?format=xlsx` now builds them from the database on request
+    (200, `no-store`), with the same filters and fetches as the CSV branch.
+  - The five generated `*-export.*` files are deleted. `tests/public-no-generated-exports.test.ts`
+    fails if one returns. `export-all-stock.ts` writes exports to `.import-reports/exports/` only.
+  - New `lib/spreadsheet/workbook.ts` writes OpenXML directly on `fflate` (no SheetJS in the Worker,
+    per #1216). The pure sheet builders are in `lib/product-templates/workbook-sheets.ts` and are
+    shared with the script.
+  - Fixed: the export page's filter suffix began with `?`, so every CSV link sent
+    `format=csv?status=…` and got a 400. The Master card no longer hard-codes the vendor's name.
+  - `/api/health` shows fixed strings instead of raw database/reference error messages, which could
+    name the database host. The real message goes to `console.error`.
+
 ### Added
+
+- **Platform admin guide 1.18.0: Stock & Catalogue Export section, with its post-ship sanity
+  check (#1714, 2026-11-21).**
+  - `/staff/platform/stock-export` had no operator-guide section.
+  - The coverage test missed it because it hardcodes the platform subpages (#1716).
+  - Also adds the roadmap row for the #1714 staging merge (PR #1715).
+- **Roadmap rows for the 2026-11-21 promotion (PR #1704) and the #1705 staging merge (PR #1707).**
+  Also updates `env-setup.md`'s nightly-sync `Last run:` line and the handoff. Keeps `sdd:audit` at
+  0 gaps.
+
+- **Merqify Image Hub: nightly sync of store images into the hub (#1705, 2026-11-21).**
+  - New `.github/workflows/image-hub-sync.yml` runs `scripts/import-images-to-hub.ts --apply` at
+    02:17 UTC for the `afc` and `merqify` production cells. An image created by any path (staff
+    upload, generation, `fill-product-images.yml`, the category pipeline, bulk scripts) reaches the
+    staff gallery within a day. It can also be started by hand with `cell`, `limit` and `dry_run`.
+  - The import script now fails loudly: only a 404 counts as a missing object. Any other storage
+    error (a bad key answers 403), a failed hub import or a failed usage record is counted under a
+    new `Failed:` summary line, and an apply run exits 1.
+  - A missing GitHub secret fails the job by name before the script runs. The owner must add the
+    hub and AFC storage secrets to the GitHub `production` environment (`env-setup.md`, "Nightly
+    Image Hub sync"). On-the-fly sync is out of scope (owner decision).
+
+- **Merqify Image Hub — phase 2: AI image generation in the gallery for active and inactive products (#1701, 2026-11-20).**
+  - Interactive photo generator panel in `/staff/image-library` (`ImageAiGeneratorPanel.tsx`) powered by Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`).
+  - Supports searching and drafting prompts for **both active and inactive products**, allowing store operators to generate, review, and approve studio photos ahead of product activation.
+  - Selecting a product automatically formulates an optimized studio commercial lighting prompt with product and category names.
+  - Enforces daily AI metering via `getVendorAiMeter(auth.vendorId, "PRODUCT_IMAGE")` with graceful refusal before Workers AI calls.
+  - Generated photos land in the Image Hub as `PENDING_REVIEW` with `source: "AI_GENERATED"`, `licence: "AI_GENERATED"`, and `rightsConfirmed: true`.
+  - Batch generation CLI script `scripts/generate-product-images-ai.ts` with `--status <all|active|inactive>`, `--limit`, `--vendor`, `--dry-run`, `--apply`.
+
+### Fixed
+
+- **Image Hub nightly sync non-raster skip (#1711, 2026-11-21).**
+  - Updated `scripts/import-images-to-hub.ts` with `isSupportedHubImageKey` to skip non-raster vector images (`.svg` and unsupported extensions) with a warning instead of failing loudly, preventing stray vector assets from turning the nightly sync red.
+  - Handled `unsupported_type` hub responses gracefully as skips rather than fatal errors.
+  - Added unit test coverage in `tests/import-images-to-hub.test.ts`.
+
+- **Image library assignment and product image upload CORS resilience (#1705, 2026-11-21).**
+  - Added same-origin fallback endpoint `/api/admin/image-library/upload-direct` that proxies WebP upload bytes through the Worker's server-to-server `putObject` when direct browser presigned PUT to object storage is blocked by CORS or storage policies.
+  - Hardened `library-assign.ts`, `ProductImageUploader.tsx`, and `ProductImageManager.tsx` to catch storage upload rejections and automatically route through the same-origin upload fallback.
+  - Added unit and fallback tests in `tests/image-library-upload-direct.test.ts` and `tests/library-assign-fallback.test.ts`.
+
+- **Checkout and cancellation fixes from the live-payments go-live (#1690, #1691, #1693, 2026-11-20).**
+  - **Provider minimum:** a basket under the payment provider's minimum charge (Stripe: 30p in
+    GBP) is refused before any order is created, with "Card payments need a total of at least
+    £0.30." It used to create an order, cancel it and blame an unreachable provider.
+  - **Stripe's error is logged:** a failed session creation writes Stripe's status and message to
+    the log and to `ErrorEvent`. The shopper's message is unchanged.
+  - **Cancelled checkouts are closed:** a shopper who returns from Stripe and cancels now also
+    expires that Checkout Session, so the cancelled order can no longer be paid.
+  - **Cancellation email:** staff cancelling a paid order choose who asked and what to tell the
+    customer (refunded in full, not refunded yet, or their own message). The email and the order
+    page use the matching wording; a blank message gives a neutral one, and older cancellations
+    keep the original. Migration `20261120200000_order_cancellation_choices` (additive).
+    The email's fixed opening line and preview text are now neutral ("Order X has been
+    cancelled."), so they no longer apologise for a cancellation the customer asked for.
+  - **Telegram alerts** no longer carry a large link-preview card.
+
+### Changed
+
+- **Consolidate browser WebP converters onto `lib/webp-convert.ts` (#1675, 2026-11-20).**
+  - Parameterized `convertToWebp(source: Blob, maxEdgePx?: number)` with default `MAX_IMAGE_EDGE_PX` (1200px) from `lib/product-image.ts`.
+  - Consolidated duplicate `toWebp` canvas routines in `BundleImageUploader`, `CampaignBannerUploader`, `ProductImageManager`, `PromotionForm`, `VendorLogoUploader`, and `WhatsappQrUploader` onto `lib/webp-convert.ts`.
+  - Retained `VendorMarkUploader` as the sole documented exception (renders 5 square PNG mark files via `MARK_CONTENT_TYPE`).
+  - Added architectural guard test in `tests/webp-converters.test.ts` scanning `app/`, `components/`, `features/`, `lib/` to enforce that `canvas.toBlob(` and `createImageBitmap(` are isolated to `lib/webp-convert.ts` and `VendorMarkUploader`.
+
+### Documentation
+
+- **Roadmap row for Image Hub phase 2 AI image generation (#1701).** Added roadmap change-log row for PR #1702 in `specs/roadmap.md`, keeping `sdd:audit` clean with 0 gaps.
+
+- **Roadmap rows for checkout cancellation fixes (#1698) and Image Hub phase 3 (#1699).** Added roadmap change-log rows for PR #1698 and PR #1699 in `specs/roadmap.md`, keeping `sdd:audit` clean with 0 gaps.
+
+- **Roadmap row for Image Hub phase 1c (#1674).** Added roadmap change-log row for PR #1695 in `specs/roadmap.md`, keeping `sdd:audit` clean.
+
+- **Roadmap rows for #1688 promotion and #1675 staging merge.** Added roadmap change-log rows for PR #1688 and PR #1692 in `specs/roadmap.md`, keeping `sdd:audit` clean with 0 gaps.
+
+- **Roadmap rows for the 2026-11-20 promotion (PR #1685).** Production row for Image Hub 1b, the picker, reject-approved and Client Setup multi-forward; backfilled staging rows, plan front-matter, and ARTIFACT_INDEX.md entries for the two Client Setup slices so sdd:audit passes with 0 gaps.
+
+- **Reject-approved post-ship docs (#1682, 2026-11-20).** The image-library sanity guide in `env-setup.md` gains step 8, rejecting an approved image (Last run: staging, 2026-11-20). Added the roadmap row for the staging merge.
+
+- **Library picker post-ship docs (#1678, 2026-11-20).** `env-setup.md`'s image-library sanity guide gains the picker's live steps (Last run: staging, 2026-11-20). Restored the "Local development (dev)" heading that #1671's post-ship edit dropped. Added the roadmap row for the staging merge.
+
+- **Image library post-ship docs (#1671, 2026-11-20).** Corrected `env-setup.md`: `configure-env` re-pushes every secret in a vars file and refuses the AFC cell, so add only the two hub keys with `wrangler secret put`. Also added the image library sanity-check guide (Last run: staging, 2026-11-20); the handoff note that production store Workers do not yet carry the hub keys; the playbook note on driving a client-invoked server action with the `Next-Action` header; and the roadmap row for the staging merge.
+
+### Added
+
+- **Image Hub phase 3: licensed search & discovery (#1697, 2026-11-20).**
+  - Added open repository discovery adapters in `lib/image-discovery/` for Openverse, Wikimedia Commons, and Open Food Facts with automatic licensing and attribution extraction.
+  - Added `ImageDiscoveryPanel` to `/staff/image-library` enabling staff and store admins to search open image repositories and import candidates directly into the hub with one click.
+  - Added server actions `searchDiscoveredImagesAction` and `importDiscoveredImageAction` in `features/admin/image-library.ts` preserving full provenance (`source`, `licence`, `attribution`, `sourceSite`, `originalUrl`) and assigning `PENDING_REVIEW` status.
+  - Added batch discovery CLI `scripts/discover-product-images.ts` to discover and import open image candidates for unphotographed store products.
+
+- **Image Hub phase 1c: import store catalogue images (#1674, 2026-11-20).**
+  - Added `importAsset` to `lib/image-hub/client.ts` wrapping the hub's `POST /v1/assets/import` endpoint, supporting full provenance (`source`, `licence`, `attribution`, `sourceSite`, `originalUrl`, `status`).
+  - Added `scripts/import-images-to-hub.ts`: an idempotent migration CLI (`--env-file`, `--dry-run`, `--vendor`, `--limit`) that reads existing `ProductImage` and `CategoryAsset` rows, fetches bytes from store S3/R2 storage, imports them into the Image Hub with provenance, and updates `hubAssetId` (and `hubUsageId` for approved usages).
+  - Tested live on staging: successfully imported existing store product images into the Merqify Image Hub.
+
+- **Client Setup: Dual Listbox Transfer Picker & Inline Edit for Receiving Addresses (#1684, 2026-11-20).**
+  - Upgraded forward-to recipient selection in `/staff/platform/client-setup` to a Dual Listbox Transfer Picker (`DualListboxTransferPicker`) featuring native HTML5 drag-and-drop between Available and Selected mailboxes, click-to-transfer buttons (`Add →`, `← Remove`, `Add all →`, `← Clear all`), and direct custom mailbox input.
+  - Added inline editing (`InboundAddressRow`) for existing receiving addresses, allowing platform admins to update purpose and forward-to recipients directly without having to delete and re-add or risk duplicate address collisions.
+  - Added `updateInboundAddress` repository method, service method with routing loop guard, and `updateInboundAddressAction` server action.
+  - **Tests:** `tests/client-setup-email-forms.test.tsx`, `tests/client-setup.test.ts`, `tests/client-setup-update-inbound.test.ts`.
+
+- **Image library: reject an approved image (#1682, 2026-11-20).** Approved cards on `/staff/image-library` give store admins **Reject…** (reason required, through the existing `rejectLibraryAction`). The hub's `in_use` refusal for an image still on a product or category is shown in plain words: remove it there first. Staff never see it.
+
+- **Client Setup: Multi-forward receiving addresses & in-dashboard destination verification (#1680, 2026-11-20).**
+  - In-dashboard destination verification: Platform admins can dispatch a 1-click Cloudflare Email Routing destination verification email to any new team member mailbox directly from `/staff/platform/client-setup` via `createDestinationAddress()` and `POST /email/routing/addresses`.
+  - Multi-forward receiving addresses: Stores can forward incoming customer emails to multiple verified team mailboxes simultaneously without using Google Groups.
+  - `ForwardToSelect` in `components/staff/client-setup/EmailSetupForms.tsx` offers quick selection of multiple verified destination mailboxes and comma-separated custom inputs.
+  - `workers/inbound-email/src/index.ts` loops across all forward targets and forwards to each recipient individually, isolating errors so delivery to one does not impede delivery to others.
+  - **Tests:** `tests/email-destinations.test.ts`, `tests/client-setup.test.ts`, `tests/client-setup-inbound-groups.test.ts`, `tests/inbound-email-worker.test.ts`.
+
+- **Pick a library image on the product page, ranked by fit (#1678, part of #1669, 2026-11-20).**
+  - `/staff/products/<id>` gains **Choose from library** (staff and store admins; only where the hub is configured). It lists approved library images ranked by relevance to the product's name, brand and category (`lib/image-hub/product-context.ts`), with a prefilled, editable search, **Load more**, and a show-all fallback. Assigning uses the same sequence as the library page, now shared in `components/staff/library-assign.ts`.
+  - `/staff/image-library`'s search ranks by relevance whenever the search box has text.
+  - Needs the hub's `sort=relevance` (merqify-image-hub, #1677). An older hub ignores it and answers newest first.
+
+- **Image library: the Merqify Image Hub in the staff panel (#1671, phase 1b of #1669, 2026-11-20).**
+  - New `/staff/image-library` (Catalogue). Staff and store admins search, preview and upload. **Store admins only** approve or reject. Staff and admins assign an approved image to a product (main or extra image); store admins assign to a category.
+  - Assigning copies the image into the store's own bucket under a store key and records the usage in the hub. Removing or replacing that image releases the usage. A WebP under 2 MB is copied on the server; anything else is converted to WebP in the staff browser first.
+  - `lib/config` `getImageHubEnv()`: optional `IMAGE_HUB_URL` + `IMAGE_HUB_API_KEY`, both in `configure-env`'s optional list; unset means the page says it is not set up. Hub credentials never enter the store.
+  - `lib/image-hub/` (pure client) and `lib/image-hub-service.ts` (request-scoped facade); routes `/api/admin/image-library/upload` and `/api/admin/image-library/[id]/content`; WebP conversion extracted to `lib/webp-convert.ts`, shared with `ProductImageUploader`.
+  - **Migration** `20261120120000_image_hub_asset_refs`: nullable `hubAssetId`, `hubUsageId` on `ProductImage` and `CategoryAsset` (hand-authored, #895).
+  - `scripts/verify-image-hub.ts`: read-only check that an env file's key reaches the hub.
+  - Docs: staff guide section, env-setup, model-handoff, architecture §3.3, local-dev-playbook (curl error 43; migrate is not a status check); roadmap backfilled with 24 slice and 12 promotion rows.
+  - **Tests:** `lib/image-hub/client.test.ts`, `lib/image-hub-service.test.ts`, `tests/image-hub-unassign.test.ts`, `tests/image-library-routes.test.ts`, `tests/image-library-client.test.tsx`; config tests extended.
+
+### Fixed
+
+- **Retry database reads on a dropped connection; "Try again" really retries (#1666, 2026-11-18).**
+  - `lib/db-read-retry.ts`: `getPrisma()` and `getPrismaUncached()` wrap the Neon HTTP adapter so a plain `SELECT` that fails with a connection-level error (`Network connection lost`, `fetch failed`, `Error connecting to database`, HTTP 5xx, SQLSTATE `08…`/`57P01`/`57P03`) is retried up to twice (100/300 ms), with one `[db-retry]` log line per retry. Writes (including `INSERT/UPDATE … RETURNING`) and locking reads are never retried; `getPrismaWs()` is unchanged.
+  - Error boundaries (root, global, storefront, staff) pass Next's `retry()` to **Try again**, which re-fetches the failed segment; `reset()` only re-rendered and could not recover from a server error.
+  - Evidence: the AFC staging Worker logged `Error: Network connection lost.`; the owner's `/staff` failure rendered the root boundary, i.e. the `(admin)` layout's reads failed.
+  - Verified with a real Prisma client on Neon HTTP (AFC staging, read-only): an injected drop was retried once and returned the vendor row; a real authentication error was not retried.
+  - **Tests:** new `tests/db-read-retry.test.ts`; `runtime-pitfalls.md` documents the rule. No migration.
+
+- **Deploy cache purge: per host, visible, verified; reload once on deployment skew (#1664, 2026-11-18).**
+  - `scripts/purge-cloudflare-cache.ts` now takes `--env` and purges only that environment's `wrangler.toml` hosts by hostname on `merqify.com` (no more `purge_everything`, so a staging deploy no longer empties production's cache). All four deploy steps pass their env.
+  - A failed purge is a GitHub `::warning::` annotation on the run summary (still exit 0). #1644's purge had failed on every deploy with `10000: Authentication error` because the deploy tokens lacked Zone → Cache Purge; the owner added it 2026-11-18 and `env-setup.md` now lists it.
+  - After purging, each host's `/help` is checked; an edge `HIT` older than the purge is a warning.
+  - Error boundaries (root, global, storefront, staff) reload the page once on a deployment-skew error (unrecognised server action, chunk load failure), guarded against loops; other errors unchanged.
+  - **Tests:** `tests/purge-cloudflare-cache.test.ts` rewritten; new `tests/stale-deployment.test.ts`. No migration.
+
+### Fixed
+
+- **Help content names the store's own website (#1662, 2026-11-18).**
+  - `/help` shopper journey: the starting point shows the store's own canonical host (`VendorProfile.canonicalHost`) instead of the `aheed.merqify.com` / `srimart.merqify.com` examples, or "This store's homepage." when none is set.
+  - Client help-centre docs (`getting-started-onboarding`, `products-catalogue-guide`, `user-journeys`) now reference `www.aheedfoodcentre.co.uk`; the staff sign-in example is neutral.
+  - Vendor readiness "Host Domain Mapping" reference value is now "The store's own domain" for every store.
+  - **Tests:** `tests/role-journey-maps.test.tsx` extended. No migration.
+
+### Added
+
+- **Allergen notice stopgap (#1656, 2026-11-18).**
+  - **New shop setting:** "Show allergen notice" in `/staff/storefront` (Product labels & store description form), stored as `VendorConfig.showAllergenNotice` (default off). Hand-authored migration `20261118120000_vendor_allergen_notice` (#895).
+  - **Storefront:** when on, product pages (under Add to cart), the basket and checkout show an "Allergy information" box asking shoppers with a food allergy or intolerance to ask the store before ordering, with the store's own footer phone and email. Copy is vendor-neutral; non-food vendors are unaffected.
+  - Stopgap until structured allergen data (#1653). Store-admin guide updated.
+  - **Tests:** new `tests/allergen-notice.test.tsx` (component and `/cart` gate); `tests/catalogue-settings-form.test.ts` extended.
+
+- **Product Export Image Availability Indicator (#1649, 2026-11-17).**
+  - **Image Availability Column:** Added `Image Available` to `UNIVERSAL_COLUMNS` and `ESSENTIAL_COLUMNS` in `lib/product-templates/schema.ts` and `DatabaseProductForExport` in `lib/product-templates/export.ts`.
+  - **Accurate Image Detection:** Derives `Image Available` as `TRUE` if a product possesses at least one real product image, and `FALSE` if the product has no images or only seeded placeholder images (`/main.svg`).
+  - **Live & Static Workbook Coverage:** Updated `fetchStockRecordsForExport` in `lib/product-templates/service.ts` to include `images` relation, updated static generation scripts (`generate-templates.ts`, `export-all-stock.ts`), and refreshed all `.xlsx` and `.csv` files under `public/templates/`.
+  - **Excel In-Cell Dropdown Rules:** Configured `"Image Available": "TRUE,FALSE"` in `UNIVERSAL_DROPDOWN_RULES` and `ESSENTIAL_DROPDOWN_RULES` for native Excel validation dropdowns.
+  - **Import Tolerance:** Configured `analyzeTemplateGrid` to treat `Image Available` as an informational/audit flag without causing import rejection.
+  - **Tests:** Added unit tests in `tests/product-templates.test.ts` for placeholder vs. real image derivation and schema adherence (20 tests passing).
+  - No database migration.
+
+### Fixed
+
+- **Halal claims no longer outrun the data (#1658, 2026-11-18).**
+  - **Homepage:** the hero's "100% Certified HMC Halal" pill was a literal shown for every vendor, including SriMart (electronics). It now renders only when the vendor has both Halal and HMC certification switched on, and reads "HMC certified halal".
+  - **Product page:** "100% Halal Verified — Certified halal supply chain" showed for every halal product. HMC-certified products now say "HMC certified halal"; other halal products say "Halal" with no certification claim.
+  - **Tests:** new `tests/halal-claims.test.tsx`.
+
+- **Storefront trust fixes: staff content off the public Help page, shopper-facing refund policy and terms (#1652, 2026-11-18).**
+  - **Help page:** the "Staff & Store Email Setup" guide (Gmail App Password steps) and its jump link now render only for authenticated staff. `RoleJourneyMaps` takes a `roles` prop; an anonymous shopper sees the customer journey alone under "How shopping works", with no role tabs. Staff, store admins and platform admins see their own journey and those beneath it. The guide's hard-coded store-email fallback is gone.
+  - **Terms:** section 4 (`/terms#refunds`) now explains cancelling before preparation, how to report a damaged, missing or wrong item, the 14-day cancellation right and its statutory exemption for goods that deteriorate rapidly, and how refunds are paid. Section 5's platform/merchant VAT-liability clause is replaced by "Who You Are Buying From". Re-dated November 18, 2026. Vendor-neutral, since the page serves every vendor.
+  - **Not code:** the "Aheed Super Store" top banner is the vendor's Banner Headline in `/staff/storefront`; the trading name stays Aheed Food Centre until a planned rebrand.
+  - **Tests:** `tests/help-vendor-facts.test.tsx` (anonymous vs staff vs platform admin) and new `tests/terms-page.test.tsx`. No database migration.
+
+- **Essential Live Stock Export and Metadata Dropdowns in UI and Excel Workbooks (#1646, 2026-11-17).**
+  - **Live Essential Stock Export:** Fixed `app/(admin)/staff/platform/stock-export/export/route.ts` where requesting `type=essential` previously returned the blank template header (`generateBlankEssentialCsv()`). It now calls `generateEssentialStockCsv(auth.vendorId, { status, category })`, streaming actual live product records in 10-column Essential format.
+  - **Category-Aware Export Service:** Extended `fetchStockRecordsForExport` in `lib/product-templates/service.ts` with `category` filter support matching `categoryId`, `category.slug`, `category.name`, or parent categories.
+  - **Export Hub Metadata Dropdowns:** In `components/staff/platform-stock-export/PlatformExportHub.tsx`, added interactive dropdown selectors for Status (Active Only, All Records, Archived Only) and Department/Category (populated from live vendor categories passed via `page.tsx`).
+  - **Essential Excel (.xlsx) Download:** Added direct download link for Essential Stock Export in Excel format (`/templates/aheed-food-centre-essential-export.xlsx`) alongside CSV.
+  - **Excel In-Cell Data Validation Dropdowns:** Enhanced `scripts/lib/read-spreadsheet.ts` to inject native OpenXML `<dataValidations>` into generated `.xlsx` spreadsheets using `fflate`. Generated workbooks (`universal-product-template.xlsx`, `essential-product-template.xlsx`, `aheed-food-centre-master-stock-export.xlsx`, `aheed-food-centre-stock-export.xlsx`, `aheed-food-centre-essential-export.xlsx`) now feature native dropdown validation for VAT Rate, Stock Mode, Storage Condition, Units of Measure, and Dietary Flags.
+  - **Tests:** Updated `tests/platform-stock-export-rbac.test.ts` (5 tests passing).
+  - No database migration.
+
+### Added
+
+- **Automate Cloudflare Cache Purge on Deployment (#1644, 2026-11-17).**
+  - **Post-Deploy Edge Purge:** Authored `scripts/purge-cloudflare-cache.ts` resolving active Cloudflare zones (`merqify.com`, `aheedfoodcentre.co.uk`) and triggering `POST /zones/{zone_id}/purge_cache` with `{"purge_everything": true}`.
+  - **CI Workflow Integration:** Integrated automated cache purge into `.github/workflows/deploy-staging.yml` and `.github/workflows/deploy-production.yml` across both platform `deploy` and dedicated `deploy-afc` jobs.
+  - **Graceful Failure Contract:** Script catches API/network errors and warns without non-zero exit codes to prevent blocking successful Worker deployments if token lacks Zone permissions.
+  - **Tests:** Added `tests/purge-cloudflare-cache.test.ts` (3 tests).
+  - No database migration.
+
+### Fixed
+
+- **Serve Master and Stock Excel Exports via Static Assets (#1642, 2026-11-17).**
+  - **Static Asset Direct Links:** Updated `PlatformExportHub.tsx` to link Master Excel and Universal Stock Excel downloads directly to `/templates/aheed-food-centre-master-stock-export.xlsx` and `/templates/aheed-food-centre-stock-export.xlsx`, preventing 404 "File wasn't available on site" errors caused by Node.js `fs.readFileSync` on Cloudflare Worker isolates.
+  - **Worker Safe XLSX Export Route:** Updated `app/(admin)/staff/platform/stock-export/export/route.ts` to redirect (`302`) `format=xlsx` requests directly to their static asset counterparts instead of reading the local filesystem. Removed Node `fs` and `path` dependencies.
+  - No database migration.
+
+### Added
+
+- **Relocate Templates & Operational Exports to /staff/platform/stock-export (#1640, 2026-11-17).**
+  - **Platform Stock Export UI:** Moved the complete "Templates & Operational Exports" section into `app/(admin)/staff/platform/stock-export/page.tsx` via `PlatformExportHub.tsx`. Features the all-in-one Master Excel workbook download, active vs. all records toggle, live operational exports (Universal, Essential, Categories, Bundles, Promotions, Discounts, Filters), and blank template downloads.
+  - **Clean Product Import Page:** Removed the embedded export card and anchor from `/staff/products/import/page.tsx`, keeping the import page focused on uploading and reviewing imports, with a header action link directing to `/staff/platform/stock-export`.
+  - **Products Navigation Link:** Updated the "Export & Templates" link on `/staff/products` to point directly to `/staff/platform/stock-export`.
+  - No database migration.
+
+- **Category-First Product Sorting, Master Multi-Sheet Export, Operational Exports, and Archival Filtering (#1638, 2026-11-17).**
+  - **Hierarchical Category-First Sorting:** Product exports now sort hierarchically: Department (parent category) &rarr; Category &rarr; Product Name (`sortProductsHierarchically`). Products belonging to the same category are grouped consecutively across all 6,103 export rows.
+  - **Master Multi-Sheet Excel Workbook:** Generated `public/templates/aheed-food-centre-master-stock-export.xlsx` (9.29 MB) containing 7 sheets: `Products` (with native AutoFilters), `Categories`, `Bundles`, `Promotions`, `Discount Codes`, `Filters & Attributes`, and `Field Instructions`. Native AutoFilter dropdowns enabled across all sheets.
+  - **New Operational Exporters & Endpoints:** Added dedicated export services and staff endpoints for Categories (`lib/category-templates/export.ts`, `/api/staff/categories/export`), Discount Codes (`lib/discount-templates/export.ts`, `/api/staff/discounts/export`), and Storefront Filters/Attributes (`lib/filter-templates/export.ts`, `/api/staff/filters/export`), plus live stock CSV (`/api/staff/stock/export`).
+  - **Archival & Status Filtering:** Added `status: "active" | "all" | "archived"` options to all export services and API routes. Active only is the clean default, excluding expired promotions and exhausted/expired discount codes.
+  - **Unified Store Admin UI Hub:** Added `StoreExportHub` component embedded in `/staff/products/import/page.tsx` with instant master workbook download, real-time filtered CSV/Excel downloads, blank template downloads, and two-way sync non-editable column guidelines. Added "Export & Templates" navigation link on `/staff/products`.
+  - **Tests & Guardrails:** Added unit suite `tests/operational-exports.test.ts` (14 tests). All 80 template and guardrail tests passing.
+  - No database migration.
+
+- **Product Template Brand Cleanup, Bundle & Promotion Export, and Protected Columns (#1636, 2026-11-17).**
+  - **Brand Disassociation for Unbranded Products:** Unbranded products no longer default to "Aheed" in `lib/product-templates/export.ts` and are exported with empty Brand cells. On import, `Brand` is optional—blank brands are accepted without validation errors and assign `brandId: null`. Re-exported live catalogue data (6,103 products) in `public/templates/` with clean blank brand cells.
+  - **Bundles & Promotions Export:** Added full CSV export capabilities for Bundles (`lib/bundle-templates/export.ts`) and Promotions (`lib/promotion-templates/export.ts`). Added download endpoints (`/api/staff/bundles/export`, `/api/staff/promotions/export`), UI buttons on `/staff/bundles` and `/staff/promotions`, and platform admin export links on `/staff/platform/stock-export`.
+  - **Protected System ID Columns:** Column headers updated to `Product ID [DO NOT EDIT]`, `Bundle ID [DO NOT EDIT]`, and `Promotion ID [DO NOT EDIT]`. Documented clearly in Excel Field Instructions that modifying system IDs breaks two-way updates. Implemented backward-compatible alias resolution so legacy headers continue to import seamlessly.
+  - **Tests:** Added `tests/bundle-promotion-templates.test.ts` (7 tests) and updated `tests/product-templates.test.ts` (18 tests total, all passing).
+  - No database migration.
+
+- **Standardised Product Import/Export Templates and Platform Admin Stock Export (#1634, 2026-11-17).**
+  - **Universal Product Template (`lib/product-templates/`):** Comprehensive 40-column schema (.xlsx / .csv) covering all mandatory, optional, tax, dietary, speciality grocery attributes (`Attr: Storage`, `Attr: Cut`, `Attr: Variety / Grain / Species`, `Attr: Form`), HMC certifications, age restrictions, and multi-buy promotions.
+  - **Essential Product Template:** Streamlined 11-column schema (.xlsx / .csv) covering mandatory fields only plus Brand (`Product Name*`, `Brand*`, `Category*`, `Price (£)*`, `Unit/Pack Size*`, `Stock Mode*`, `Current Stock`, `Is Active`) for rapid bulk creation.
+  - **Two-Way Import Engine with Zero-Decision Automation:** Upload engine auto-detects template headers, validates row data with line-level diagnostics, matches existing records by Product ID, Barcode, PLU, or exact name, and auto-resolves CREATE / UPDATE with single-click application.
+  - **Platform Admin Stock Export:** Dedicated UI at `/staff/platform/stock-export` and download endpoint at `/staff/platform/stock-export/export`, strictly gated to `auth.via === "platform-admin"`.
+  - **Live Catalogue Stock Export:** Exported all 6,303 existing catalogue products from production into Universal and Essential templates (.xlsx / .csv) without data loss, stored in `public/templates/` and downloadable via platform admin panel.
+  - **Tests & Guardrails:** Added unit suite `tests/product-templates.test.ts` (15 tests) and RBAC suite `tests/platform-stock-export-rbac.test.ts` (3 tests); verified against `tests/rbac-gate-matrix.test.ts` and `tests/catalogue-import-guards.test.ts` (pure Worker bundle boundary preserved).
+  - No database migration.
+
+- **Staff and Store Email Setup Guide on Help Centre (/help) (#1619, 2026-11-15).** Added step-by-step guidance for store admins and staff to reply to customer enquiries as the store (`info@aheedfoodcentre.co.uk`) directly from personal Gmail or Google Groups.
+  - Added quick-jump navigation chip and dedicated `#staff-email` section on `/help` (`app/(storefront)/help/page.tsx`) detailing Google App Password creation and Gmail "Send mail as" SMTP configuration.
+  - Clarified Google Groups distribution mechanics (inbound distribution automatic; outbound replies require individual sender authentication or Staff Panel).
+  - Documented in Store Admin Guide (`docs/store-admin-guide/admin-tabs-guide.md`) and Staff Playbook (`docs/staff-playbook/staff-tabs-guide.md`).
+  - No migration.
+
+### Fixed
+
+- **AFC mail sent as @aheedfoodcentre.co.uk through a relay Worker (#1627, 2026-11-15).** Production's test email failed with "domain is not owned by the same account". The AFC Workers run in the Merqify Cloudflare account, while `aheedfoodcentre.co.uk` is onboarded for Email Sending in the Aheed Food Centre account.
+  - **Relay Worker.** The new `workers/mail-relay` (`afc-mail-relay`, deployed in the Aheed account) accepts token-authenticated `POST /send` and sends only from `@aheedfoodcentre.co.uk`.
+  - **App routing.** Senders whose domain is in `EMAIL_RELAY_DOMAINS` resolve `via: "relay"` and go out as the store, through the new `lib/email/relay.ts`. A relay failure falls back to `EMAIL_FROM` with Reply-To the store.
+  - **Client Setup** shows "(verified, via relay)".
+  - **Config.** New `EMAIL_RELAY_URL` / `EMAIL_RELAY_DOMAINS` (AFC vars) and `EMAIL_RELAY_TOKEN` (secret).
+
+- **Hashed static assets cached for a year (#1624, 2026-11-15).** `/_next/static/*` (JS and CSS) was served `public, max-age=14400, must-revalidate`, so returning visitors re-checked about 50 files every 4 hours. The new `public/_headers` sets `public, max-age=31536000, immutable`, which is safe because Next.js content-hashes those file names. Pages stay `no-store`. Alongside the owner's dashboard changes the same day: `merqify.com` Browser Cache TTL set to Respect Existing Headers, and a 1-year Cache Rule for the image hosts.
+
+- **Random 503/524 errors from the Worker CPU limit (#1621, 2026-11-15).** On AFC staging, requests landing on a freshly started isolate were killed with `exceededCpu` ("Worker exceeded CPU time limit"). Seen as 503s, and as Cloudflare 524 timeouts at sign-in, on `/checkout` and `/categories`. Cold-start SSR plus Prisma WASM instantiation had outgrown `[limits] cpu_ms = 300`. It is raised to `30000`, the Workers Paid standard, for every environment. Billing is by CPU used, not the limit.
+
+- **Weekly opening hours control checkout slots (#1615, 2026-11-15).** A weekday ticked Closed all day in Opening hours still offered slots. `#1605` had wired only the dated Holiday & closure entries.
+  - The new `effectiveDayHours` (`lib/slot-closure.ts`) applies the dated entry when one exists, otherwise that weekday's `VendorWeeklyHours`, by the same rules. A closed weekday offers no slot and shows "Closed every Wednesday". Collection slots must fit the opening hours, while delivery is unchanged.
+  - Enforced in the slot list, `placeOrder` and both Express gates.
+  - AFC's Sunday 18:00–20:00 collection slot now disappears, because the shop closes at 19:00.
+  - No migration.
+
+- **Checkout keeps what the shopper typed when an order is refused (#1613, 2026-11-15).** A refusal such as "Sorry — we don't deliver to SW1A 1AA yet." used to clear the name, email, phone and address. Cause: React 19 resets a form's uncontrolled fields after a form `action` completes, errors included. `CheckoutForm` now submits through `onSubmit` → `startTransition(() => formAction(formData))`, which is not followed by that reset. `action={formAction}` stays as the no-JavaScript fallback.
+
+- **Header Navigation Controls Consistency, Sizing & Alignment (#1610, 2026-11-15)**
+  - Unified all interactive storefront header navigation controls (`LocationControl`, `DepartmentSearchBar`, `Shop`, `Quick Shop`, `Account` / `Sign In`, `ViewSwitcher`) to the standard `h-10` (40px) desktop control height and `min-h-tap` (44px) mobile touch target.
+  - Standardised icon medallion sizing to 24px (`size={24}`) across all header navigation actions, eliminating optical baseline shifts between `LocationControl` (was 18px), `Shop` (24px), `Quick Shop` (24px), `Account` (24px), and `ViewSwitcher` (was 18px).
+  - Aligned container geometry, borders, and surfaces across controls: `rounded-xl`, `border border-black/10`, and `bg-surface-muted` with `hover:bg-black/5`.
+  - Harmonised `ViewSwitcher` with the storefront navigation design system: eliminated discordant borderless `bg-primary/10` treatment in favour of standard `rounded-xl border border-black/10 bg-surface-muted` container and aligned 24px medallion.
+  - Fixed `LocationControl` stretching to flex container height by removing unbounded `h-full` cascade and enforcing explicit `h-10 min-h-tap lg:min-h-0`.
+  - Enforced `h-10 min-h-tap lg:min-h-0` on `DepartmentSearchBar` with `h-full` on select, input, and submit button.
+  - Authored automated regression suite in `tests/header-controls-consistency.test.tsx` (5 tests) guarding header control heights, border/background classes, and medallion sizing.
+
+
+### Performance & Accessibility
+
+- **R2 Storage Immutable Cache Header and AI Image WebP Pipeline (#1630, 2026-11-15)**
+  - **R2 storage immutable cache header (`lib/storage.ts`):** `putObject` and `presignPut` now enforce and sign `cache-control: public, max-age=31536000, immutable`. Ensures all uploaded images and assets served via custom storage domains (`images-staging.aheedfoodcentre.co.uk`, `images.merqify.com`) carry 1-year immutable caching directives, eliminating repeated multi-megabyte image downloads on every navigation.
+  - **Client uploaders synchronised:** Updated all 8 direct-to-storage staff uploader components (`ProductImageUploader`, `ProductImageManager`, `BundleImageUploader`, `CampaignBannerUploader`, `PromotionForm`, `VendorLogoUploader`, `VendorMarkUploader`, `WhatsappQrUploader`) to pass `cache-control: public, max-age=31536000, immutable` matching the SigV4 signature.
+  - **AI Image WebP conversion pipeline (`components/staff/PromotionForm.tsx`):** `handleGenerateBanner` and `handleGenerateAi` automatically convert AI-generated banner PNGs to optimized WebP format (`toWebp`) using client Canvas and upload them to storage via `requestPromotionBannerUpload`, reducing promotional banner sizes by ~90% (from ~300 KB to ~35 KB WebP) with zero quality loss.
+  - **Test coverage:** Added unit tests in `tests/storage-cache-control.test.ts` asserting immutable cache headers on `putObject` and signed headers in `presignPut`.
+  - No migration.
+
+- **Storefront Landing Hero LCP & Accessibility Optimizations (#1597, 2026-11-15)**
+  - Optimized Largest Contentful Paint (LCP) in `components/layout/PromotionHero.tsx`: assigned `fetchPriority="high"` and `loading="eager"` to the initial visible slide (`index === 0`), and `loading="lazy"` to subsequent offscreen slides. Prevents React 19 from preloading offscreen banners into document `<head>`, eliminating multi-megabyte concurrent image contention on page load.
+  - Resolved `[aria-hidden="true"]` focusable descendants defect and improved Agentic Browsing tree structure: moved rotation pause/play controls and pagination dots outside the slide track so inactive slides never contain focusable `<button>` elements.
+  - Added minimum touch target sizing (`min-w-[24px] min-h-[24px]`) to carousel pagination buttons.
+  - Fixed landing page heading hierarchy in `app/(landing)/page.tsx`: replaced `<h4>` trust values with `<h3>` to eliminate skipped heading levels under section `<h2>`.
+  - Resolved WCAG 2.5.3 (Label in Name) mismatch in `components/layout/Header.tsx`: updated phone link accessible name to include the visible dialling text (`Call ${name} at ${bannerPhone}`).
+  - Injected Schema.org `GroceryStore` JSON-LD structured data into `app/(landing)/layout.tsx` so the root homepage has local business schema alongside storefront routes.
+
+
+### Added
+
+- **Website-Wide UI Component Standards & Visual Consistency Optimisation (#1608, 2026-11-15)**
+  - Codified global component sizing and spacing design tokens in `design-system/tokens/components.json`: standard control heights (`sm` 32px, `md` 40px default, `tap` 44px mobile touch target, `lg` 48px), 4px geometric spacing scale (4px–64px), card padding scale (`compact` 14px, `standard` 16px, `panel` 20px, `spacious` 24px), badge dimensions (`sm` 18px, `md` 22px), and non-aliased radius scale.
+  - Authored canonical zero-JS `Badge` primitive in `components/ui/Badge.tsx`: supports 6 semantic variants (`action`, `primary`, `accent`, `danger`, `muted`, `outline`), dual-tone architecture (`fill` and `tint`), and compact (`sm`) / standard (`md`) sizing steps with WCAG AA contrast compliance.
+  - Enhanced `Button` primitive in `components/ui/Button.tsx`: preserved 100% backward compatibility for existing `action` and `primary` variants while adding `secondary`, `outline`, `danger`, and `ghost` variants, standard sizing scale (`sm`, `md`, `lg`, `tap`), and keyboard `focus-visible` indicators.
+  - Consolidated card primitives: refactored `components/bundle/BundleCard.tsx` to compose `Card variant="product"` directly, eliminating duplicated CSS strings and standardising repeated card grid layouts.
+  - Adopted `Badge` component in `components/product/ProductCard.tsx` for dietary and certification flags (Halal, Fresh, Vegetarian, Gluten Free, HMC Certified, Offer).
+  - Updated `specs/design-system.md` with UI Component Standards section, control heights, 4px spacing grid, and CRO principles.
+  - Authored automated test suite `tests/ui-component-standards.test.tsx` (15 tests) verifying token schemas, badge rendering, button variants, focus rings, card integration, and 4px grid invariants.
+
+- **Visual Identity Standards, Icon System & AI Visual Art Direction (#1602, 2026-11-15)**
+  - Organised visual icons into three distinct families: **Functional** (navigation, search, basket, account, checkout on Lucide 24x24 SVG), **Category** (food departments, produce, meat, dairy in circular medallions), and **Promotional** (offers, bundles, savings, delivery, rewards in tinted medallions and badges).
+  - Standardised icon design specifications in `components/icons/types.ts`: 24 × 24px base grid (`ICON_BASE_GRID`), 1.5px baseline stroke weight (`ICON_STROKE_WEIGHT`), 2px internal safe area padding (`ICON_SAFE_AREA_PX`), 2px corner radius, `round` line caps and joins, and strict scaling steps (`[16, 20, 24, 32]`).
+  - Authored reusable design token schema `design-system/tokens/icons.json` defining specifications, families, styling rules, and semantic colour token bindings.
+  - Codified strict AI visual art direction guardrails for commercial halal food photography in `lib/ai-image-prompts.ts` and `lib/promotions-ai.ts`: natural realistic food photography, soft studio daylight lighting, 3/4 camera perspective, shallow depth of field, and strict negative constraints (no live animals, no people, no hands, no embedded text/lettering/badges).
+  - Enforced 16:9 asymmetric banner composition rules in `buildPromotionBannerPrompt`: primary subject anchored on the right 50% with generous negative space on the left 50% for high-contrast typography overlays.
+  - Updated `specs/design-system.md` documenting the three icon families, design specifications, AI visual art direction standards, and consumer psychology/CRO principles (cognitive fluency, visual hierarchy, halo effect, value framing, visual salience, conversion cues).
+  - Created automated test suite `tests/visual-identity-standards.test.ts` (12 tests) verifying icon family classifications, design specifications, prompt guardrails, and token schemas.
+
+- **Post-ship docs for #1589 (2026-11-15).** Roadmap staging row (PR #1596, `ea6f4885`), the AFC staging validation run in the slice's build notes, last-run lines on the checkout regression tests, and a handoff entry naming the owed live checks. Follow-ups #1594 and #1599 are on the board (P10).
+
+- **Checkout: Continue to payment after leaving Stripe (#1589, 2026-11-14).** Stripe's `cancel_url` page is now "Your payment wasn't finished": **Continue to payment** reopens the order's own Stripe session (never a second one), **Change my order** cancels and puts the items back in the basket, and only **Put my items back in the basket** is offered once Stripe reports the session expired. The old "No — keep it and go to my basket" link, which led to an empty basket and an unreachable unpaid order, is gone. `/account/orders/<order>` shows the same choices while awaiting payment. Stripe's verified status decides, never the order's age: a payment wins over expiry, an unreachable Stripe is a retryable notice, and `cancelOrder` now asks Stripe first, so a paid order is confirmed instead of cancelled and nothing is cancelled while Stripe is unreachable. It also restores the basket only after its own compare-and-set cancel, so a double submit no longer doubles it. No schema change. Follow-up: #1594 (expire the session on shopper cancel).
+
+- **SEO Canonicalisation, Legacy Domain Decommissioning & Schema.org Structured Data (#1591, 2026-11-14)**
+  - Configured `https://www.aheedfoodcentre.co.uk` as the primary canonical indexed domain for Aheed Food Centre with root `metadataBase` in `app/layout.tsx` and default canonical alternate `"/"`.
+  - Updated `lib/page-metadata.ts` (`buildProductMetadata`, `buildCategoryMetadata`) to anchor canonical links to the vendor's canonical domain (`www.aheedfoodcentre.co.uk`) and never emit legacy `nocaped.com` addresses.
+  - Added relative canonical alternate metadata to static storefront routes (`/categories`, `/bundles`, `/contact`, `/help`, `/privacy`, `/terms`).
+  - Decommissioned `aheedfoodcentre.nocaped.com` crawlability: `app/robots.ts` immediately serves `Disallow: /` without sitemap links for any `*.nocaped.com` host, and `app/sitemap.ts` returns an empty array for decommissioned hosts.
+  - Injected Schema.org `GroceryStore` / `LocalBusiness` JSON-LD structured data on storefront layout with verified address, telephone (`01908 239130`), geo coordinates (`52.0438, -0.7513`), and opening hours.
+  - Injected Schema.org `Product` and `Offer` JSON-LD structured data with GBP pricing, stock status, and product URLs on `/products/[slug]`.
+
+### Fixed
+
+- **Out-of-area delivery refused, and closure days close slots (#1605, 2026-11-15).** Go-live fixes found on AFC staging.
+  - A delivery to `SW1A 1AA` reached Stripe: `evaluateDeliveryEligibility` answered `UNVERIFIED` for any postcode outside the reference coverage (MK/RG only), even when it was outside the vendor's own areas, and `blocksCheckout` never blocks `UNVERIFIED`. A well-formed postcode outside the vendor's areas is now `OUTSIDE_DELIVERY_AREA` (with `verified: false`) whatever the coverage. It is refused at checkout and counted by district in "Districts you turned away", which previously missed every postcode outside MK/RG.
+  - Holiday & closure dates (`VendorHoursOverride`, #1060) now gate slots, through the new `lib/slot-closure.ts`, in the slot list, `placeOrder` (new `STORE_CLOSED` code) and `placeOrderAction` (Express).
+    - A closed day offers and books no slot, and the checkout grid shows it as **Closed** with its name.
+    - Changed hours hide only collection slots outside them, while delivery stays as scheduled.
+    - Express collection obeys today's closure and changed hours.
+  - No migration.
+
+- **Internal docs site build restored (#1558, 2026-11-13).** Bare `<you>` (#1557) and `<store>` (#1559) placeholders in `docs/developer-portal/notification-matrix.md` were parsed by MDX as unclosed HTML tags, so `deploy-docs-internal` failed on every staging push since `44f88ec5` while the app deploys stayed green. Wrapped in code spans; verified by compiling the assembled MDX (the unfixed file reproduces CI's `Expected a closing tag for <store>` error).
+
+### Added
+
+- **Post-ship docs for #1570, #1572, #1573, #1578, #1580, #1585 (2026-11-14).** Roadmap staging and promotion rows (promotion #1590, `ce4400b4`), and release notes in the Client Help Centre for the stock import screen, products-page brand and low-stock tools, clean names and Stripe branding.
+
+- **Storefront footer branding highlight and tagline cleanup (2026-11-14)**
+  - Removed trailing vendor/platform tagline (`· Independent Quality Groceries`) from the platform branding attribution line in `StorefrontFooter.tsx`.
+  - Highlighted the platform branding terminology (`Levelled Up by Merqify`) as a prominent pill badge with an emerald status indicator and high-contrast styling.
+
+- **Configurable platform branding terminology in Client Setup (#1585, 2026-11-14)**
+  - Platform administrators can dynamically configure the ecosystem branding terminology (defaulting to "Levelled Up by Merqify") from `/staff/platform/client-setup` per store or batch-applied across all client stores in one action.
+  - Terminology dynamically propagates to:
+    - **Stripe Checkout**: Line-item description uses the configured terminology (or platform default) alongside the dynamic vendor header.
+    - **Storefront Footer**: Platform attribution line displays the branding terminology linked to `https://merqify.com`.
+    - **Transactional Email Footers**: HTML and plain-text email footers render the branding terminology with its link.
+    - **Third-Party Credits & Licences** (`/icon-credits`): Generated icons section renders the branding terminology.
+  - Added nullable `VendorConfig.platformBrandingTerminology` column with fallback to `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify"`. Spec: `specs/2026-11-14-configurable-branding/`.
+
+- **Dynamic vendor branding and Merqify ecosystem identity on Stripe Checkout (#1580, 2026-11-14)**
+  - Customers on hosted Stripe Checkout dynamically see the vendor's human business name (e.g. "Aheed Food Centre", "SriMart Electronics") at the top header via `branding_settings.display_name`.
+  - Supporting identity formatted cleanly as "Merqify Ecosystem" on line item description under the order header; redundant custom submit text duplicate occurrences removed to keep the checkout experience focused.
+  - Sourced dynamically from database `Vendor` and `VendorBranding` models within `placeOrder`.
+  - Generic Merqify Core infrastructure in `lib/payments.ts` supports all current and future Merqify applications (`ShopLocal`, `Merqify Club`, `Merqify Services`, `Merqify Bookings`, `Merqify Events`, etc.) via `applicationContext`.
+  - Zero database migrations, preserving current single-account settlement while maintaining full compatibility with future Stripe Connect. Spec: `specs/2026-11-14-dynamic-vendor-branding/`.
+
+- **Staff stock import: upload, review and apply price lists in the staff panel (#1578, 2026-11-14)**
+  - `/staff/products/import` (store admins) replaces the #1216 importer: upload Excel or CSV (2,000 rows), pick columns the first time, then review every line grouped as Needs a decision / New / Updates / Unchanged / Skipped / Applied / Failed, with the matched product's PLU, price, size and live state, the runner-up and other sizes. Decide Update (any product, by search), Create or Skip with a note; held lines show their question.
+  - Apply runs in chunks from the browser, one transaction per line, each line claimed first so it is never applied twice; created products hidden with stock UNKNOWN; live prices and staff-edited fields kept; re-uploading creates nothing. Undo deletes untouched created products and restores fields still holding the import's value.
+  - Import settings per store in relational tables (migration `20261114150000_staff_stock_import`, 13 `StockImport*` models) with a settings screen; a settings change requires "Refresh plan". The CLI applies through the same `applyLine`, gains `settings-push` and `to-screen`; presets moved to `lib/stock-import/presets/` and took the generic rules from Aheed's profile (plans unchanged: 150 lines compared). Spec: `specs/2026-11-14-staff-stock-import/`.
+  - Fix: a brand with no other spellings stays in the stored settings (it outranks a longer store brand such as "LAZIZA ACHAR GOSHT" when naming), and when two rows claim one product the row that names it best keeps it ("Chicken Masala" no longer takes "Chicken Tikka Masala" from the exact row). Dry run of the three owner lists: only those two Laziza lines change.
+  - Aheed's import settings: "shanker" is a spelling of Shankar (brand clean-up 2026-11-14, AFC staging: 146 → 121 brands, 15 Shanker products linked).
+  - Aheed's import settings: TS / T S / T/S / T.S are Tropical Sun and Suryaa is Surya (owner, 2026-11-14; brand clean-up on AFC staging linked 158 products and split AL into its real brands).
+
+- **Grocery naming standard and category-specific filters for the stock import (#1573, 2026-11-14)**
+  - Clean names: Title Case with brand styling kept, sizes as g/kg/ml/L, and word order by category (spices: heat and colour first, form last; rice: grain length first, "Rice" last; fish: Fresh/Frozen last). Words are moved, never invented.
+  - A confident match keeps the till's extra words when the price list is terser ("Black Seeds" → "TRS Black Onion Seeds", "Dalchini" → "TRS Cinnamon Sticks", "Keema" → "Shan Keema Curry Mix"); `--previous-run` recovers till names an earlier run replaced.
+  - Presets `general`, `spices`, `rice`, `fish` (`scripts/stock-import/presets/`) for any store: Form; Variety and Grain; Species, Storage, Cut and Grade; Flavour, each only in its own categories. Dietary labels are never derived.
+  - The plan report lists possible duplicates already in the catalogue and every till-word name; apply refuses if a preset or the previous-run file changed. Skill updated. Spec: `specs/2026-11-14-grocery-naming-standard/`.
+  - Applied to AFC staging: 17 names standardised, nothing created, live products unchanged (73). Fix: an UPDATE confirmed by a reviewer now also keeps till words, so a re-run no longer undoes a till-word rename ("TRS Black Onion Seeds").
+  - Laziza price list (#1570): the Aheed profile gains the Laziza brand and file rule, the list's typos (biriuani, sinshi, masal) and synonyms (keema/qeema, behari/bihari, chargha/charga, korma/qorma). Applied to AFC staging: 3 created hidden, 5 updated, 10 held back for the owner; re-run 0 changes; live products unchanged (73).
+
+- **Staff products: brand filter and sort, low stock, store-wide low-stock number (#1572, 2026-11-14)**
+  - `/staff/products` gains a **Brand** filter (with **No brand**), a **Brand A–Z** sort (unbranded last), and a **Low stock** worklist in Needs attention and the Quick views: tracked, at least one left, at or below the product's own number. Rows show a Low stock label, "Low at N" and the price per kg / litre / 100 g.
+  - `VendorConfig.lowStockThreshold` (default 3, additive migration `20261114110000_vendor_low_stock_threshold`) is the store-wide default, set by store admins above the list. Saving moves every product still on the old number in one transaction; products with their own number keep it.
+  - Every path that creates a stock record (new product form, quick and bulk stock counts, the spreadsheet import, "mark untracked", `scripts/stock-import.ts`) starts at the store default instead of a literal 3; the inventory page's fallback was 5 and is now 3.
+  - The low-stock filter is a Prisma field reference (no raw SQL), checked on AFC staging over the HTTP adapter against the in-memory rule. Spec: `specs/2026-11-14-staff-products-brand-low-stock/`.
+
+- **Stock Data Import & Update Manager (#1570, 2026-11-14)**
+  - A reviewed spreadsheet import for any store: `scripts/stock-import.ts` (`plan` → `review.xlsx` → `decide` → `apply`) over the pure `lib/stock-import/`, driven by the `stock-import` Claude Code skill. Store quirks (columns, brands and aliases, spelling, synonyms, two-form splits, section → category, derived attributes) live in `scripts/stock-import/profiles/<vendor>.json`.
+  - Matches PLU, then barcode, then brand + name + size; only a unique same-size match is suggested as an update, conflicting forms (seeds vs leaves) never match, anything else waits for review. Blank cells, staff-edited fields, existing PLUs and live prices are kept. Optional was price, multi-buy, bundles and promotions.
+  - **Nothing it writes is live**: created products are hidden with stock unknown; created categories, tiers, bundles and promotions inactive. Re-running a reviewed sheet changes nothing.
+  - First run on AFC staging: Aheed's spices and Shan lists, 62 products created and 62 till products updated (clean names, prices, sizes, Shan/TRS brands, Spices & Masalas), 6 rows held as questions, 2 duplicates. Spec: `specs/2026-11-14-stock-data-import/`.
+
+- **Store and admin emails in the new design, part 3 of 3 (#1564, 2026-11-13)**
+  - **Shipped.** Parts 1-3 promoted to production 2026-11-14 (PR #1568, `5d2bee9c`); the `EmailTemplateOverride` migration applied by CI on both production databases. Notification matrix 1.5.1 adds sanity-check step 7.
+  - The owner order email and bulk digest, the Contact us message forwarded to the store, and the Client Setup test email now use the shared layout: store header, facts panel, one "Open in staff panel" button, and a staff footer line instead of a customer reason. Not editable. Inbound mail forwarded to the store is untouched.
+  - Plain text for all of them (the owner emails write their own; the forwarded contact message's is derived on send).
+  - Tests: owner-email link test updated (one action link; the others are the store site and Powered by), new layout cases in `tests/email-template-overrides.test.ts`.
+
+- **Editable email templates, part 2 of 3 (#1564, 2026-11-13)**
+  - **Why.** The owner wanted store admins to edit every customer email's wording themselves (decisions: wording fields, store admins).
+  - **Page.** `/staff/email-templates` (admin tier): the 14 customer emails with Default/Edited status; an editor per email with a live preview rendered by the sending code, **Send test** to the admin's own address, and **Reset to default** (two clicks, no browser dialog).
+  - **Rules.** Seven fields per email (subject, preview line, heading, intro, button, reassurance, sign-off; the staff reply only the last two). Unknown or malformed placeholders, unbalanced braces, line breaks in one-line fields and over-long values are refused with the reason. Text only: the layout escapes everything; `**bold**` is the one markup.
+  - **Sending.** Order, account, contact, staff-reply and basket emails read the store's overrides at render time; a failed read uses the defaults and never blocks the email.
+  - **Storage.** `EmailTemplateOverride` (one row per store per template, nullable fields, `updatedByUserId`), one hand-authored additive migration `20261113180000_email_template_override`. Saving all-blank removes the row.
+  - Docs: store admin guide 2.27.0 (new page section), notification matrix 1.4.0. Tests: `tests/email-template-overrides.test.ts`, contact-form wording cases.
+
+- **Branded email design system, part 1 of 3 (#1564, 2026-11-13)**
+  - **Why.** Every customer email was a few bare paragraphs with no layout, logo, preview line or plain-text part. The owner asked for one premium, consistent, trustworthy design across all notifications.
+  - **Layout.** `lib/email/layout/` renders every customer email from structured content: hidden preview line, the store's mark and name, heading, key-facts panel, items and totals, one table-cell button (Outlook-safe), reassurance, sign-off, and a footer with the store's address and site, why the email was sent, and "Powered by Merqify" (https://merqify.com). 600px, mobile-first, inline CSS, dark-mode aware.
+  - **Branding from the store's data** (ADR-004): `senderName`, the PNG mark, `brandGreenDark` (contrast-checked, else neutral) and `brandCream`, `VendorLocation`. Footer attribution is fixed to Merqify because the AFC cells set `PLATFORM_NAME` to the store's name.
+  - **Plain text everywhere.** `OutgoingEmail.text`; both adapters send it; `send` derives it from the HTML when absent, so outbox retries carry one too.
+  - **14 templates** (`lib/email/templates/registry.ts`): seven order events, verify email, reset password, existing account, contact and complaint acknowledgements, staff reply, basket reminder. Rewritten subjects (no store-name suffix; the From name is the store), preview lines, intros, reassurance and sign-offs. Locked: next-step sentences (shared with the order tracker), items, totals, every link, the marketing consent and opt-out lines. Staff replies keep the staff text verbatim and `Re:` threading.
+  - **Preview.** `npm run email:preview` renders every template with a store's real branding for sign-off.
+  - **Unchanged.** URLs, Better Auth flows, dispatch, dedupe, outbox, `[STAGING]` tagging. No migration.
+  - Docs: notification matrix 1.3.0, store admin guide 2.26.0. Spec: `specs/2026-11-13-email-design-system/`. Tests: `tests/email-layout.test.ts`, `tests/email-templates.test.ts`, and updated order, contact, basket, account and email-port tests.
+
+- **Sign-up with an existing email now tells the account holder (#1558, 2026-11-13)**
+  - **Why.** Re-registering an address that already had an account showed "check your email for a verification link" and sent nothing (found on AFC staging), leaving a real customer waiting for an email that never came.
+  - **Change.** Better Auth's `onExistingUserSignUp` hook sends that address "You already have an account with <store>", with a sign-in link and a forgot-password link (or "sign in with Google" for a Google-only account). It carries no token and changes nothing.
+  - **Still no enumeration.** The screen and HTTP response stay Better Auth's generic duplicate answer; the register screen now says "Check your email — we've sent a message to <email>", true in both cases. A send failure is swallowed and logged without the address. `/sign-up/email` stays under the per-store auth rate limit.
+  - **Docs.** Notification matrix 1.2.0 (event 17, sanity-check step 6), store admin guide 2.25.0, platform admin guide 1.17.0, shopping guide 1.9.0.
+  - Spec: `specs/2026-11-13-existing-account-signup/`. Tests: `tests/existing-account-signup.test.ts`.
+  - **Shipped.** Promoted to production 2026-11-13 (PR #1561, `12d6f670`).
+  - **Follow-up.** Verified on AFC staging (hook ran, generic response, no account created). The subject read "a Aheed", so it now says "You already have an account with <store>".
+
+- **Abandoned checkouts with an admin recovery email, and a notification matrix (#1554, 2026-11-13)**
+  - **Why.** The owner wanted to see abandoned checkouts and win some back with a well-judged email, and a single answer to "which email or alert goes out when".
+  - **Page.** `/staff/abandoned-checkouts` (store admins) lists the last 30 days' checkouts that expired before payment, using the existing cancelled orders, so nothing new is tracked.
+  - **Reminder.** **Send reminder** emails one recovery message per checkout, ever, within 7 days. It is only offered for signed-in customers with effective marketing consent (PECR; owner decision). An optional active discount code can be attached.
+  - **Duplicates.** The new `AbandonedCheckoutReminder` row (unique `orderId`) is claimed before sending, so a double click or a second admin cannot send twice. Failed sends retry for 24 hours.
+  - **The email.** Built on endowment, goal-gradient, cognitive ease, reciprocity, truthful loss framing and real anchoring. It never uses countdowns, invented deadlines or scarcity claims (CPRs, DMCC Act 2024), and always carries a Stop marketing emails link.
+  - **Notification matrix.** New KMS page `docs/developer-portal/notification-matrix.md`. Summaries were added to the store admin guide 2.24.0, staff playbook 2.22.0, platform admin guide 1.16.0, shopper guide 1.8.0 and onboarding guide 2.1.0.
+  - **Migration.** One hand-authored migration (`20261113120000_abandoned_checkout_reminder`), purely additive.
+  - Spec: `specs/2026-11-13-abandoned-checkouts/`. Tests: `tests/abandoned-checkout.test.ts`.
+
+- **Notification gaps: payment failed, contact acknowledgement, new account and error-rate alerts (#1552, 2026-11-13)**
+  - **Why.** The owner asked for a full email + Telegram notification set. Order confirmation, every status change, retries and de-duplication were already live (#1435, #1390, #1548); these were the four gaps.
+  - **Payment failed.** `checkout.session.async_payment_failed` sends the new order event `PAYMENT_FAILED` through `notifyOrderEvent`: a customer email ("no money has been taken") and the owner's email and Telegram. Only when this delivery cancelled the order, so a Stripe retry sends nothing. An expired checkout sends nothing.
+  - **Contact acknowledgement.** Every successful Contact us message emails the shopper a fixed acknowledgement from the store's sender, via `dispatchNotifications` (failures queue for the retry job). It echoes none of the shopper's text, so the form cannot relay a stranger's words.
+  - **New account.** Better Auth's `user.create.after` hook sends the store's Telegram recipients `New account: <store>`, the method and the time. No name or email.
+  - **Error rate.** `/api/jobs/check-error-rate` sends a breach to the new optional `PLATFORM_ALERT_TELEGRAM_CHAT_ID`, at most once an hour (KV key `error-rate:last-alert-at`). Unset keeps today's log-only line (#437).
+  - No migration, no new table. Refunds stay out of scope: no refund flow exists (#606).
+  - Docs: env-setup 1.40.0, platform admin guide 1.15.0. Spec: `specs/2026-11-13-notification-gaps/`. Tests: `tests/notification-gaps.test.ts`, `tests/stripe-webhook-payment-failed.test.ts`, `tests/contact-form.test.ts`.
+
+### Changed
+
+- **Every Contact us message alerts the store on Telegram (#1548, 2026-11-12)**
+  - **Why.** On Aheed staging, an enquiry reached `/staff/enquiries` and the forward-to email but sent no Telegram alert, because only complaints and messages naming the shopper's own order alerted (#1390 R12). The owner chose to be alerted for every message.
+  - `lib/contact/submit.ts` now alerts on every successful submission. Honeypot, invalid, rate-limited, order-not-found and no-recipient submissions still never alert. The brief gains `contactType`, so the first line reads `Complaint: <store>` or `Enquiry: <store>`. Email alerts and the Client Setup test alert keep `Order inquiry:`. There is still no message body, email address or phone in an alert. No migration.
+  - Docs: env-setup 1.39.0 (Telegram sanity check steps 6 and 8), platform admin guide 1.14.0.
+  - Spec: `specs/2026-11-12-telegram-every-enquiry/`. Tests: `tests/contact-form.test.ts`, `tests/order-alert.test.ts`.
+
+- **Staging email reaches Client Setup's own addresses (#1546, 2026-11-12)**
+  - **Why.** On staging, Send test email was refused ("recipient is not on EMAIL_ALLOWED_RECIPIENTS"), and so was mail to a forward-to mailbox a platform admin had just saved. The Worker cannot edit that secret itself.
+  - In allowlist mode, `lib/email.ts` now also accepts two more recipients. One is a mailbox saved as any receiving address's forward-to, looked up by `isRegisteredForwardTo`; removing the address withdraws it. The other is Client Setup's test email to the signed-in admin (`recipientIsSignedInAdmin`, which only that service may set). Everyone else still needs the secret. A failed lookup keeps the skip. Production (open mode) is unchanged and looks nothing up. No migration.
+  - The Receiving addresses card says so on staging. Docs: env-setup 1.38.0, platform admin guide 1.13.0.
+  - Spec: `specs/2026-11-12-staging-allowlist-client-setup/`. Tests: `tests/email-allowlist-client-setup.test.ts`.
+
+### Documentation
+
+- **Post-ship (2026-11-13).** `specs/roadmap.md` 1.203.0 records the #1552 and #1554 promotion (PR #1556). The notification matrix 1.1.0 gains a sanity-check table with a Last run line. Documentation only.
+- **Roadmap (2026-11-12).** `specs/roadmap.md` 1.200.0 records the #1548 promotion (PR #1550). Documentation only.
+- **Roadmap catch-up (2026-11-12).** `specs/roadmap.md` 1.197.0 adds the 20 missing change-log rows. They cover 12 slices (10–12 Nov) and their promotions (PRs #1498–#1543), so `sdd:audit` is clean again. Documentation only.
+
+### Added
+
+- **Pack sizes for the live catalogue: a free rule step before the AI (#697, 2026-11-12)**
+  - **Why.** None of the 73 live products had a net content, so shoppers saw no price per kg and the pack-size filter never appeared.
+  - **Suggest net content** on `/staff/net-content` now first reads, without AI, every pack size that is certain: a single fixed size in the name ("Squid Block – 2kg"), or a per-kg label matching the price ("£6.49 / kg" means 1 kg). Each becomes a PENDING suggestion marked "rules (no AI)" for a person to accept. The AI is then asked only about the rest. `lib/net-content-rules.ts`.
+  - **Fixed.** The pack-size reader called ranges ("Tilapia 500–800g" as 800g), minimums ("800g+") and "400g (Pack of 2)" high-confidence. They are now LOW, so neither the rules nor the catalogue importer trusts them. A wrong pack size shows a wrong price per kg.
+  - Spec: `specs/2026-11-12-net-content-rules/`. Tests: `tests/net-content-rules.test.ts` and `tests/net-content-staff-run.test.ts`.
+
+- **One pagination bar across the app; staff product search moved below the filters (#1538, 2026-11-12)**
+  - **Pagination.** `components/ui/Pagination.tsx` replaces six hand-built versions with the Staff Products design. Numbered pages, totals and a Go box appear on Staff Products, Staff Customers (now 1-based `?page=`, with a total) and typed Search. The same chips appear as "Page N" / Previous / Next / First page on category browsing, browse-only Search and both Orders lists. Those lists stay keyset-paged, as the architecture requires (owner decision).
+  - **Staff Products.** The search field and its button now sit below **Apply filters**.
+  - Pure helpers live in `lib/pagination.ts`. Rules are in `specs/design-system.md` 1.27.0 ("Pagination"), spec in `specs/2026-11-12-shared-pagination/`, tests in `tests/pagination.test.tsx`.
+
+- **Bundle and promotion images get the products' options (#1535, 2026-11-12)**
+  - **Bundles.** The photo box has **Auto-Generate with AI** (admins), **Remove photo**, and a "needs review" banner with **Approve photo**. The Bundles list shows "No photo" / "Photo needs review" and, for admins, **Fill missing bundle photos** (10 per click, live first). The AI prompt is built from the bundle's contents and rules out live animals, people and text.
+  - **Promotions.** **Generate banner with AI** makes a new photo without touching the wording; the upload is always offered (Replace), and AI banners are flagged until **Approve banner**.
+  - **Under the hood.** `imageNeedsReview` on `Bundle` and `Promotion`, and `AiFeature.BUNDLE_IMAGE` (hand-authored migration `20261112120000_bundle_promotion_image_review`). The new routes are `/api/admin/bundle-images/{generate,backfill}` and `/api/admin/promotions/banner-generate`, built on `lib/ai-image-store.ts` and `lib/ai-image-prompts.ts`. Spec: `specs/2026-11-12-bundle-promotion-images/`. Tests: `tests/bundle-promotion-images.test.ts`.
+
+### Fixed
+
+- **Pagination page numbers after the staging check (#1538, 2026-11-12)**: page 2 of a category read "Page 1" (the cursor stack never stores page 1), and a stale search link past the end read "Page 2 of 1"; it now offers "First page".
+
+- **Landing promotion slides fill the carousel on narrower screens (2026-11-12)**
+  - **What was wrong.** Below the large breakpoint the hero stacks. Each slide was only as tall as its own text, so a slide with short copy (e.g. "Fresh Catch Sale") left a bare band under its photo. The owner reported this from production.
+  - **Fix.** Slides no longer pin their height (`h-full` cancelled flex stretching), so every slide is as tall as the carousel. `components/layout/PromotionHero.tsx`; guarded by `tests/promotion-hero-slide-fill.test.ts`. Spec: `specs/2026-11-12-promotion-hero-slide-fill/`.
+
+- **The promotion edit page keeps the promotion's saved bundle, code or product (2026-11-12)**
+  - **What was wrong.** The edit page offered only switched-on bundles, active discount codes and products currently on offer. When a promotion's own target was switched off, the picker showed "-- Choose an active bundle --" and saving would have dropped the link. The owner saw this on "BBQ Chicken Pack: Save £8.48".
+  - **The fix.** The saved target is always listed, marked "(switched off — turn it on in Bundles)" or "(inactive)" where it applies. A department filter no longer hides the chosen product. Under the date fields, a hint says blank dates run the promotion until it is switched off; that promotion's blank dates were correct, since it has none set.
+  - **Tests.** `tests/promotion-target-options.test.ts`.
+
+- **Every live promotion shows on the landing page, and a plainer staff search box (2026-11-12)**
+  - **What was wrong.** The landing-page hero showed at most 3 promotions: `getLivePromotionsForStorefront` defaulted to `limit = 3`. With 7 live in production, 4 never appeared.
+  - **The fix.** The default is now `HERO_PROMOTION_LIMIT` (12). The hero is already a slideshow with dots, so the extra promotions become extra slides, in priority order. `tests/landing-promotions-limit.test.ts` guards it.
+  - **Staff Products search.** The placeholder reads "Search your favourite products…" instead of naming PLU and barcode (owner request). The search still matches name, PLU and barcode.
+
+- **Overlapping deploys no longer collide on one Worker (#1509)**
+  - **What happened.** #1507 and #1508 merged into `staging` about a minute apart, and their `deploy-staging` runs overlapped (12:38–12:42 UTC, 2026-11-11). Both deployed `afc-store-staging` at once. The second run's `wrangler secret put` failed with "the latest version of your Worker isn't currently deployed", because the first run had just uploaded a version. Staging was left one commit behind until the job was re-run.
+  - **The fix.** Each deploy job has its own `concurrency` group (`deploy-<env>-platform`, `deploy-<env>-afc`) with `cancel-in-progress: false`, in both deploy workflows. Runs for the same cell queue. The two cells still deploy in parallel (#1505). GitHub keeps one pending run per group, so a burst of merges still ends on the newest commit.
+  - **Tests.** `tests/dedicated-cell-topology.test.ts` asserts both groups in each workflow.
+
+- **The AFC cell no longer binds empty image buckets in the Merqify account (#1503, part of #1337)**
+  - **What was wrong.** `[env.afc-staging]` and `[env.afc-production]` bound `IMAGES` to `afc-images-staging` / `afc-images-production` in the **Merqify** account. Both buckets were empty on 2026-11-11, and no code reads `IMAGES`. Aheed's real images are written through the S3 API (`lib/storage`, `S3_*` secrets) to the same-named buckets in **Aheed's own Cloudflare account** and served from `images.aheedfoodcentre.co.uk`. That is where the 25 homepage images checked during the audit were served from.
+  - **The fix.** Removed both bindings, with a comment saying why a dedicated cell has none. `tests/dedicated-cell-topology.test.ts` now asserts there is no `r2_buckets` block in either AFC env. The scaling doc explains where each cell's buckets live.
+  - **Also.** The unused `UK_LOCATION_REF_DIRECT_URL` Worker secret is deleted from the AFC Workers: the app never reads it, and `configure-env` routes it to GitHub only.
+  - **Owner, later.** Delete the two empty `afc-images-*` buckets in the Merqify account after re-checking they are empty.
+
+- **The Aheed Food Centre cell deploys in its own job, independently of ShopLocal (#1505, part of #1337)**
+  - **What was wrong.** In `deploy-production.yml` and `deploy-staging.yml`, the AFC cell's migrate, route check and three Worker deploys ran at the end of the platform's `deploy` job. Any platform failure (build, migrate, route check or wrangler) left Aheed undeployed, and every Aheed release waited on ShopLocal's.
+  - **The fix.** A `deploy-afc` job in both workflows that needs only `quality` and runs in parallel with `deploy`. It keeps the same order: build, then migrate, then route check, then app Worker, scheduler and inbound email. Both jobs deploy the same commit, so ShopLocal changes still reach `www.aheedfoodcentre.co.uk` on every release.
+  - **Tests.** `tests/dedicated-cell-topology.test.ts` asserts, for each workflow, that the AFC steps are in their own job needing only `quality`, that the job builds before it migrates, and that no AFC step is left in the platform job. Run against the old workflows, both new tests fail.
+  - **Docs.** `specs/architecture.md` and `env-setup.md` now describe "same-commit, parallel jobs" instead of "lockstep".
+
+- **The Cloudflare for SaaS fallback origin is routed to the platform production Worker (#1482, phase B of 2)**
+  - **The change.** `fallback.merqify.com/*` is now a zone route under `[env.production]` (`aheed-store-production`). Platform production holds several active vendors, so a custom hostname that names no origin and has no `VendorDomain` row resolves to no vendor and is sent to `/coming-soon` (`lib/tenant.ts`, `tests/tenant.test.ts`). The test is renamed `#1482: only the platform production Worker routes the SaaS fallback origin` and asserts both halves.
+  - **Docs.** The onboarding runbook and the scaling doc say the fallback is for marketplace clients only. A dedicated cell names its own origin, and its `www` CNAME points there. The runbook also has a tenant-safety note, a post-change check and a rollback.
+  - **Rollback.** Delete `fallback.merqify.com/*` in merqify.com → Workers Routes. The fallback then fails closed with a 522, which affects no hostname today. Then revert this change.
+  - **Known limits, not changed here.** The "Coming soon" page links to the oldest active vendor's canonical host. If platform production ever had exactly one active vendor, `lib/tenant.ts` would serve that vendor to unmatched hosts.
+
+- **The AFC production Worker no longer routes the Cloudflare for SaaS fallback origin (#1482, phase A of 2)**
+  - **What was wrong.** `fallback.merqify.com/*` was bound to `afc-store-production`. The fallback origin serves every custom hostname that names no origin of its own, and the AFC cell holds one vendor, so `lib/tenant.ts` resolves any unmatched host to Aheed. On 2026-11-11, `https://fallback.merqify.com/` served Aheed's storefront. Any other client's hostname left on the fallback would have done the same.
+  - **Checks before the change.** Custom Hostnames (filters All) lists only `staging.aheedfoodcentre.co.uk` (origin `afc-staging-origin.merqify.com`) and `www.aheedfoodcentre.co.uk` (origin `afc-origin.merqify.com`), so no hostname depends on the fallback.
+  - **The fix.** Removed the route. The new test `#1482: no single-vendor cell routes the SaaS fallback origin` stops either AFC env from claiming it again. Until phase B, the fallback returns a Cloudflare 522, which affects no hostname.
+  - **Phase B** binds the route to the platform production Worker (`aheed-store-production`), where an unmatched host resolves to no vendor and gets `/coming-soon`. It is a separate release because `deploy-production.yml` deploys the platform Worker before the AFC Worker, so one release would have the platform claim a route the AFC Worker still holds.
+  - **Rollback.** Restore the removed `[[env.afc-production.routes]]` block (`fallback.merqify.com/*`, `zone_name = "merqify.com"`) and redeploy, or add the route to `afc-store-production` in merqify.com → Workers Routes.
+
+- **AFC production owns its Cloudflare for SaaS origin (#1482, needed before promotion)**
+  - **What was wrong.** `afc-store-production` had no origin of its own. The `www.aheedfoodcentre.co.uk` custom hostname still names `aheed.merqify.com`, the platform production Worker, so `www` reached the AFC Worker only through its routes. That is the same setup that sent `staging.aheedfoodcentre.co.uk` to the wrong Worker on 2026-11-10 (fixed for staging by #1489).
+  - **Fix.** `afc-store-production` claims `afc-origin.merqify.com` as a custom domain, already listed in `SAAS_ORIGIN_HOSTS`. `tests/worker-routes.test.ts` checks the route exists, is a custom domain, and no other environment claims it. The onboarding runbook names it.
+  - **Also: the internal docs site builds again.** `deploy-docs-internal` had failed on every `staging` push since #1480: `saas-scaling-cost-and-isolation-architecture.md` used `<br>` inside a table, which the docs site's MDX parser rejects. Lines 56 and 58 now use `<br/>`. The same workflow runs on `main`, so the promotion would have broken the production docs deploy too.
+  - **After the promotion deploys,** the owner sets the `www` custom hostname's Origin server and SNI to `afc-origin.merqify.com` and changes the Aheed zone's `www` CNAME to it (the CNAME is what moves traffic). The `fallback.merqify.com/*` route stays until `www` is confirmed on the new origin.
+
+- **Each cell has its own job-signals KV namespace (#1491, found while enabling the warm-up)**
+  - **What was wrong.** `afc-staging`/`afc-production` bound the platform `staging`/`production` `JOB_SIGNALS` namespaces (ids copied in #1331). So one cell emptying its contact or notification outbox deleted the other cell's pending marker, leaving those retries until the 03:00 run, and the two cells would have shared the database warm-up schedule and activity marker. Every job still read its own database, so no data crossed cells.
+  - **Fix.** New namespaces `afc-jobs-staging` (`9b5c84f2…`) and `afc-jobs-production` (`21b5000f…`) in the Merqify account. Both `wrangler.toml` files point the AFC environments at them. `tests/job-signals-namespaces.test.ts` fails if two environments share an id or a scheduler differs from its app Worker. `env-setup.md` lists the four namespaces.
+  - **On deploy** each AFC cell starts with an empty marker store. That is harmless: the 03:00 ungated run is the designed backstop, and the warm-up publishes on its next save.
+
+### Added
+
+- **Copy the catalogue from staging to production, images included (#1523)**
+  - **What.** `scripts/catalogue-copy-staging-to-production.ts` copies one vendor's catalogue (categories, products, tiers, stock, bundles, promotions, brands, attributes, images, category assets and the stock/restriction audit trail) from a cell's staging database to production. The production step becomes one dry run and one apply, instead of six catalogue scripts, and no image is generated again.
+  - **How.** AFC staging is a Neon branch of production, so rows share ids and image keys address the same row on both sides. The script compares row by row and writes only changed fields. It copies the image objects production's bucket lacks (11 of 125 on 2026-11-12) before any row. Orders, customers and settings are not touched. Only image rows and bundle lines are mirrored; other production-only rows are reported and kept.
+  - **Activation is an explicit choice.** `--activation keep-production` keeps production's on/off switches (pre-launch, everything stays hidden). `--activation copy` takes staging's. A restricted product is off either way.
+  - **Guards.** Dry run by default; `--apply --confirm-host <host> --production`; it refuses on a vendor-id mismatch, same host or bucket, a slug/PLU clash or a missing discount code, before any write. Against dev, whose data was seeded separately, it reported 6,120 clashes and wrote nothing.
+  - **Retries dropped storage connections.** The owner's first production dry run stopped on a bare `fetch failed`: R2 reset 47 of 250 HEAD requests (`ECONNRESET`, on both buckets). Every storage call now retries a dropped connection up to 5 times with backoff, 4 at a time, and a final failure names the object. An HTTP error such as a 403 is not retried. Re-run against R2: 250 of 250 succeeded.
+  - **Tests.** `tests/catalogue-copy-staging-to-production.test.ts` (14).
+
+- **Stock list on staging, a faster Products page, and honest savings framing (#1523)**
+  - **Stock list (Aheed staging only).** The client's `Stock to upload.xlsx` holds 100 product rows (52 Fish, 46 Fruit & Veg, `STELLA BOTTLE`, `ANGEL SLICES 5`). All of them already existed, created by the owner's price list (#1330) under corrected spellings, so **no products and no categories were created**. `scripts/catalogue-apply-stock-list.ts` moved the 104 matched products into the spreadsheet's categories (Fish & Seafood › Frozen Fish, Fruit & Vegetables › Fresh Vegetables / Fresh Fruit; 50 moves, several out of inactive subcategories shoppers could not browse). It set every one to stock **Not tracked**, with an audit row each, and switched on the **59 with a price and no restriction**. The 44 priced at £0 stay hidden as "price needed", and STELLA stays hidden (age-restricted). Dry run by default, `--confirm-host`, and `--production` for a production file. A re-run changes nothing. Production is untouched: every production product stays hidden until go-live.
+  - **Products page (`/staff/products`).** Search has its own row and matches name, **PLU** or **barcode**. Numbered pagination sits **above and below** the list ("Page 3 of 63 · Showing 51–75 of 1,560"), with page numbers, Previous/Next and jump-to-page. Page sizes are **25 / 50 / 100** (no "All", owner decision). New: a **Sort** (newest, name, price either way), **Needs attention** worklists (price needed, ready to switch on, no photo) as a filter and as one-click quick views, a red **Price needed** badge, the PLU, the was-price and multi-buy offer on each row, and **Clear all**. Every page link keeps every filter. A repeated query parameter no longer reaches the parser as an array.
+  - **Bulk stock counts.** Each row has a **Qty** box, and **Set selected to N** fills the ticked rows. One **Save N quantities** writes only the changed rows, in one interactive transaction (`bulkSetInventoryQuantities`, `getPrismaWs()`), with the same rules as the Inventory quick update: whole numbers 0–100,000, a count makes the product Tracked, and each change gets an `InventoryAuditLog` row (`STAFF_ADJUSTMENT`). Rows already at that count, and ids from another vendor, are skipped and reported. **Discard changes** restores the page.
+  - **Savings framing (storefront).** `lib/price-psychology.ts` is now the one place the card, Quick View and product page word an offer. A markdown reads "Save £1.00 (20%)", with the percentage rounded down so it is never overstated. A multi-buy reads "4 for £18.00 · save £2.00", where the saving is the cart's own `tierSavingPence`, so the figure is what checkout charges. No urgency, countdown or invented-scarcity copy is added, following the UK unfair-trading rules on reference prices and pressure selling.
+  - **Standing decision.** Offset paging for this one staff list is recorded as a second scoped exception to the keyset rule in `specs/architecture.md` (1.49.0). The list is vendor-scoped and capped at 100 rows a page. The keyset `listProductsForAdmin` stays for the bundle picker.
+  - **Docs and tests.** The staff guide's Catalogue section covers finding products and bulk stock counts. New tests: `tests/price-psychology.test.ts`, `tests/bulk-quantity.test.ts` (parser, transaction, paging, sort, needs, search), `tests/catalogue-apply-stock-list.test.ts`, and extended `tests/staff-products-query.test.ts` (page parsing, window, round-trip). Spec: `specs/2026-11-11-stock-list-products-page/`.
+
+- **Generated images for live offer products, bundles and banners: a stop-gap with poor results (#1521)**
+  - Owner: "generate images for the live stock, promotions and bundles". `scripts/generate-live-images.ts` targets active products with no real image, and active bundles and promotions with no image.
+    - Products go through `runProductImagePipeline` with Open Food Facts off, and are flagged "Image needs review".
+    - Bundles and banners use the same Workers AI model, with plain photograph prompts.
+    - Everything is metered against the daily AI budget, with a per-item failure guard, a dry run by default and `--production`.
+  - **Staging, 2026-11-11.** 33 images were generated across two prompt versions and every one was looked at.
+    - **Unusable, removed:** live birds in the whole-chicken bundles and banner; a live chick for "Baby Chicken"; whole chickens for "Turkey Box"; garbled text drawn on packaged items and on the first round's banners ("Wolle Chicken", "Greve Chicken").
+    - **Kept, flagged for review:** 11 product photos (fish and turkey boxes, drumsticks, niblets, medium and hard chicken), none of them convincing.
+    - **Refused** even when reworded: Chicken Breast and Boneless Thigh.
+    - The run used the store's whole daily allowance (3,053 of 3,000 neurons).
+  - **Finding.** Real photographs of the stock are needed for the live offer lines. This script only fills gaps, and every image it produces needs a person to look at it.
+
+- **Switch on Aheed's offer products, their departments, bundles and banners (#1519, part of go-live S1e)**
+  - Owner: "activate the products for which there are offers, otherwise they are not visible". `scripts/catalogue-activate-offers.ts` switches on every product with an active multi-buy or an Offer Type value, unless it is restricted or priced at £0.
+  - It changes stock mode UNKNOWN ("not for sale") to UNTRACKED, so these products can be bought without a stock count. Stock the owner already tracks is left alone: Medium Chicken stays TRACKED at 60.
+  - It switches on the products' departments and parents, every bundle made only of these products, and the promotions linked to those bundles or departments. Nothing else is activated.
+  - **Staging, 2026-11-11:** 14 products, 5 departments (Chicken, Meat & Poultry, Frozen Meat, Frozen Fish, Fish & Seafood), 10 bundles, 7 promotions. `/bundles/four-medium-chickens` shows £18.00, normally £20.00, Save £2.00, with "Buy this offer". The Chicken department lists all 7 chicken products, and the homepage banners link to the bundles. A re-run changes nothing.
+  - Dry run by default; `--confirm-host` to apply; `--production` for a production secrets file. Tests: `tests/catalogue-activate-offers.test.ts`.
+
+- **One-click "Buy This Offer": tier-priced bundles, a page per bundle, banners that link to it (#1517; spec `specs/2026-11-11-offer-bundles/`)**
+  - **What was wrong.** The cart and checkout already price multi-buys (`lib/tier-pricing.ts`), but a bundle's displayed total was the sum of normal prices, so a "4 for £18" bundle would show £20. A promotion linked to a bundle pointed at `/categories?bundle=<slug>`, which no page reads.
+  - **Pricing.** `lib/bundle-pricing.ts` prices each line with the same `tieredLineTotalPence` the cart uses, and adds `bundleRegularPence` and `bundleSavingPence`. The bundle repository and the promotion query select each product's price tier.
+  - **Storefront.**
+    - `BundleCard` shows the offer total, the normal total struck through and "Save £X", and its button reads "Buy this offer" when there is a saving. The bundle name links to the new `/bundles/[slug]` page, where an unknown, inactive or unavailable bundle is a 404.
+    - A bundle promotion now lands on that page labelled "Buy This Offer" (`lib/promotion-cta.ts`, pure and tested). A bundle beats a category; an explicit link or label beats both.
+  - **Aheed data (staging; inactive until go-live S1e): `scripts/catalogue-offer-bundles.ts`.**
+    - 10 bundles: 7 single multi-buys (4 Medium Chickens £18, 4 Baby £15, 4 Hard £19, breast 3kg £21, thigh 3kg £19, niblets 2kg £11, drumsticks 3kg £12) and 3 combined packs (Whole Chicken Trio £52, Chicken Family Feast £44, BBQ Chicken Pack £31).
+    - 4 promotions linked to them.
+    - An **Offer Type** filter (Multi-Buy on 7 products, Box Offer on 7) through the existing vendor-filter chips. The existing filters (On offer, which counts multi-buys; Brand; Halal; Fresh; price) are fed by the loaded data.
+    - A re-run changes nothing.
+  - **Tests.** `tests/offer-bundles.test.ts` (pricing parity with the cart; banner destination, label and price) and `tests/catalogue-offer-bundles.test.ts`. The full suite (6,340 tests) passed after one fix: the struck-through price was `text-black/50`, which the #649 legibility rule forbids, and is now `/60`.
+
+- **Aheed catalogue S1: restricted lines and departments (#1200, #1330; spec `specs/2026-11-11-aheed-catalogue-s1/`)**
+  - **S1c: `scripts/catalogue-restrict-by-policy.ts`.** The 2026-11-07 import bypassed ADR-007's restriction policy, so tobacco, alcohol, lottery, phone cards, newspapers, e-pay and stamps arrived unrestricted.
+    - The script applies `DEFAULT_ADR007_POLICY` to existing products by department, through `setProductRestriction` (tighten only, product switched off, audit row).
+    - It sets `NEEDS_REVIEW` on restricted-goods name keywords in DEFAULT and MISC. Known false positives (cider or wine vinegar, vine leaves) are excluded.
+    - `PROHIBITED` and `AGE_RESTRICTED` can never be cleared in the app, so lines the till misfiled (e.g. a dried shrimp under INSTANT LOTTERY) are named with `--soften-plu` and get `NEEDS_REVIEW` instead.
+    - **Applied on staging, 2026-11-11:** 54 lines (24 age-restricted, 22 not deliverable, 8 needs review), with PLUs 4559, 4981, 5516 and 6424 softened by the owner's decision. A re-run changes nothing.
+  - **S1b: `scripts/catalogue-department-map.ts`**, with its rules in `prisma/manifests/aheed-department-map.json` and pure matching in `scripts/lib/department-map.ts`.
+    - `propose` reads the client's stock file (PLU → till department and sub-department) and the database, and writes a review CSV to `.import-reports/`. The rules are till department, then GROCERIES sub-department, then whole-word name keywords; fresh-produce words apply only within FRUIT & VEG.
+    - `apply` moves products to the reviewed targets and creates missing sub-departments **inactive**. It writes `categoryId` only.
+    - **Applied on staging, 2026-11-11:** 4,651 products moved and 8 sub-departments created. `Groceries` went from 3,229 to 59 and `DEFAULT` from 1,060 to 522, the lines no rule recognised, left for review. A re-run moves nothing.
+  - Both scripts do a dry run by default, need `--confirm-host` to apply, and need `--production` for a production secrets file. Production waits for the owner's approval.
+  - **Department tree: `scripts/catalogue-taxonomy.ts`** with `prisma/manifests/aheed-taxonomy.json`.
+    - About 37 top-level categories become **12 shopper departments** with sub-departments, all in Title Case: Meat & Poultry, Fish & Seafood, Fruit & Vegetables, Food Cupboard, Drinks, Snacks & Sweets, Bakery, Dairy & Chilled, Frozen Food, Household, Health & Beauty, Baby & Pet.
+    - Two hidden groups: Not Sold Online (tobacco, alcohol, phone cards, newspapers, lottery, stamps) and Needs Review.
+    - Existing categories are reused by slug, so their images are kept. 16 obsolete categories are archived, and archiving refuses any category still holding products.
+    - **Staging:** 66 nodes set, 258 products absorbed.
+  - **Owner's price list: `scripts/catalogue-load-price-list.ts`.** The list itself stays outside the repository.
+    - It is the main data: same-name products are overridden (word-set match, plus aliases).
+    - Multi-buy offers become price tiers. Box offers become their own products. Diamond and Pluvera are brands. Offer banners are created inactive. Unpriced fruit and veg are created hidden at £0 and listed as "price needed".
+    - **Staging:** 13 overridden, 134 created, 7 multi-buy tiers, 7 box products, 4 inactive promotions. One duplicate till row is reported ("DIAMOND CUT CRAB"). A re-run matches all 147 items and creates nothing.
+  - **S1d images** (#1515) is blocked: the client's export has no barcodes. No AI images.
+  - **Tests.** `tests/catalogue-restrict-by-policy.test.ts` and `tests/catalogue-department-map.test.ts`, 40 tests. The second runs against the real rules file.
+
+- **Scripts to clear test orders from a cell, and to turn a production copy into staging (#1512, part of #1337)**
+  - **`scripts/delete-cell-orders.ts`** deletes every order in one cell database. The owner's rule (2026-11-11): Aheed production holds no orders before go-live.
+    - It has three modes: dry run (default; lists order number, date, status, total and Stripe mode, nothing personal), `--rehearse` (runs the whole delete transaction, then rolls it back), and `--apply`, which needs `--confirm-host`.
+    - It refuses any Stripe **live** payment.
+    - In one transaction it also deletes loyalty accounts left empty, gives back the redemptions those orders used on discount codes, and deletes guest addresses that only those orders used.
+    - Rehearsed on AFC staging: 2 orders deleted inside the transaction, rolled back, staging unchanged.
+  - **`scripts/cell-staging-after-refresh.ts`** runs after Aheed staging's database is refreshed from production (a Neon branch of the production project, "Reset from parent"). It rewrites production's host and addresses to the staging form: `VendorDomain` `www.` → `staging.`, and the sender and inbound addresses `@<domain>` → `@staging.<domain>`.
+    - Without it, the staging deploy's route check would fail and staging emails would link to production.
+    - It is idempotent, has a dry run by default, and refuses the production database.
+    - It also adds `-staging` to the copied `HealthCheck` label, so `/api/health` on staging no longer reports production's `afc-dedicated-cell`. Found on the first real refresh, 2026-11-11.
+  - **First real refresh (2026-11-11).**
+    - The owner deleted production's 2 test orders: backup branch first, then dry run, rehearse, apply. Result: 0 orders.
+    - The owner created Neon branch `staging` (`ep-super-cherry`) from production.
+    - The fix-up rewrote 5 rows on it.
+    - The staging Worker's `DATABASE_URL` now points at the branch. `staging.aheedfoodcentre.co.uk` serves production's catalogue, including `/products/medium-chicken`, which exists only in production's data.
+  - **Docs.** `env-setup.md` §4 sets out the order: backup branch, delete orders, create the staging branch, repoint secrets, run the fix-up, verify; and how to refresh before each import rehearsal.
+  - **Tests.** `tests/delete-cell-orders.test.ts` and `tests/cell-staging-after-refresh.test.ts`, 7 tests.
+
+- **Read-only Aheed data inventory script (#1504, part of #1337)**
+  - `npx tsx scripts/aheed-data-inventory.ts <secrets file> <URL key> [--images]` prints per-vendor **counts only**, so the output can go into an issue. It covers products (active), categories, bundles, product, bundle and category images, staff memberships (demo flagged), orders by status, signed-in and guest customers, and payments by Stripe mode and status. The sender address is reported by domain only, and nothing is written. `--images` sends a HEAD request for every image key to the file's `CDN_BASE_URL`.
+  - Purpose: prove Aheed's catalogue and images are complete in its own cell, and show whether any real customer or order sits on ShopLocal before go-live.
+  - **First run, AFC staging (2026-11-11):**
+    - 6,103 products, **0 active**.
+    - 5 product images, 1 bundle image, 66 category images: 72 keys, **4 missing** from `images-staging`.
+    - 2 test-mode orders.
+    - Production runs go through the owner.
+  - `tests/aheed-data-inventory.test.ts` covers the secrets-file parser (plain and spaced forms), domain-only reporting and Stripe mode detection.
+
+- **Database warm-up ping during opening hours and after signed-in activity (#1491)**, spec `specs/2026-11-10-db-warmup-ping/`
+  - **Why.** Neon suspends compute after 5 minutes with no query. On 2026-11-10 the first request after idle took 7.1 s on Aheed staging, against ~0.2 s warm.
+  - **What.** A new `*/4 * * * *` Cron Trigger on every scheduler environment pings `POST /api/jobs/warm-db` (token-guarded, one trivial query on the main database only, never the postcode reference DB). It pings only inside published windows, or within N minutes of signed-in activity. The scheduler decides from KV alone (`db-warmup:schedule`, `db-warmup:last-activity`), so deciding never wakes the database, and **every doubt skips**: the opposite of the other jobs, because a missed ping costs one cold start while a stuck one costs compute all night. Each tick logs `warmup tick ran=… reason=…`.
+  - **Schedule.** `lib/db-warmup/schedule.ts` computes 8 days of Europe/London, DST-correct windows from `DbWarmupConfig` and every vendor's `VendorWeeklyHours` and `VendorHoursOverride` (union across the cell, closed days skipped). It is republished on settings saves, on every opening-hours or override change, and by a new daily job `/api/jobs/refresh-warmup-schedule`.
+  - **Activity.** Every server-side session read goes through `getAuth().api.getSession`, now wrapped (`withWarmupActivity`). A signed-in result records `db-warmup:last-activity` in KV, throttled to one write per 3 minutes and handed to `waitUntil`, with no database write. A ping never counts as activity.
+  - **Admin page** `/staff/platform/db-warmup` (platform admins only). It has an on/off switch (default **off**), mode (opening hours, the default / always / custom window / activity only), lead minutes, the activity toggle and minutes, and compute size and price. It shows the next 7 days of windows, last ping, last activity, "expected to go cold at", and a monthly CU-hour and cost estimate beside always-on. The save is allow-listed and audited (`updatedBy`).
+  - **Migration** `20261110130000_db_warmup_config` (hand-authored per #895, additive): enum `DbWarmupMode` and table `DbWarmupConfig`, a single row per cell with integers for compute (milli-CU) and price (micro-USD).
+  - **Docs.** Platform admin guide section, and `env-setup.md`'s Cron Trigger budget corrected (8 live before, 12 after).
+
+- **Staging only mails the allow-list again; production stays open (#1482, owner decision 2026-11-10)**
+  - **What was wrong.** `EMAIL_RECIPIENT_MODE = "open"` had been set on `[env.staging.vars]` (#1459) and copied to `[env.afc-staging.vars]` (#1478), so both staging Workers could email any address, including real customers copied into staging. `docs/developer-portal/env-setup.md` already said staging should only mail `EMAIL_ALLOWED_RECIPIENTS`.
+  - **Fix.** Both staging envs leave it unset, which `lib/email/policy.ts` treats as allowlist mode. Both production envs keep `"open"`. Both staging Workers already hold an `EMAIL_ALLOWED_RECIPIENTS` secret, so staging still mails the listed test addresses. `tests/staging-email-allowlist.test.ts` pins the split per environment.
+  - **Runbook (v1.2.0).** The dedicated-cell warning and troubleshooting row now name the step that actually moved Aheed staging traffic on 2026-11-10: the client zone's proxied `staging` CNAME must target the cell's origin (`afc-staging-origin.merqify.com`), not the platform's.
+
+- **Aheed staging is served by its own Worker again: a dedicated SaaS origin (#1482, #1331)**
+  - **What was broken.** The Cloudflare for SaaS custom hostname `staging.aheedfoodcentre.co.uk` had `aheed-staging.merqify.com` as its origin: the **platform** staging Worker's custom domain. Since 2026-11-10 the platform Worker answered for the Aheed staging host, with the Merqify footer, the platform database and the platform Google client, so Google sign-in failed with `redirect_uri_mismatch`, even though the AFC Worker's route `staging.aheedfoodcentre.co.uk/*` exists. The onboarding runbook told operators to set exactly that origin.
+  - **Fix (code).** `afc-store-staging` owns `afc-staging-origin.merqify.com` as a custom domain. `scripts/verify-worker-routes.ts` gains `SAAS_ORIGIN_HOSTS` (`fallback.merqify.com`, `afc-staging-origin.merqify.com`, `afc-origin.merqify.com`), which the vendor comparison skips. `tests/worker-routes.test.ts` checks that the route exists, is a custom domain, and is claimed by no other environment.
+  - **Fix (owner, after deploy).** Set the custom hostname's Origin server and SNI to `afc-staging-origin.merqify.com`. The runbook (`docs/platform-admin-guide/cloudflare-saas-onboarding-runbook.md` v1.1.0) now carries a dedicated-cell warning, the order of steps, the per-cell Google client, and a troubleshooting row.
+  - **Also done (2026-11-10, not code).** The `afc-staging` Worker's `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` held the platform client. They were replaced with the Aheed client from `secrets/afc-staging.vars`.
+
+- **Aheed dedicated cell deploys: Cloudflare for SaaS routes (#1331 follow-up, split from PR #1485)**
+  - **What was broken.** `deploy-staging` run 42804393058 failed at "Deploy AFC Dedicated Worker" with `Could not find zone for staging.aheedfoodcentre.co.uk`. The `aheedfoodcentre.co.uk` zone lives in the client's Cloudflare account, so a `custom_domain` route cannot be created from the Merqify account. The script still published, leaving the AFC staging Worker on new code while its scheduler and inbound Worker were skipped.
+  - **Fix.** `afc-staging`/`afc-production` use `zone_name = "merqify.com"` routes (`host/*`), plus `fallback.merqify.com/*` on production: the Cloudflare for SaaS fallback origin. `scripts/verify-worker-routes.ts` compares `host/*` as the bare host and ignores the fallback host. `tests/worker-routes.test.ts` now expects 4 custom domains.
+  - **CSP.** `img-src` adds `https://*.aheedfoodcentre.co.uk`.
+  - **Not included.** `scripts/migrate-aheed-to-dedicated-cell.ts` stays on PR #1485 pending the owner's decision on copying AFC production data into staging.
+
+- **Enquiry tables reach the same shape on every database (#1482 R30a)**
+  - **What was broken.** The original text of `20261109225000_vendor_enquiries` had been applied by hand on 2026-11-09 to AFC staging, AFC production and Merqify production, before that migration was edited in place on 2026-11-10. `prisma migrate deploy` never re-checks an applied migration's checksum, so those three kept the old shape: text `source`/`status`, the reply columns, and no `VendorEnquiryReply`. The new code fails against that shape; all three held 0 rows when checked.
+  - **Fix.** The new hand-authored migration `20261110120000_vendor_enquiries_reshape` is one guarded `DO` block. On the old shape it creates the enums if missing, converts `source`/`status`, creates `VendorEnquiryReply`, copies any recorded reply into it, and drops the three reply columns. On the new shape (dev, Merqify staging) it does nothing.
+  - **Proven.** `scripts/verify-enquiry-reshape.ts` tests it against dev in throwaway schemas: the old shape converts with replies kept, the FK cascades, the status default holds, a second run is a no-op, and the new shape is untouched. `tests/migration-enquiry-reshape.test.ts` guards the file's structure.
+
+- **`deploy-staging` unblocked: the route guard knows about dedicated cells (#1482 R34a, #1331)**
+  - **What was broken.** Every `deploy-staging` run since `e94ebbb5` (#1477, 2026-11-08) failed at "Verify Worker routes", so #1478, #1480 and #1481 never reached the staging Workers. The platform staging database still holds a `VendorDomain` row for `staging.aheedfoodcentre.co.uk`, which the dedicated `afc-staging` Worker now routes. The script's own advice (`--write`) would have moved that custom domain off the dedicated Worker.
+  - **Fix.** `scripts/verify-worker-routes.ts` treats a host routed by another environment in the same `wrangler.toml` as covered, and prints an INFO line naming that environment. A host routed by no environment still fails the deploy. This is covered by `tests/worker-routes.test.ts`, including the real `wrangler.toml` for the staging and production Aheed hosts.
+
+### Added
+
+- **Enquiries inbox, Team & Access provisioning and inbound-email recording (#1482)**, retro-specced at `specs/2026-11-10-pr1481-enquiries-team-access-retro/`
+  - **`/staff/enquiries` (staff and store admins).** Lists the store's 100 newest customer messages from the Contact us form and from inbound store email, with status filters and search. Staff reply by email as the store, and mark messages Resolved or Reopen them. A reply is recorded only if the email was actually sent; `skipped` (staging allow-list) or `failed` shows the reason and records nothing. Replies are append-only, Reply-To is the store address the customer wrote to, and status values are allow-listed.
+  - **Recording.** A successful, non-honeypot contact-form submission creates a `CONTACT_FORM` enquiry; a failure to record never changes what the shopper sees. After forwarding, the inbound-email Worker posts the sender and plain-text body (at most 4,000 characters) to the new token-guarded `POST /api/inbound-email/record`, which caps every field and stores an `INBOUND_EMAIL` enquiry. A non-2xx response is logged without personal data.
+  - **Migration `20261109225000_vendor_enquiries`** (hand-authored per `#895`, purely additive): enums `EnquirySource` and `EnquiryStatus`, tables `VendorEnquiry` and `VendorEnquiryReply`. `scripts/lib/neon-migration-plan.ts` skips both.
+  - **Team & Access.**
+    - Email lookup is case-insensitive.
+    - A platform admin can grant **Platform Admin** (global), with an on-page warning. Changing a platform admin's role on any store changes it everywhere, and the last platform admin can never be demoted, by anyone.
+    - Granting Staff or Store Admin to an email with no account creates the account in the same transaction. Platform Admin is refused for an email with no account.
+    - The role value is allow-listed before it reaches the repository.
+  - **Tests.** `tests/enquiries-service.test.ts`, `tests/contact-service-enquiry.test.ts`, `tests/inbound-email-record-route.test.ts`, `tests/team-assign-role-action.test.ts`, plus new cases in `tests/roles.test.ts` and `tests/inbound-email-worker.test.ts`. The integration harness `scripts/verify-pr1481-integration.ts` runs against dev through both Neon adapters.
+  - **Split out.** The `#1331` follow-up commit (AFC SaaS fallback routes, CSP, data-copy script) moved to PR #1485.
+
+- **Operator guides: Enquiries & Inbox, Team & Access, Telegram order alerts (#1390, #1217, #1482)**
+  - **Staff playbook.** Rewrote `/staff/enquiries` to describe only what the page does: vendor-neutral, no hard-coded store address. The inbound body limit is 4,000 characters, and the limits are spelled out (staging allow-list, Worker routing, attachments, duplicates).
+  - **Store admin guide.** Rewrote `/staff/team` to match the controls: Apply / Revoke Access (Demote), Platform Admin being global and needing an existing account, the exact scope of both last-admin guards, and that the audit log is not shown on the page.
+  - **Platform admin guide.** Added an end-to-end Telegram order-alert setup under Client Setup: one bot per cell, steps, chat-ID formats, boundary scenarios and where to get help.
+  - **Client Setup quick links.** The Order alerts card now lists Telegram quick links (`lib/client-setup/telegram-links.ts`), marking which are safe to share with a client; guarded by `tests/client-setup-telegram-links.test.ts` (official Telegram domains only, never a token URL).
+
+- **SaaS Scaling Architecture KMS Documentation & Delegated Email Option 2 (#104, #1342, #1343)**
+  - **KMS Architecture Guide.** Added `docs/platform-admin-guide/saas-scaling-cost-and-isolation-architecture.md` detailing multi-client unit economics, V8 compute isolation, dedicated database cells (ADR-009), R2 image bucket segregation, and transactional email routing.
+  - **Email Option 2 Configuration.** Configured `afc-staging` and `afc-production` environments in `wrangler.toml` with `EMAIL_FROM = "no-reply@merqify.com"`, routing authenticated outbound transactional emails via the platform's verified domain while directing customer replies to `orders@aheedfoodcentre.co.uk`.
+  - **Dedicated R2 Media Segregation.** Provisioned `afc-images-staging` and `afc-images-production` buckets in Cloudflare R2, ensuring complete image asset partitioning and zero cross-tenant namespace collisions.
+  - **KMS Index Regeneration.** Rebuilt artifact indexes via `npm run kms:build-index` (326 registered artifacts).
+
+- **Post-Merge Documentation, Model Handoff & Roadmap Alignment (#1331, #1476)**
+  - **Roadmap & Handoff Tracking.** Updated `specs/roadmap.md` with change log entries for #1331 and #1476 and updated `docs/model-handoff.md` to v1.168.0 documenting dedicated cell isolation and next target sequencing.
+  - **KMS Regeneration.** Rebuilt KMS index bundle with `npm run kms:build-index` (325 registered artifacts).
+
+- **Aheed Food Centre Dedicated Cell Isolation (#1331)**
+  - **Wrangler Environment Topology.** Added dedicated `afc-staging` and `afc-production` environments to root `wrangler.toml`, `workers/scheduler/wrangler.toml`, and `workers/inbound-email/wrangler.toml` targeting `staging.aheedfoodcentre.co.uk` and `www.aheedfoodcentre.co.uk` with dedicated R2 image buckets (`afc-images-*`) and scheduler gating.
+  - **Lockstep CI Deployment.** Updated `.github/workflows/deploy-staging.yml` and `.github/workflows/deploy-production.yml` to execute sequential database migrations, route verification, and worker deployments for both the platform cell and the dedicated cell in a single workflow run, guaranteeing zero cross-cell schema or code drift.
+  - **Dedicated Cell Database Provisioning.** Added `scripts/bootstrap-dedicated-cell.ts` to safely bootstrap fresh AFC databases with the canonical vendor entity (`a4ed0000-0000-4000-a000-000000000001`), domain mappings, theme catalog, and initial store configuration, while strictly refusing demo users in production (#1332).
+  - **Architecture & Standing Decision.** Codified dual-topology cell architecture in ADR-009 (`specs/decisions/ADR-009-dedicated-client-cells.md`) and updated `specs/architecture.md` and `docs/developer-portal/env-setup.md`.
+
+- **Cloudflare for SaaS Client Onboarding Runbook (#1476)**
+  - **Comprehensive Operational Runbook.** Added `docs/platform-admin-guide/cloudflare-saas-onboarding-runbook.md` establishing the canonical end-to-end standard operating procedure (SOP) for SaaS client onboarding from Cloudflare account creation, Free website container setup, zone delegation, fallback origin worker routing, custom hostnames, Neon database tenant mapping (`VendorDomain`), CDN asset WAF cross-domain permissions, and multi-tier verification probes.
+  - **KMS Regeneration & Indexing.** Updated `ARTIFACT_INDEX.md` and `app/(admin)/staff/runbook/docs.ts` via `npm run kms:build-index` (323 registered artifacts) and verified clean static site compilation in `kms/site-internal`.
+
+- **Post-Ship Documentation & Roadmap Audit Reconciliation**
+  - **KMS Plan Indexing.** Added YAML front-matter to `specs/2026-11-08-platform-documentation-update/plan.md` and regenerated `ARTIFACT_INDEX.md` and `app/(admin)/staff/runbook/docs.ts` via `npm run kms:build-index` (322 total artifacts).
+  - **Build Notes Contract Conformance.** Standardized `specs/2026-11-08-onboarding-menus-and-store-admin-readiness/build-notes.md` with the four required template sections.
+  - **Roadmap & Promotion Tracking.** Updated `specs/roadmap.md` with closure entries for recent shipped slices (`specs/2026-11-06-slot-booking-cutoff/`, `specs/2026-11-08-platform-documentation-update/`, `specs/2026-11-08-app-improvements-vat-quickview-onboarding/`, `specs/2026-11-08-onboarding-menus-and-store-admin-readiness/`, and prior slices) and promotion PR citations (PR #1423, PR #1439, PR #1443, PR #1465, PR #1467, PR #1469, PR #1472, PR #1474). `npm run sdd:audit` exits 0 with 0 documentation gaps.
+
+- **Staff Onboarding Menu Coverage Expansion & Store Admin Readiness Checklist Access**
+  - **Store Admin Launch Readiness Checklist Access.** Updated `app/(admin)/staff/onboarding/page.tsx` and `OnboardingReadinessDashboard.tsx` to grant Store Administrators (`ADMIN` vendor role) access to the Launch Readiness Checklist, completion score, requirement breakdown, and the 8 category audit cards alongside Platform Admin, while keeping internal metrics hidden from standard store staff (`STAFF`).
+  - **Orders, Delivery & Fulfilment Operations (Step 7).** Integrated comprehensive operational onboarding procedures for `/staff/orders` (status lane transitions), `/staff/fulfilment` (delivery windows, capacity limits, collection cut-offs), and `/staff/payments` (transaction logs, reconciliation).
+  - **Offers, Loyalty & Promotions Configuration (Step 8).** Added operational walkthroughs for `/staff/discounts` (promo coupon creation, spend minimums), `/staff/promotions` (campaign banners), `/staff/bundles` (multi-buys and meal kits), and `/staff/loyalty` (points earn/burn ratios and membership tiers).
+  - **Customers, Reviews & Content Moderation (Step 9).** Added operational instructions for `/staff/feedback` (review moderation), `/staff/search-synonyms` (multilingual desi search mappings), `/staff/faqs` (customer help entries), `/staff/customers` (shopper lifetime values), and `/staff/assistant` (storefront chat assistant).
+  - **Documentation & Verification.** Updated `docs/client-help-centre/getting-started-onboarding.md`, rebuilt KMS indexes, and extended `tests/app-improvements-vat-quickview-onboarding.test.tsx` verifying dual Platform/Store Admin checklist visibility and non-admin staff restrictions.
+
+- **Application Improvements: Onboarding Visibility, Quick View, Product VAT & Infinite Stock (#1470)**
+  - **Onboarding Page Visibility Restriction.** Restricted all completion percentages, counts, statistics, and responsibility breakdown metrics on `/staff/onboarding` to Platform Admin (`isPlatformAdmin = auth.via === "platform-admin"`). Other staff roles receive a clean, focused step-by-step onboarding walkthrough without internal operational percentages.
+  - **Benchmark Reference Removal.** Completely eliminated the unwanted benchmark link and text reference (`Benchmarked against canonical operational profile: https://aheedfoodcentre.nocaped.com/`) from the codebase.
+  - **Quick View Standardization.** Renamed "Modal Inspector" to "Quick View" across the application, visual asset gallery, staff runbooks, and KMS guides. Added full Quick View modal preview to `/staff/icons` featuring a 320px circular medallion, theme tint selectors (Action, Accent, Danger), and live storefront surfaces affected.
+  - **Product VAT Compliance & Configuration.** Supported configurable product-level VAT rates in product creation and editing (`/staff/products/new`, `/staff/products/[id]`): 0% VAT (Zero-rated domestic human food) and 20% VAT (Standard-rated confectionery, alcohol, and non-food items).
+  - **INFINITE Stock Mode.** Added `INFINITE` to `StockMode` enum and UI options for staple products with guaranteed unlimited availability, allowing them to bypass normal stock quantity decrements while remaining constantly purchasable up to the per-line cap.
+  - **Checkout VAT Breakdown & Order Audit Snapshot.** Implemented `computeVatBreakdown` in `lib/order-totals.ts`, displayed clear UK VAT summary in `CheckoutSummary.tsx` showing VAT included in order totals, and persisted VAT audit snapshots (`vatTotalPence`, `vatStandardPence`, `vatZeroPence` on `Order`; `vatRate`, `vatPence` on `OrderItem`) for accounting and reporting.
+  - **Hand-Authored Schema Migration.** Authored `prisma/migrations/20261108060000_order_vat_and_infinite_stock/migration.sql` adding `INFINITE` to `StockMode` and VAT columns to `Order` and `OrderItem`.
+  - **Documentation & KMS Guides Updated.** Updated `docs/client-help-centre/getting-started-onboarding.md`, `icon-and-visual-asset-standards.md`, `components/help/RoleJourneyMaps.tsx`, and regenerated index artefacts via `npm run kms:build-index`.
+  - **Automated Verification.** Authored comprehensive test suite in `tests/app-improvements-vat-quickview-onboarding.test.tsx` and extended `tests/cart-rules.test.ts`.
+
+- **Platform Documentation Review & Comprehensive Update (#1468)**
+  - **Storefront Help Centre Journey Alignment.** Updated `components/help/RoleJourneyMaps.tsx` with dedicated operational workflows for Store Staff and Store Administrators covering brand creation, logo uploads, visual asset studio curation, product creation, stock tracking modes, and storefront publication rules.
+  - **Interactive Staff Onboarding Workflow UI.** Enhanced `components/staff/OnboardingReadinessDashboard.tsx` with an interactive "Step-by-Step Staff Onboarding Guide" tab on `/staff/onboarding`, giving new team members sequential instructions and deep links across 6 operational phases.
+  - **Canonical Onboarding & Catalogue Documentation.** Updated `docs/client-help-centre/getting-started-onboarding.md` and `docs/client-help-centre/products-catalogue-guide.md` with brand management workflows, mandatory product attributes, integer pence pricing, VAT compliance, and the strict stock safeguard (#1449) preventing activation while stock status is UNKNOWN.
+  - **Visual Asset Gallery Standards.** Updated `docs/client-help-centre/icon-and-visual-asset-standards.md` detailing `/staff/icons`, candidate photo/3D generation, slot activation (`CategoryAsset.isSelected`), and medallion inspector features.
+  - **KMS Regeneration & Indexing.** Regenerated `ARTIFACT_INDEX.md` and `app/(admin)/staff/runbook/docs.ts` via `npm run kms:build-index` (319 registered artifacts) and verified ratchet coverage.
+
+- **Catalogue Batch Import Concurrency & Category/Brand Race Condition Protection**
+  - **In-Flight Promise Deduplication.** Added in-flight promise caching to `getOrCreateCategory` and `getOrCreateBrand` in `scripts/import-catalogue-batch.ts` preventing race conditions during concurrent batch ingestion.
+  - **Case-Insensitive DB Fallback.** Added fallback retrieval ensuring concurrent row processing gracefully recovers existing records if simultaneous creation occurs.
+
+- **Email Verification Onboarding & Resend Verification Flow**
+  - **Restored Verification Requirement.** Configured `requireEmailVerification: true` in `lib/auth.ts`, ensuring customers registering with email and password must verify their email address before signing in.
+  - **Clear Verification Notification Screen.** Updated `RegisterForm.tsx` to render an informative post-submission verification view instructing customers to check their inbox (`Check {email} for a verification link before signing in`).
+  - **Self-Service Verification Resend.** Provided an integrated "Resend verification email" action button with live status feedback, powered by Better Auth's `sendVerificationEmail` client method.
+  - **Context-Preserving Return Path.** Included a direct "Return to sign in" link preserving the intended destination (`next` parameter) for smooth navigation once verified.
+  - **Automated Test Coverage.** Updated `tests/register-form-marketing.test.tsx` and `tests/register-form-password.test.tsx` verifying registration transition to verification instructions and successful email resend requests.
+
+- **Google Sign-in Redirection Resilience & Hang Prevention**
+  - **Explicit Browser Navigation.** Added direct `window.location.assign(res.data.url)` to `GoogleSignInButton.tsx` so social authorization navigation doesn't stall or depend solely on client fetch-plugin hooks.
+  - **Rejection & Error Trapping.** Wrapped sign-in initiation in a `try...catch` block, ensuring network errors, privacy extensions, or provider rejections surface clear error alerts and unlock the button.
+  - **Safety Timeout Guard.** Introduced an 8-second safety timeout that re-enables the button if navigation is delayed or cancelled, preventing users from ever getting stuck in a permanent "Redirecting…" state.
+  - **Automated Button Test Suite.** Added comprehensive component tests in `tests/google-signin-button.test.tsx` verifying successful redirection, callback paths, error recovery, and timeout fallbacks.
+
+- **Customer Sign-Up Security: Password Confirmation, Strict Requirements & Live Strength Feedback**
+  - **Confirm Password Verification.** Added Confirm Password input to `RegisterForm.tsx` ensuring matching credentials before permitting submission.
+  - **Strict Password Strength Criteria.** Implemented `features/auth/password-validation.ts` requiring at least 8 characters, uppercase letter, lowercase letter, number, and special character.
+  - **Dynamic Strength Meter & Requirement Checklist.** Rendered real-time visual progress bar and requirement checklist with checkmark badges confirming criteria satisfaction.
+  - **Show/Hide Password Controls.** Added accessible password visibility toggles (`eye` / `eye-off` icons) for both the Password and Confirm Password inputs.
+  - **Submission Prevention.** Disabled submit button and enforced client-side validation preventing registration until all password security criteria and matching requirements are satisfied.
+  - **Automated Validation Tests.** Added unit and component test suites in `tests/password-validation.test.ts` and `tests/register-form-password.test.tsx`.
+
+- **OAuth Diagnostic Visibility & Sign-in Error Recovery**
+  - **Social Sign-in Error Telemetry.** Added detailed error logger in `lib/auth.ts` capturing Better Auth OAuth lifecycle errors and streaming them to `recordHandledErrorEvent` (`ErrorEvent` table).
+  - **Dedicated Login Error Presentation.** Updated `LoginPage` to surface OAuth failure alerts when redirecting from failed social sign-ins with clear remediation guidance.
+  - **OAuth Failure Destination Scoping.** Updated `GoogleSignInButton.tsx` to explicitly supply `errorCallbackURL` routing users back to `/login` with preserved query parameters instead of dumping them on the root domain.
+  - **Staging Secret Reconciliation.** Synchronized `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` on `aheed-store-staging` to ensure complete parity with the active Google Cloud Console credentials.
+
+- **Customer Onboarding Unblock: Immediate Registration Sign-in & Post-Signup Redirect**
+  - **Immediate Store Access Post-Registration.** Configured `requireEmailVerification: false` in `lib/auth.ts`. Customers who register with email and password are now immediately authenticated into their store session rather than blocked waiting for email verification delivery. Verification emails continue to send asynchronously in the background.
+  - **Seamless Registration Redirection.** Updated `RegisterForm.tsx` to automatically navigate new customers to their intended destination (`next` parameter or `/`) via `signedInPath(next)` and refresh state upon successful sign-up, eliminating dead-end friction.
+  - **OAuth & Register Route Forwarding.** Forwarded the `next` query parameter across `RegisterPage`, `RegisterForm`, and `GoogleSignInButton` to preserve customer cart and checkout context upon account creation.
+  - **Automated Registration Tests.** Extended `tests/register-form-marketing.test.tsx` to assert immediate redirection and session refresh on successful sign-up.
+
+- **Halal Tag Reset, Google OAuth Account Linking & Email Delivery Go-Live Readiness**
+  - **Catalogue Halal Tag Reset.** Safely reset legacy synthetic `isHalal` flags across 711 products under vendor Aheed Food Centre (`a4ed0000-0000-4000-a000-000000000001`) to `false` and cleared unverified HMC certification fields. Store staff can now curate accurate Halal certifications with verified provenance via `/staff/products`. Secondary tenants (SriMart) preserved untouched.
+  - **Better Auth Google Account Linking.** Configured `account.accountLinking` with `trustedProviders: ["google"]` in `lib/auth.ts`. Allows customers who registered with email or Gmail to seamlessly authenticate via Google, automatically linking accounts and marking email as verified without encountering `account_not_linked` or unverified lockout.
+  - **Staging Email Recipient Mode.** Updated staging `[env.staging.vars]` in `wrangler.toml` with `EMAIL_RECIPIENT_MODE = "open"`, ensuring verification and transactional emails are delivered to all tester and customer addresses rather than being dropped by the staging allowlist filter.
+  - **Maintenance Script & Automated Tests.** Created `scripts/reset-halal-tags.ts` (`PrismaNeon` WebSocket adapter for zero isolate socket exhaustion) and verified with automated test suite `tests/reset-halal-tags.test.ts`.
+
+### Added
+
+- **Staged Catalogue Onboarding Batch 2 (Slice 2) Ingestion & HMRC VAT Compliance**
+  - **Batch 2 Catalogue Ingestion.** Ingested and updated all 3,049 products from `.import-manifests/aheed-batch-2.json` for Aheed Food Centre (`a4ed0000-0000-4000-a000-000000000001`), tagging each product with `importBatchId = "aheed-batch-2"` and its spreadsheet `importSourceRow`.
+  - **Brand & Net Content Enrichment Pipeline.** Integrated `identifyProductBrand` and `extractDetailedNetContent` into `import-catalogue-batch.ts`. Automatically resolves and links `brandId` and derives standardized base units and `unitPricePencePerBaseUnit` sort keys while strictly preserving manual edits (`isManuallyEdited`, `manuallyEditedFields`).
+  - **HMRC VAT Notice 701/14 Compliance.** Automated VAT rate classification across UK VAT Act 1994 Group 1 zero-rating schedules, identifying and flagging 806 legacy EPOS discrepancies for manual client review. Exported `.import-reports/vat-review-aheed-batch-2.json`.
+  - **Stock Baseline Invariant.** Preserved existing physical stock quantities and opening audit log baselines untouched (zero stock drift). Verified multi-tenant isolation with zero side-effects on secondary tenants.
+
+
+- **Authentic Brand Logo Direct Upload & URL Ingestion (`/staff/icons` & `/staff/brands`)**
+  - **Direct File Upload & URL Ingestion Pipeline.** Implemented `ingestBrandLogo` and `ingestBrandLogoFromUrl` in `lib/category-image-pipeline.ts` with S3-compatible immutable storage (`brands/{vendorId}/{slug}-{random}{ext}`), SSRF protection, size validation (< 5MB), and multi-format support (`PNG`, `SVG`, `WebP`, `JPEG`). Added `POST /api/admin/brands/upload-logo` supporting both `multipart/form-data` and JSON URL payloads.
+  - **Visual Asset Studio Integration (`/staff/icons`).** Added "Upload Official Logo / Image URL (Authentic)" mode directly within `IconGalleryClient` for Brand targets. Operators can drag-and-drop or browse authentic logo files or paste official logo URLs to immediately ingest, activate, and assign logos.
+  - **Brand Management Table & Modal Upload (`/staff/brands`).** Updated `BrandTable` to display authentic brand logo thumbnails in table rows, the quick view drawer header, and the Edit Brand modal. Equipped the Edit Brand modal with one-click official logo file upload and image URL import.
+
+- **Brand Logo Visual Asset Target & Management (`/staff/icons`)**
+  - **First-Class Brand Target in Visual Asset Studio.** Introduced `brand` as a first-class target alongside `category` and `slot` in `IconGalleryClient` and `/staff/icons`. Operators can now search and select any vendor brand, configure visual styles (`3D icon`, `Realistic photo`), and generate brand medallion artwork metered via Cloudflare Workers AI.
+  - **Automated `Brand.imageKey` Synchronization.** Integrated brand logo lifecycle in `lib/repositories/category-assets.ts`: activating a brand asset (`brand:<slug>`) automatically updates `Brand.imageKey` to the relative storage key, deactivating clears it back to null, and deleting cascades to the next candidate asset or clears `Brand.imageKey`.
+  - **Dedicated Brand Library Controls.** Added `Brand Logos` filter tab in the asset library, brand monogram preview badges, surface usage indicators (Search & Catalogue brand filter facets, storefront brand pills, quick view drawers, and staff brand management), and candidate preview inspection modal.
+  - **Generation Pipeline & API Endpoint.** Added `buildBrandLogoKey` and `buildBrandLogoPrompt` to `lib/category-image.ts`, `runBrandLogoPipeline` to `lib/category-image-pipeline.ts`, and updated `/api/admin/category-images/generate` to accept `brandId` and trigger revalidation on `/staff/brands`.
+
+- **Brand Management Experience & Neuromarketing Table Operations**
+  - **Surface Purity & Design System Constitution Alignment.** Refactored `/staff/brands` surfaces, KPI cards, and modals to eliminate transparent `bg-card` classes and glossy `backdrop-blur-*` filters. Aligned overlay scrims with the canonical `bg-black/50` pattern from `CartDrawerShell` and `QuickViewDrawer`. Replaced all surfaces with solid, opaque `bg-white` and standard `border-black/10` borders to ensure high visual contrast, WCAG AA legibility, and zero visual bleed-through.
+  - **Cognitive Framing & Neuromarketing KPI Anchors.** Transformed `/staff/brands` from a vertical stack of 80+ isolated cards into a streamlined, high-information-density table. Anchored key metrics at the top (Total Brands, Branded Products, Top Brand, and Empty Brands) reducing cognitive load and highlighting catalogue gaps via the Von Restorff effect.
+  - **Interactive Brand Products Quick View Drawer.** Added instant product drawer (`BrandProductQuickViewItem` and `getBrandProducts`) showing all products linked to a brand, price ranges, average price anchor, live stock badges (In Stock, Low Stock, Out of Stock), direct link to edit product (`/staff/products/{id}`), and single-click product unlinking (`unassignProductFromBrandAction`).
+  - **Instant Search, Filtering & Sorting (Hick's Law).** Real-time client search across brand names and slugs, filter tabs (`All`, `With Products`, `Empty`), and sorting by product volume or alphabetical order.
+  - **Safe CRUD Dialogs & Loss Aversion.** Interactive modal workflows for adding brands, editing names and logo keys, and safe deletion confirmation with explicit warning when products are assigned (preserving products in the catalogue).
+
+- **Excel Product Importer Encoding & Brand Dictionary Fixes**
+  - **Windows-1252 & Currency Encoding Robustness.** Configured SheetJS parser in `StockFileImporter` with Windows-1252 codepage decoding (`codepage: 1252`) and updated `parsePricePence` in `price.ts` to cleanly strip currency replacement characters (`\uFFFD`, `\xA3`, `\u00A3`, currency symbols, and pence suffixes). Eliminates `BAD_PRICE` rejections on Excel files generated on UK Windows EPOS systems.
+  - **Curated Grocery Brands Registry & Automated Backfill.** Added `CURATED_COMMON_BRANDS` to `lib/catalogue-import/brand.ts` featuring common South Asian and UK grocery brands (TRS, Natco, Shan, Laila, Regal, Aytac, Niru, Laziza, Tropical Sun, etc.). Implemented automated backfill (`scripts/backfill-brands-and-net-content.ts`), brand consolidation (`scripts/consolidate-brands.ts`), and staging import runner (`scripts/run-staging-import.ts`) supporting `--env-file` targets. Successfully created and enriched 83 brands across 3,799 live products on the Merqify Staging cell (`aheed-staging.merqify.com`).
+
+- **Excel Product Import & Data Validation Enhancements**
+  - **High-confidence Brand & Label Information auto-population.** Deterministically parses Brands from explicit columns, delimited product title prefixes (e.g. `Brand - Product`), and known vendor brands dictionary matching. Auto-populates Net Content, weights, sizes, and multipack configurations (e.g. `6 x 330ml`, `4 x 400g`, `2 x 1.5L`) into standardized base units.
+  - **Strict high-confidence heuristic.** Never guesses or invents brands or measurements from ambiguous nouns ("Large", "Family Pack", "Medium") or placeholder values ("N/A", "Generic", "None").
+  - **Product-specific validation rules & conflict flagging.** Automatically compares column net content against title net content; flags disagreements (`NET_CONTENT_CONFLICT`) and extreme price anomalies (`PRICE_ANOMALY` > £1,000) with `NEEDS_REVIEW` restrictions.
+  - **Reliable update & blank preservation.** Safely enriches missing fields on existing products without ever overwriting existing valid data when incoming cells are blank or unconfident. Fully respects field-level manual protection (`isManuallyEdited` and `manuallyEditedFields`).
+  - **Deduplication.** Prevents duplicate products within import files and against existing vendor database records.
+  - **Pre-import enriched preview & staff catalogue visibility.** Added enriched preview metrics, review warning inspection tables, and a 50-row preview table in `/staff/products/import`. Automatically displays enriched brand badges and net content labels in `/staff/products` catalogue list and inventory table.
+
+- **Aheed Super Store — Product, Inventory & UX Improvements**
+  - **Quick View stock calculation & exclusive low-stock notices.** Unified stock determination (`inStock || stockQuantity > 0 || stockMode === "UNTRACKED"`) across Quick View drawer, ProductCard, details page, and cart rules. Fixed low-stock condition so "Out of stock" and "Only N left" can never appear simultaneously. Added strict no-cache headers on `/api/products/quick-view`.
+  - **Excel product import enhancements.** Automatically maps and associates Brands, auto-populates obvious Net Content (e.g. `500g`, `1kg`, `250ml`, `2L`, `6pk`), preserves existing information when imported fields are blank, and prevents duplicate products.
+  - **Product selection retention in bulk actions.** Preserves selected product IDs in client state across preview opens, cancels, and form submissions in `BulkProductActions`. Added selection counter and clear selection control.
+  - **9-column staff inventory search & restock alerts.** Streamlined `/staff/inventory` table to the 9 essential columns (Product Name, SKU / Product ID, Brand, Category, Net Content, Selling Price, Current Stock, Previous Stock, Stock Status). Added filtering by status, sorting by stock quantity, and visual highlighting with restock alerts for depleted products (`previousStock > 0 && currentStock === 0`).
+  - **Official opening stock baseline & ongoing audit logs.** Safely cleared 5,170 historical inventory movement logs, retained 5,184 products and stock quantities intact, and recorded official opening baselines (`SYSTEM_INITIAL_RESET`) via `scripts/reset-stock-baseline.ts`. Wired ongoing audit logs for order reservations (`ORDER_RESERVED`) and cancellations (`ORDER_CANCELLED`).
+  - **UX & conversion optimization.** Applied pricing psychology with original price reference anchoring, prominent savings badges, and volume tier offers. Added trust signals and freshness guarantees across Quick View and product detail pages with mobile 44px tap targets.
+
+
+- **Aheed Food Centre: Independent Stock Management, Staged Catalogue Onboarding & HMRC VAT Compliance**
+  - **Database migrations & schema safeguards.** Added `plu`, `barcode`, `importBatchId`, `importSourceRow`, `isManuallyEdited`, `manuallyEditedFields`, and `lastManualEditAt` to `Product` with compound unique index `[vendorId, plu]`. Added `version` to `Inventory` and created `InventoryAuditLog` table with `InventoryAuditSource` enum (`20261106140000_aheed_stock_import_safeguards`).
+  - **HMRC VAT compliance fields & review workflow.** Added `vatRate`, `originalVatRate`, `suggestedVatRate`, `vatNeedsReview`, `vatReviewReason`, `vatConfirmedAt`, and `vatConfirmedBy` to `Product` (`20261106150000_product_vat_compliance`).
+  - **Stock management & activation guards.** Recording a count of `0` transitions unverified stock from `UNKNOWN` to `TRACKED` with `quantity: 0`. Products with `stockMode: "UNKNOWN"` cannot be set to `isActive: true`.
+  - **Manual edit protection.** Subsequent import batches never overwrite product attributes or stock counts modified by staff, even if later reset.
+  - **Granular rollback & snapshot recovery.** Standalone rollback (`scripts/rollback-import-batch.ts`) and recovery (`scripts/restore-aheed-catalogue.ts`) tools verify and preserve orders, physical inventory, and staff edits.
+  - **HMRC VAT rules engine.** Comprehensive classification across all 27 departments adhering to UK VAT Act 1994, Sched. 8, Group 1 and HMRC Notice 701/14. Legacy EPOS discrepancies are flagged with transparent review citations.
+  - **Terms & Legal Disclaimers.** Added platform provision and merchant tax responsibility schedule (`app/(storefront)/terms/page.tsx`, `docs/legal/merchant-platform-terms.md`).
 
 - **Order updates: notification queue, owner email and Telegram, live order tracker** (issue `#1435`, spec `specs/2026-11-05-order-updates-notifications/`).
   - **Notification queue.** A new `NotificationOutbox` table (hand-authored migration `20261105120000_notification_outbox`, `#895`) holds email and Telegram messages.
@@ -126,7 +1252,7 @@ every branch merges.
   - **Guard.** A new `postbuild` script, `scripts/check-client-syntax.ts`, parses every built client file with `acorn` (new exact-pinned devDependency, 8.18.0). It fails the build on syntax Safari 15.4 cannot parse. It runs on every `npm run build`, so on both deploys too. Run against the production chunks from before the fix, it reports the static block in `3794-d7cddff008311ab3.js`. `tests/browser-support.test.ts` pins the targets, the hook and the parser.
   - **Floor: Safari / iOS 15.4.** The stylesheet's cascade layers and Next's `structuredClone` both need it. An iPhone 6s updates to iOS 15.8. Recorded in `specs/tech-stack.md`, `docs/developer-portal/runtime-pitfalls.md` and `CLAUDE.md`.
   - **Not in this change.** The "Not Secure" warning is the merqify.com Cloudflare zone serving plain HTTP without redirecting (Always Use HTTPS off; minimum TLS 1.0). That is an owner action tracked in `#1445`.
-  - **Post-ship docs.** `docs/developer-portal/env-setup.md` has a "Sanity check: old iPhones / Safari 15.4 compatibility" guide. The roadmap and model handoff record the staging merge. The deprecated `X-XSS-Protection: 1; mode=block` header found during the investigation is tracked as `#1447`.
+  - **Post-ship docs.** `docs/developer-portal/env-setup.md` has a "Sanity check: old iPhones / Safari 15.4 compatibility" guide. The roadmap records the staging merge. The deprecated `X-XSS-Protection: 1; mode=block` header found during the investigation is tracked as `#1447`.
 - **Checkout no longer offers slots that have started or start too soon** (issue `#1441`, spec `specs/2026-11-06-slot-booking-cutoff/`).
   - Each store now has a **Booking cut-off (minutes)** setting at `/staff/fulfilment`, defaulting to 60. It is stored in the new column `VendorConfig.slotBookingCutoffMinutes`, added by the hand-authored migration `20261106120000_slot_booking_cutoff` (`#895`).
   - A slot can be booked only if it starts more than the cut-off from now, in the store's time zone. The check is `lib/slot-cutoff.ts` `isSlotBookable`.

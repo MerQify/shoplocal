@@ -1,3 +1,5 @@
+import { timeStorefrontRender } from "@/lib/storefront-render-timing";
+import { publishWarmupSchedule } from "@/lib/db-warmup-service";
 import { cache } from "react";
 import { getPrisma, getPrismaWs } from "@/lib/db";
 import { getCurrentVendorIdOrNull } from "@/lib/tenant";
@@ -7,6 +9,8 @@ import {
   fetchVendorProfile as fetchVendorProfileRepo,
   getVendorBranding as getVendorBrandingRepo,
   getVendorConfig as getVendorConfigRepo,
+  readLowStockDefault,
+  setLowStockDefault as setLowStockDefaultRepo,
   listThemes as listThemesRepo,
   listVendorThemes as listVendorThemesRepo,
   replaceVendorFooterHours as replaceVendorFooterHoursRepo,
@@ -41,8 +45,10 @@ import type { HoursOverrideRow } from "@/lib/footer-hours";
  * request — one query shared across layout/header/page/metadata.
  */
 export const getCurrentVendorProfile = cache(async (): Promise<VendorProfile | null> => {
-  const vendorId = await getCurrentVendorIdOrNull();
-  return vendorId ? fetchVendorProfileRepo(getPrisma(), vendorId) : null;
+  const vendorId = await timeStorefrontRender("vendor.host", getCurrentVendorIdOrNull);
+  return vendorId
+    ? timeStorefrontRender("vendor.profile", () => fetchVendorProfileRepo(getPrisma(), vendorId))
+    : null;
 });
 
 /**
@@ -124,6 +130,16 @@ export async function updateVendorWhatsappQrKey(
  * the config and branding rows commit together, and the HTTP adapter cannot
  * execute one at all (#382).
  */
+/** #1572 — the store-wide low-stock default (3 for a store with no config row). */
+export async function getLowStockDefault(vendorId: string): Promise<number> {
+  return readLowStockDefault(getPrisma(), vendorId);
+}
+
+/** #1572 — WebSocket: an interactive transaction carrying an `updateMany` (#382). */
+export async function saveLowStockDefault(vendorId: string, value: number) {
+  return setLowStockDefaultRepo(getPrismaWs(), vendorId, value);
+}
+
 export async function updateVendorStorefrontConfig(
   vendorId: string,
   data: VendorStorefrontConfigInput,
@@ -136,7 +152,10 @@ export async function updateVendorStorefrontConfig(
  * carrying `createMany`, neither of which the HTTP adapter can run.
  */
 export async function replaceVendorFooterHours(vendorId: string, data: VendorFooterHoursInput) {
-  return replaceVendorFooterHoursRepo(getPrismaWs(), vendorId, data);
+  const result = await replaceVendorFooterHoursRepo(getPrismaWs(), vendorId, data);
+  // #1491 R7 — opening hours drive the database warm-up windows; republish them (never throws).
+  await publishWarmupSchedule();
+  return result;
 }
 
 /** #1060 — HTTP client: prune, count and `upsert` open no interactive transaction. */
@@ -145,12 +164,16 @@ export async function saveVendorHoursOverride(
   today: string,
   row: HoursOverrideRow,
 ) {
-  return saveVendorHoursOverrideRepo(getPrisma(), vendorId, today, row);
+  const result = await saveVendorHoursOverrideRepo(getPrisma(), vendorId, today, row);
+  await publishWarmupSchedule(); // #1491 R7
+  return result;
 }
 
 /** #1060 — `deleteMany` scoped by vendor, which the HTTP client runs fine. */
 export async function deleteVendorHoursOverride(vendorId: string, id: string) {
-  return deleteVendorHoursOverrideRepo(getPrisma(), vendorId, id);
+  const result = await deleteVendorHoursOverrideRepo(getPrisma(), vendorId, id);
+  await publishWarmupSchedule(); // #1491 R7
+  return result;
 }
 
 /** The seeded theme catalogue (#75), for the `/staff/storefront` picker. */

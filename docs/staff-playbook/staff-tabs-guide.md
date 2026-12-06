@@ -4,11 +4,11 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.16.0"
-updated: "2026-11-05"
+version: "2.27.1"
+updated: "2026-11-30"
 visibility: internal
-summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, product filters, bundles, promotions, inventory, search dictionary moderation, customer feedback moderation, and finding the guides. One section per menu item."
-tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback"]
+summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
+tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
 ---
 
 # Staff Daily Operations Playbook
@@ -23,7 +23,7 @@ The panel's menu is grouped, and you see five groups beside **Overview**:
 - **Catalogue** — Products, Live Inventory & Availability, Categories, Brands, Product filters,
   Net content review.
 - **Offers & Loyalty** — Promotions, Bundles. (Loyalty and Discount codes belong to a store admin.)
-- **Customers & Content** — Customer Feedback, Search dictionary. (Customers, Help Centre Answers
+- **Customers & Content** — Customer Feedback, Enquiries & Inbox, Search dictionary. (Customers, Help Centre Answers
   and Help Assistant belong to a store admin.)
 - **Insights & Help** — this **Runbook**. (Reports belong to a store admin.)
 
@@ -37,6 +37,38 @@ act on them, and gives you a card for each page you can reach.
 
 If a card is missing that a colleague has, that is because their account is a store admin and yours
 is staff. That is normal and not a fault.
+
+## What the customer is told, and when
+
+So you know what a customer has already heard before you speak to them (`#1554`). The full table is
+the [notification matrix](../developer-portal/notification-matrix.md).
+
+| What happened | What the customer gets |
+| --- | --- |
+| They paid | A confirmation email, with their slot |
+| You mark an order **Out for delivery** or **Ready for collection** | An email for each |
+| You mark it **Delivered** or **Collected** | A final email, with any points earned |
+| You cancel it | A cancellation email whose wording follows the two choices you make when cancelling (see below) |
+| Their payment failed | An email saying no money was taken |
+| They sent a **Contact us** message | An automatic "we've received your message" email, which promises only that someone will reply |
+| They didn't pay for their checkout | Nothing automatic; a store admin may send one from **Abandoned checkouts** |
+
+**Cancelling a paid order** (store admins, at the bottom of the order's page, `#1691`). The
+**Reason** you type is for your records only and is not shown to the customer. Two more
+choices decide what the customer is told, in the email and on their order page:
+
+- **Who asked for this?** — **Customer asked**, **We couldn't fulfil it** or **Other**.
+- **What should we tell the customer?** — **Refunded in full**, **Not refunded yet** or
+  **Write my own message**. The last one opens a **Message to the customer** box (up to 1,000
+  characters) whose text is sent instead of the standard wording. If you leave it blank, the
+  customer gets a short neutral message asking them to reply with any questions.
+
+**Refunded in full** does not refund anything: refund the payment in Stripe first, then choose
+it.
+
+Every status change you make also tells the store owner, by email and on Telegram, so there is no
+need to message them separately. **Changing many orders at once** sends each customer their own
+email and the owner one summary.
 
 ## Live Inventory & Availability — `/staff/inventory`
 
@@ -98,6 +130,36 @@ anything else you must choose a status explicitly, including "All statuses". The
 an order number or a customer email. Results are paged 20 at a time, and the page link carries your
 current filter with it.
 
+**Unpaid checkouts are hidden (`#1730`):** when a shopper goes to pay and then presses back, changes
+their basket or lets the payment link expire, the order is cancelled to give the stock back. Those
+**unpaid checkouts** were never paid, so they are hidden from this page by default, even when you
+filter by *Cancelled*. Tick **Show unpaid checkouts** and press **Apply** to see them (the address
+gains `unpaid=1`). Shoppers no longer see them in *My orders* either.
+
+**Why an order was cancelled:** every cancelled order shows one of these labels, on the list and on
+the order's page, and the order page also says whether money was ever taken:
+
+| Label | What happened |
+|---|---|
+| **Changed at checkout** | The shopper pressed back from the payment page and chose *Change my order* |
+| **Payment link expired** | The shopper never finished on the payment page and it timed out |
+| **Payment failed** | A bank or other delayed payment failed, or never settled |
+| **Checkout abandoned** | No payment page was ever opened for the order |
+| **Payment service unavailable** | The payment provider couldn't be reached when the order was placed |
+| **Cancelled by store** | A store admin cancelled a paid order (see *Cancelling a paid order*) |
+| **Reason not recorded** | An older cancellation from before reasons were recorded |
+
+**Checking it still works (post-ship sanity check, `#1730`).** Last run: 2026-11-22, on staging.
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. Guest lookup of an unpaid checkout (`/orders/lookup?orderNumber=<number>&email=<email>`) → the
+   status reads **Payment not completed** with "Payment not completed. You haven't been charged.",
+   and the word "Cancelled" does not appear.
+3. As a store admin, `/staff/orders?status=CANCELLED` → unpaid checkouts are absent.
+4. Tick **Show unpaid checkouts** → **Apply** → they appear, each labelled with its reason and
+   "· not paid" (for example **Payment link expired · not paid**).
+5. As a signed-in shopper, **My orders** → no unpaid checkout is listed.
+
 **New orders appear by themselves (`#1435`):**
 - **Refreshing:** while the page is open and on screen, it refreshes every 30 seconds, so you do not need to reload it.
 - **The notice:** when a paid order arrives after you opened the page, a notice says **"1 new order since you opened this page"** (or "N new orders"). It counts every new *Confirmed* order, whatever filter you are looking at. Press **Dismiss** to clear the count.
@@ -106,7 +168,9 @@ current filter with it.
 
 **Common mistakes and limitations:** An order sitting in *Pending payment* is not yours to advance —
 the customer's payment never completed, and there is no control to push it forward. Those are
-handled on the Payment Issues page. If you filter to a status and then think the store has lost
+handled on the Payment Issues page. If a customer says they left the payment page before paying,
+they can finish paying themselves: the page they were returned to, and their order's page if they are
+signed in, both offer **Continue to payment**. If you filter to a status and then think the store has lost
 orders, check the filter first: leaving the queue is an explicit act, so it is easy to forget you are
 still in a filtered view. The banner at the top tells you which view you are in.
 
@@ -212,6 +276,43 @@ it through a rename.
 **What happens after changes are saved:** Selected active images immediately update category cards, navigation scrollers, and touchpoints across the storefront with zero cache staleness.
 
 
+## Image library — `/staff/image-library`
+
+**Purpose:** A shared library of images for your products and categories. Images in it have been
+checked for the right to use them, and stay available for reuse across your catalogue.
+
+**Who can access:** Staff and store admins
+
+**What you can do:** Search the library and filter it by status, preview images, and upload new
+ones. A search lists the best matches first: an image whose title holds your words comes before
+one that only mentions them in its keywords or description. Only store admins approve or reject an image. A store admin can also reject an image after approving it, with **Reject…** on its card, unless it is in use on a product or category; remove it there first. Anyone with access can assign an approved image
+to a product, as its main image or an extra one. Only store admins assign an image to a category.
+
+**Typical workflow:** Upload an image you took or a supplier sent you, giving it a clear title and
+saying who owns the rights. It waits as "Pending review". A store admin approves it (or rejects it
+with a reason). Then open **Assign…** on the approved image, find the product or category, and
+assign it. The image is copied into your store, so the product or category shows it straight away.
+
+**Important fields and filters:** **Title** and **Alt text** describe the image; alt text is what
+screen readers announce. **Who owns the rights** is either "We took it or own it" or "A supplier
+gave written permission", and you must tick the confirmation before uploading. The **Status** filter
+shows all images, or only pending, approved or rejected ones. **Main image** replaces the product's
+current main image; **Extra image** adds one after the existing images.
+
+**Common mistakes and limitations:** Only approved images can be assigned, so ask a store admin to
+review new uploads. Do not upload photos copied from other websites: you need to own the image or
+have written permission. An image already in the library is refused as a duplicate. Images are
+resized and converted to WebP in your browser before uploading, and must be under 2 MB after
+conversion. An image the library holds in another format is converted in your browser when you
+assign it, which can take a few seconds. You cannot delete a library image from here. If the page
+says the library isn't set up, this store has no connection to it yet.
+
+**What happens after changes are saved:** An assigned image appears on the product or category
+immediately, like any other image you upload. The library records where each image is used. If you
+remove that image from the product page or the category's images, the library stops listing it as
+used there. A rejected image cannot be assigned.
+
+
 ## Brands — `/staff/brands`
 
 **Purpose:** The brands shoppers can filter by, such as Shan or TRS.
@@ -306,6 +407,14 @@ price callout is always shown alongside your campaign copy and cannot be suppres
 daily AI allowance: once that is used up it is refused until 00:00 UTC, and uploading a banner still
 works.
 
+**Promotion banners (#1535):** in a promotion's **4. Promotional Banner & Creative** section you can
+upload a photo, **Replace photo** or **Remove photo**. **Generate banner with AI** makes a new photo
+from what the promotion is for (the product, the bundle's contents or the department) and leaves
+your headline and text as they are. **Generate Message and Banner Using AI** rewrites both. An AI
+banner is marked **needs review** until you press **Approve banner**, or replace or remove it; then
+press **Save changes**, because nothing in this section is kept until you save. Both AI buttons are
+for store admins and count against the daily AI allowance.
+
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.
 
@@ -332,6 +441,16 @@ changes every bundle containing it immediately, with nothing to review or re-sav
 itself. Removing a product from the catalogue that a bundle still references will leave that bundle
 incomplete, and a product going out of stock drops it from the bundle until it returns.
 
+**Bundle photos (#1535):** the **Bundle photo** box on a bundle's page has the same options as a
+product's photo. **Upload** (or **Replace photo**) takes your own picture; **Remove photo** takes it
+off, and the bundle shows a plain card. Store admins also see **Auto-Generate with AI**: the picture is
+described from what is in the bundle (for example "4 × Medium Chicken"). An AI photo is marked
+**needs review** until someone presses **Approve photo**, or replaces or removes it. The Bundles list
+shows **No photo** and **Photo needs review** against each bundle. Store admins also have **Fill
+missing bundle photos** there, which fills up to 10 bundles per click, live ones first. Every AI photo
+counts against the store's daily AI allowance, and once that is used up it is refused until 00:00 UTC.
+Check each AI photo before approving it: it is a guess by something that has never seen your products.
+
 **What happens after changes are saved:** The bundle appears in the shop's bundle listing
 immediately.
 
@@ -350,6 +469,9 @@ edited. This is the record of the product; the day-to-day stock figure lives und
 **What you can do:** Add a product, edit its name, description, price and unit label, record its net
 content so the shop can work out a real price per kilo or litre, set its department, choose its
 brand, mark dietary and provenance flags, feature it on the homepage, and manage its photographs.
+Where the image library is set up, a product's page also has **Choose from library**: it lists
+approved library images with the closest matches to the product's name, brand and department first,
+and you can search again, pick one, and use it as the main image or an extra one.
 
 **Typical workflow:** A new line arrives. Create the product, fill in name, price and unit label,
 add the net content if the item is sold by weight or volume, choose the department it belongs in,
@@ -422,7 +544,7 @@ the **Restriction** section at the foot of its page. A restricted product is alw
   cannot be edited or removed.
 
 **Changing many products at once:** Tick products in the list (or **Select all on this page**;
-choose 100 under **Per page** to work through a large catalogue faster), choose an action under
+choose 50 or 100 under **Per page** to work through a large catalogue faster), choose an action under
 **With selected**, and press **Preview**. The actions are:
 
 - **Make available**
@@ -438,9 +560,128 @@ gets through in bulk. Afterwards a summary lists what was updated, what was skip
 anything that failed because it changed after you selected it. Hiding or marking stock as not
 tracked never removes a restriction or makes a product visible.
 
+**Finding products in a large catalogue:** The search box has its own row at the top. It finds a
+product by any part of its **name**, its **PLU** (the till number on a shelf label or POS printout),
+or its **barcode**. Press **Filters** (at the end of the Quick views row) to open the filters in a
+window over the list, so the table keeps the whole width of the page. The filters narrow the list by
+status, category, **brand**, restriction, stock and **Needs attention**, and **Sort** orders it by
+newest (the default), name, **brand**, or price either way. The brand filter has a **No brand**
+choice for products that still need one, and the brand sort puts products with no brand last. Press
+**Apply filters** to use them, **Cancel** (or Escape) to close the window without changing anything,
+or **Clear all** to start again. The Filters button shows how many filters are on, and a line beside
+it says which, for example "Category: Rice & Grains · Brand: Tilda", with its own **Clear all**. The
+**Quick views** under the search box open the five worklists in one click, and a second click turns
+one off:
+
+- **Price needed (£0):** products with no price yet. They cannot go on sale until they have one.
+- **Ready to switch on:** hidden products that have a price and no restriction.
+- **No photo:** products shoppers would see without a picture.
+- **Image needs review:** products whose photo was found or generated automatically and has not been
+  checked yet. Work through it with the quick view below.
+- **Low stock:** tracked products with at least one left but no more than their low-stock number.
+  A product with none left is out of stock, not low.
+
+**What each row shows:** the name, any labels (Hidden, Price needed, restriction, **Out of stock**,
+**Low stock**, Stock unknown), the category, brand, pack size and PLU, the price with any offer, the
+**price per kg, litre or 100 g** when the pack size is known, and how stock is kept. A tracked product
+also shows its low-stock number ("Tracked · Low at 3").
+
+**Low-stock alert (store admins):** The box above the list sets the store-wide low-stock number. A
+new product, an import and a first stock count all start at it. Change it and press **Save default**:
+every product still on the old number moves to the new one, and the message says how many moved. A
+product you gave its own number on its page keeps it. Staff accounts see the number but cannot
+change it.
+
+The page bar sits **above and below** the list. It shows the page you are on, how many pages there
+are, and which products are showing out of how many ("Page 3 of 63 · Showing 51–75 of 1,560
+products"). Use the page numbers or Previous/Next; on a list longer than seven pages you can also type a page
+number and press **Go**. Every page keeps your
+search, filters and sort. **Per page** offers 25, 50 or 100. A product carrying **Price needed** in
+red has a price of £0.
+
+**Updating stock counts for many products:** Every row has a **Qty** box on the right. It is blank
+for a product whose stock is not tracked. Either type a new count into any rows, or tick rows, enter
+a number under **Set selected to** and press **Apply to selected**. Changed boxes are highlighted,
+and the button counts them ("Save 3 quantities"). Press it to save them all at once, or press
+**Discard changes**. Entering a count, including 0, switches the product to **Tracked**, the same as
+on the Inventory page. Counts must be whole numbers from 0 to 100,000. If any box is not, nothing is
+saved and the message names the value to fix. A row whose count is already that number is left
+alone. Every change is written to the stock audit log.
+
+**Checking and fixing photos from the list:** The **Image** column shows each product's main photo.
+A product with no photo shows **No photo**, and one still to be checked carries a **Needs review**
+strip. Click or tap a photo (or tab to it and press Enter) to open the **quick view**: the photo
+large, with the product's name, category and where the photo came from. From there:
+
+- **Approve image** marks the photo as checked, and the Needs review strip goes.
+- **Choose from library** searches the approved photos in the image library, starting with the
+  product's name. Pick one to make it the main photo.
+- **Generate with AI** makes a new picture and shows it before anything changes. It counts towards
+  the store's daily AI allowance; when that is used up, the message says so and nothing is made. A
+  store admin can press **Use this image** to make it the main photo. In a staff account the picture
+  is saved to the image library for a store admin to approve, and the product keeps its photo.
+
+Press **Close** or Escape to go back to the list.
+
+**Checking before you save:** Every change from the bar at the bottom of the list now shows a
+**confirmation** first: how many products, and each product's current value and new value
+("3 → 10", "Halal: No → Yes"). Press **Apply** to save exactly that, or **Cancel** to change
+nothing. Your ticks and typed values stay as they were. This covers stock counts, the low-stock
+alert, labels and visibility, and prices. **With selected** keeps its own preview, described above.
+A long list shows the first 50 products and how many more; all of them are saved.
+
+**Changing prices for many products:** Press **Change prices** above the list, or **Change price**
+in the bar after ticking products. Choose how to change the price:
+
+- **Set price to (£)**, for example 2.49.
+- **Increase by (£)** or **Decrease by (£)**, for example 0.50.
+- **Increase by (%)** or **Decrease by (%)**, for example 10. A percentage is rounded to the nearest
+  penny: £2.49 plus 10% is £2.74.
+
+Then choose what it applies to: **Selected items** (the ticked rows), or **All items matching the
+current filters**, which uses the same search and filters as the list and shows how many that is.
+It works on up to 2,000 products at once; narrow the filters if there are more. Press **Preview
+changes** to see every product's current and new price. Nothing changes until you press **Apply**.
+
+The preview warns about products that need a second look, and the **Apply** button counts them
+("Apply to 40 items (6 with offers or promotions)"):
+
+- **On offer, was £X:** the product shows a was-price. If the new price is the same as or higher
+  than the was-price, it says **offer ends** and the was-price is removed, because the offer would
+  no longer be true.
+- **Multibuy:** the product has a deal such as "3 for £5". It says **no longer a saving** when three
+  at the new price would cost no more than the deal.
+- **In promotion** or **In bundle:** the product appears in a promotion banner or a bundle that is
+  running now.
+
+Multibuy deals, promotions and bundles themselves are not changed. A product whose new price would
+be £0.00 or less is listed under **Will be skipped**, and the rest are still changed. If any price
+changed after you pressed Preview (someone else saved it), nothing is saved and you are asked to
+preview again.
+
 **What happens after changes are saved:** The change is live immediately — the storefront, the
 department listing and the product's own page all update. Existing orders are unaffected: they keep
 the price and details captured when the customer ordered.
+
+**Checking it still works (post-ship sanity check, `#1786`, `#1788`).** Last run: 2026-11-30, on
+production (commit `73acb07`).
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. Open `/staff/products` → the table fills the width, with no filter sidebar and no "Show filter
+   sidebar" bar, and the photo column is headed **Image**.
+3. Press **Filters** → a window opens with every filter. Change one and press **Apply filters** →
+   the list narrows, the button shows a count, and the applied filters are named beside it. Press
+   **Filters** again, change something and press **Cancel** → nothing changes.
+4. Click a photo → the quick view opens with **Approve image**, **Choose from library** and
+   **Generate with AI**. Escape closes it.
+5. Choose **Needs attention → Image needs review** in Filters → only products with a Needs review
+   strip are listed.
+6. Tick two products → **Change price** → **Increase by (%)** 10 → **Preview changes** → each row
+   shows current and new price, rounded to the penny. Press **Cancel**: nothing is saved.
+7. Tick a product, type a new count in **Set selected to**, press **Apply to selected**, then
+   **Save 1 quantity** → a confirmation lists "old → new" before anything saves. Press **Cancel**.
+8. On a phone (or a 390px-wide browser), repeat steps 3 and 4 → the windows open as sheets from the
+   bottom, fully on screen, and the page does not scroll sideways.
 
 
 
@@ -498,6 +739,13 @@ button says how many got a suggestion, how many got no answer and how many faile
 the next 10. Then, for each suggestion, read it and the text the AI quoted as its evidence, compare
 it with the packaging if you can, and accept, correct or reject it. If it quoted a photo, the photo
 is shown beside it.
+
+**Before the AI, fixed rules (#697):** each click first reads every pack size that is certain,
+free and without AI. That means a single fixed size in the product name ("Squid Block – 2kg"), or a
+unit label pricing the product per kg at exactly its price ("£6.49 / kg", read as 1 kg). These rows
+show the model **rules (no AI)** and still wait for your Accept. The rules deliberately skip a weight
+range ("500–800g"), a minimum ("800g+") and "Pack of 2" beside a single weight; those go to the AI
+or to you, because the real pack size is not certain.
 
 **Important fields and filters:** **Suggested** is the pack size, with the price shoppers would
 see. **Confidence** is the AI's own estimate, not a guarantee. **From the product name / unit
@@ -561,3 +809,92 @@ section misleading, which is worse for trust than a low rating.
 un-approving removes it, both straight away. If a customer edits feedback you already approved, it
 comes back to you as **PENDING** and disappears from the home page until you check it again — so
 what is published is always something a person has read.
+
+
+## Enquiries & Inbox — `/staff/enquiries`
+
+**Purpose:** Read, reply to and resolve customer messages in one place: messages sent through the
+storefront **Contact us** form (`/contact`), and emails sent to the store's own receiving addresses
+(the ORDERS and SUPPORT addresses set up in Client Setup).
+
+- **Situation:** Customers reach the store through the Contact us form and by emailing the store's
+  addresses. Both normally land in a shared mailbox outside the platform.
+- **Complication:** In a shared mailbox, staff cannot see whether a colleague has already answered,
+  and a reply from a personal address does not come from the store.
+- **Question:** How do staff see every message, avoid answering twice, and reply as the store?
+- **Answer:** **Enquiries & Inbox** keeps a record of each message, the replies sent from it, and
+  whether it is still open. Replies go out from the store's sender address.
+
+**Who can access:** Staff and store admins.
+
+**What you can do:**
+
+1. **Filter and search:** switch between **All Messages**, **OPEN**, **REPLIED** and **RESOLVED**,
+   and search by customer name, email, order number, subject or message text. The counter at the top
+   shows how many messages are open and how many are listed in total. The page lists the 100 newest
+   messages.
+2. **Read a message:** each card shows its status, where it came from (**Contact Form** or
+   **Inbound Email**) and its type, the sender's name, email and phone (if given), the store
+   address it was sent to (inbound email only), any order number, and the full message.
+3. **Reply:** click **Reply to Customer**, write your answer, and click **Send Email Reply**. The
+   email goes only to the customer who sent the message, from the address shown at the top of the
+   page ("Outgoing replies are sent as ..."). Every reply you send is listed on the card with who
+   sent it and when; a second reply is added below the first and never replaces it.
+4. **Resolve or reopen:** click **Mark Resolved** when nothing more is needed, or **Reopen** to
+   put a resolved message back in the OPEN list.
+
+**Typical workflow:**
+
+1. Open the **OPEN** tab. Handle **COMPLAINT** and **ORDERS** messages first, then **SUPPORT** and
+   **ENQUIRY**.
+2. If the card shows an **Order #** badge, look the order up in **Orders** (`/staff/orders`) before
+   you reply. On a contact-form message the order number is the one the customer typed; check it
+   belongs to them.
+3. Reply from the card. If you need to send an attachment or copy someone in, reply from the
+   store's shared mailbox instead, then come back and click **Mark Resolved**.
+4. Click **Mark Resolved** once nothing more is needed.
+
+**Important fields and filters:**
+
+| Badge | Comes from | Types you will see |
+| --- | --- | --- |
+| **Contact Form** | A shopper submits `/contact`. Recorded once the form has been accepted; spam caught by the form's hidden trap is not recorded. | **COMPLAINT** or **ENQUIRY**: whichever the shopper chose. |
+| **Inbound Email** | Someone emails one of the store's receiving addresses. The store's email Worker forwards it as usual, then records it here. | **ORDERS** or **SUPPORT**: the purpose of the address it was sent to. |
+
+| Status | Meaning | What you can do next |
+| --- | --- | --- |
+| **OPEN** | New, not yet answered. | Reply (it becomes **REPLIED**) or **Mark Resolved**. |
+| **REPLIED** | At least one reply has been sent from this page. | Send another reply, or **Mark Resolved**. |
+| **RESOLVED** | Closed. | **Reopen** (back to **OPEN**), or send another reply. |
+
+**Common mistakes and limitations:**
+
+- **A sent email cannot be recalled.** Check the customer's details and order before you send.
+- **"Email not sent: ..." means nothing was sent and nothing was recorded.** Two cases:
+  - On the staging site, mail only goes to an approved list of test addresses, so a reply to anyone
+    else is refused with this message.
+  - Outside staging, it can mean email sending is not set up yet.
+
+  The message stays as it was; nothing is lost.
+- **Inbound email only appears once the store's addresses are routed to the email Worker.** Until
+  the platform team adds that routing in Cloudflare, emails still reach the shared mailbox but do not
+  appear here. Contact-form messages appear either way.
+- **Only the text of an inbound email is shown**, up to 4,000 characters, with formatting removed.
+  Attachments are not shown here. Open the shared mailbox to see them.
+- **Replies from the customer** go to the store address they first wrote to (or to the store's
+  sender address for a contact-form message). They appear here as a new **Inbound Email** message
+  only when that address is routed to the email Worker.
+- **The same email can occasionally appear twice** if the mail system delivers it twice. Resolve
+  the duplicate.
+- **Resolve without replying** only when the message was handled another way (phone, the shared
+  mailbox) or is spam or an automatic message.
+- **Replying from personal Gmail:** If staff prefer replying directly from their personal Gmail inbox rather
+  than the Staff Panel, they must configure Gmail's "Send mail as" once (see the *Replying and sending as your
+  store from personal Gmail* guide in the Store Admin Guide). Each staff member needs their own Google App
+  Password, as Google Groups does not provide shared SMTP sending.
+
+**What happens after changes are saved:**
+
+- **Send Email Reply:** the email is sent first. Only if it was actually sent is your reply saved
+  on the card (text, your email address, the time) and the status set to **REPLIED**.
+- **Mark Resolved / Reopen:** the status changes straight away and the open counter updates.

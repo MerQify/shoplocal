@@ -1,5 +1,6 @@
 import { getProductMetadataService } from "./product-metadata";
 import { getImageGenerationService, IMAGE_GENERATION_MODEL } from "./image-generation";
+import { buildCategoryFallbackPrompt, buildProductStudioPrompt } from "./ai-image-prompts";
 import type { AiMeter } from "./ai-meter";
 import type { AiBudgetCheck } from "./ai-budget-message";
 import { getStorage } from "./storage";
@@ -37,6 +38,10 @@ export interface PipelineOptions {
    * on the AI fallback — an Open Food Facts image costs no neurons.
    */
   aiMeter: AiMeter;
+  /** Category name of the product for domain-specific photography prompt steering (#1779). */
+  categoryName?: string | null;
+  /** Product description for domain-specific photography prompt steering (#1779). */
+  description?: string | null;
 }
 
 /** The AI fallback was needed but the vendor's daily budget refused it (#1017). */
@@ -78,8 +83,14 @@ export async function runProductImagePipeline(
     // fill (#523's recordImageAttemptFailure) must not write one off because today's budget ran out.
     if (!budget.allowed) return { budgetRefused: budget };
 
-    const prompt = `Product photo of ${productName} on a plain white background, studio lighting, top quality, centered.`;
-    imageBuffer = await aiSvc.generateImage(prompt);
+    const prompt = buildProductStudioPrompt(productName, options.categoryName, options.description);
+    imageBuffer = await aiSvc.generateImage(prompt, {
+      fallbackPrompt: buildCategoryFallbackPrompt(
+        productName,
+        options.categoryName,
+        options.description,
+      ),
+    });
 
     if (!imageBuffer) {
       // Both failed or AI not configured

@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.167.0"
-updated: 2026-11-06
+version: "1.169.0"
+updated: 2026-11-15
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -38,6 +38,90 @@ Build Notes across the pre-validation Clear. Remove or replace stale information
 reconciliation. If overall project state did not materially change, leave this file untouched.
 
 ## Last Verified
+
+- **2026-11-21: go-live push. Everything on `staging` is in production (PR #1704, `7e66bfbd`).**
+  - **Promoted:** `#1690`/`#1691`/`#1693` (checkout/cancellation, migration
+    `20261120200000_order_cancellation_choices` applied on both production databases), and Image
+    Hub `#1674` (import), `#1697` (licensed search), `#1701` (AI generation) and `#1675`. All were
+    closed and moved to Done. `/api/health` was ok on all three production hosts at `7e66bfb`.
+    `#1669` stays open for phases 4 (scheduled discovery) and 5 (WebP sizes).
+  - **Go-live checklist `#1344`:**
+    - Ticked: domain, Stripe, email.
+    - `#1329` and `#104` closed 2026-11-21. Evidence: the bare domain 301s to `www`; DKIM-passing
+      mail from `info@aheedfoodcentre.co.uk` (`#1627`); a live order confirmation delivered.
+    - Still open: catalogue and photos (`#1330`), owner sign-off on the legal wording, Google
+      Search Console, the first store admin (`grant-role.ts`), then `#1332` (demo accounts last).
+  - **The production staff gallery is EMPTY** because no store image has a hub record yet.
+    - **Owed by the owner:** the one-off 1c import. Run
+      `npx tsx scripts/import-images-to-hub.ts --env-file secrets/afc-production.vars` (dry run),
+      then add `--apply`; then the same with `secrets/merqify-production.vars`. Both files hold
+      everything the script needs.
+    - Auto mode refuses production database scripts, so hand over `! <command>`.
+  - **`#1705` nightly Image Hub sync: MERGED TO STAGING** (PR #1707, `5e3399ea`), board In Review.
+    - Owner decision: nightly only, no on-the-fly sync.
+    - Validated in-session, not independently, against staging. Results are in
+      `specs/2026-11-21-nightly-image-hub-sync/validation.md`. The staging hub key covers both
+      stores (SriMart included); the production keys are untested.
+    - **Before promoting, the owner adds eight GitHub `production` secrets** (`IMAGE_HUB_URL`,
+      `IMAGE_HUB_API_KEY`, `AFC_IMAGE_HUB_API_KEY`, `AFC_S3_*`; table in `env-setup.md`). Promoting
+      first would make the 02:17 UTC run fail every night, naming the missing secrets. The
+      post-promotion checks are on `#1705`. Follow-up: `#1706`.
+    - Worktree `E:\GitRepositories\aheed-wt-1705` (real `node_modules`) can be removed once the
+      slice is promoted.
+  - **GitHub schedules run hours late:** `fill-product-images.yml`'s 03:00 UTC cron started at
+    about 11:00 UTC on 2026-11-18..20.
+  - **Still parked:** `#1689`. Round-the-clock warm-up on AFC production stays on.
+- **2026-11-20: AFC production takes LIVE payments (`#113` closed).**
+  - **Stripe:**
+    - `afc-store-production` runs Aheed Food Centre's own Stripe account in live mode: a restricted
+      key (Checkout Sessions: Write) and a live webhook at `www.aheedfoodcentre.co.uk/api/webhooks/stripe`.
+    - Proven by owner order `AHE-20261120-SLUAJ9`: webhook 200, email received, refunded.
+    - Merqify's account and AFC staging (test keys) are unchanged. Detail is on `#113`.
+  - **Image Hub on production:** both production stores have `IMAGE_HUB_URL`/`IMAGE_HUB_API_KEY`.
+    The library and picker work on production (browser pass done 2026-11-20).
+  - **`#1689` is PARKED by the owner:** intermittent 500 "promise created by a request that has
+    since ended" under Better Auth `getSession`.
+    - Mitigated by setting AFC production's DB warm-up to **round the clock**. Return it to
+      after-sign-in once `#1689` is fixed, to save Neon compute.
+    - Evidence and the leading suspect (Prisma's module-level WASM loader) are on the issue. The
+      `ErrorEvent` table holds the stack.
+  - **In flight:** `#1690`/`#1691`/`#1693` checkout and cancellation fixes.
+    - Branch `feature/1690-checkout-cancellation`, worktree `E:\GitRepositories\aheed-wt-1690` (real
+      `node_modules`).
+    - Built; validation next. State: `specs/2026-11-20-checkout-cancellation-fixes/build-notes.md`.
+    - Carries an additive migration.
+- **2026-11-15: AFC go-live staging check, and `#1605` in flight.**
+  - **Owner goal: go live ASAP.**
+    - **Go-live path:** `#1344` checklist → `#1332` demo accounts deleted last.
+    - **Owner-gated:**
+      - `#113` live Stripe keys. My recommendation was direct keys on Aheed's own account, not Connect (`#1310`); the owner had not answered yet.
+      - `#104` verified sending domain.
+      - Product photos. Only 8 of the 76 live production products show a photo.
+    - **Already live:** `www.aheedfoodcentre.co.uk` serves the dedicated cell, the bare domain redirects to `www`, and `robots`/`sitemap` list the real host. `#1329` is still open on the board and needs closing.
+  - **Staging check results:**
+    - A Click & Collect test-card order went end to end (`AHE-20261115-9DJC63`).
+    - Found: an out-of-area delivery (`SW1A 1AA`) reached Stripe, and holiday closures did not block slots.
+  - **`#1605` fixes both.** Branch `feature/1605-delivery-area-closure-fixes`, worktree `E:\GitRepositories\aheed-wt-1605`. State and next steps: `specs/2026-11-15-delivery-area-closure-fixes/build-notes.md`.
+    - The owner said to validate it **on AFC staging after the `staging` merge**. R9, R18 and R19 need a staff sign-in.
+  - **`#1589` is already in production** (`b15277d` promoted everything on staging). Its owner-run R31 and R33 below are therefore owed on production, not before promotion.
+  - **Future slot work:** capacity gaps are in `#1604`, the Express server check is `#1607`.
+- **2026-11-15 (`#1589`): Continue to payment after leaving Stripe MERGED TO STAGING** (PR #1596 `ea6f488`), board `In Review`, live on AFC staging.
+  - **Do not request its promotion yet.** Owed first: R31 (an order paid in another tab is not cancelled from a stale page) and R33 (the member order page shows the choices). Both need the owner, for a test-card payment and a sign-in. R32 (Stripe unreachable) cannot run on staging and needs an explicit owner waiver. State and steps: `specs/2026-11-14-checkout-continue-payment/build-notes.md` → "Validation run 2", and the sanity guide on the issue.
+  - **Local DB-touching validation is blocked**: the dev Neon password in `.env`/`.dev.vars` is rejected (`#1599`, owner action). Until it is fixed, `npm run preview` cannot read orders.
+  - **Auto mode refuses Stripe API calls made with keys read from `secrets/*.vars`**, even test keys. Plan live Stripe steps (expiring a session) as natural expiry or owner steps.
+
+- **2026-11-09 (`#1331`, `#1476`): Dedicated Cell Isolation and Cloudflare for SaaS Onboarding Runbook MERGED TO STAGING** (PR #1478 `25bc9fe`, PR #1477 `e94ebbb`).
+  - **`#1331` (Aheed Food Centre Dedicated Cell Isolation)** is MERGED TO STAGING (`25bc9fe`). Configured dedicated cell topology (`[env.afc-staging]`, `[env.afc-production]`) in `wrangler.toml`, `workers/scheduler/wrangler.toml`, and `workers/inbound-email/wrangler.toml` targeting `staging.aheedfoodcentre.co.uk` and `www.aheedfoodcentre.co.uk`. Set up sequential lockstep CI deployment pipeline in `deploy-staging.yml` and `deploy-production.yml` guarded with `if: env.AFC_DIRECT_URL != ''`. Added `scripts/bootstrap-dedicated-cell.ts` for automated vendor, domain, and satellite seeding with production demo-account refusal guard. Approved ADR-009 ("Platform Cell plus Dedicated Client Cells"). All 13 unit tests pass.
+  - **`#1476` (Cloudflare for SaaS Onboarding Runbook)** is MERGED TO STAGING (`e94ebbb`). Added operational runbook `docs/cloudflare-saas-onboarding-runbook.md` documenting end-to-end custom domain onboarding for independent tenant domains (Cloudflare for SaaS fallback origin, CNAME configuration, SSL/TLS certificate validation, Apex hostname handling, and verification troubleshooting).
+  - Next targets in sequence per owner request:
+    1. Custom email configuration for Aheed Food Centre (`#104`, `#1343`, `#1392`).
+    2. Stripe live payments addressed last (`#113`).
+
+- **2026-11-08 (`#1474`, `#1470`, `#1468`, `#1441`): Onboarding Expansion, Store Admin Readiness, VAT & Stock Modes, Slot Booking Cut-off IN PRODUCTION on `merqify.com`** (promotion PR #1474 `092041e`, PR #1472 `4fa7ece`, PR #1469 `a2de1a9`, PR #1467 `12ea552`, PR #1465 `6ecd8eb`, PR #1443 `1329e39`).
+  - **`#1474` (Onboarding guide menu expansion & store admin checklist access)** is IN PRODUCTION (`092041e`). Expanded onboarding guide with Step 7 (Orders & Fulfilment), Step 8 (Offers & Loyalty), Step 9 (Customers & Content). Restored Launch Readiness Checklist and audit cards for Store Admin (`ADMIN` role) alongside Platform Admin.
+  - **`#1470` (Onboarding visibility, Quick View, Product VAT, Infinite stock & checkout VAT breakdown)** is IN PRODUCTION (`4fa7ece`, migration `20261108000000_vat_quickview_infinite_stock`). Standardized Quick View across icon gallery with 320px medallion; added `ProductVatRate` (0% zero-rate, 20% standard), `StockMode.INFINITE`, and persistent checkout VAT breakdown.
+  - **`#1468` (Platform documentation review & interactive onboarding guide)** is IN PRODUCTION (`a2de1a9`). Expanded Store Admin journey in `/help`, added interactive visual asset workflows and publication status verification.
+  - **`#1441` (Slot booking cut-off)** is IN PRODUCTION (`1329e39`, migration `20261106120000_slot_booking_cutoff`). Configurable cut-off (`VendorConfig.slotBookingCutoffMinutes`, default 60 min) prevents offering or booking expired or soon-to-start slots.
 
 - **2026-11-04 (`#1399`, `#1392` + `#1403`, `#1409`): incoming email works on `merqify.com`; outgoing reaches verified addresses, and reaching ordinary shoppers is unconfirmed.**
   - **`#1399` (default forward-to inbox) is IN PRODUCTION** (PR #1402, promoted in PR #1406,
@@ -1218,6 +1302,37 @@ this exposed. `docs/developer-portal/env-setup.md` now carries both halves (move
 `#783` — staging and production still share one Cloudflare API token, which was `#219` step 3 and
 became untracked when that issue closed.
 
+## The Merqify Image Hub is a separate service the store consumes (`#1669`; phase 1a in production 2026-11-20)
+
+- **It is not part of this repo.** `MerQify/image-hub` is its own repository, Cloudflare
+  account (**Merqify Image Hub**, `ba15695d24d8a84ea3a833270432d97a`), Neon project
+  (`merqify-image-hub`) and Worker. It holds a central image library with licence, attribution,
+  review status and usage records, behind a `/v1` API (`openapi.yaml` in that repo).
+- **The store is a consumer and holds exactly two values:** `IMAGE_HUB_URL` and
+  `IMAGE_HUB_API_KEY` (`lib/config.ts` `getImageHubEnv()`). Keys are issued per Worker by the hub
+  operator with `npm run keys` in the hub repo. All four (Merqify and AFC cells, staging and
+  production) were issued 2026-11-20 under application `shoplocal`, so Aheed has one library
+  across both cells.
+- **Hub credentials never enter the store.** `secrets/image-hub-{staging,production}.vars` in this
+  repo's ignored `secrets/` folder are the hub OPERATOR's files (Neon, R2, Cloudflare for the
+  hub). They are never copied into a store vars file or Worker.
+- **Where it stands (2026-11-20):** 1b is merged to `staging` (PR #1676) and validated there.
+  Both staging store Workers carry `IMAGE_HUB_URL` / `IMAGE_HUB_API_KEY`. **The production store
+  Workers do not.** Promotion needs those two secrets set on `aheed-store-production` and
+  `afc-store-production` (owner command; method in env-setup, "Merqify Image Hub consumer keys").
+- **Phases:**
+  - 1a: hub service, in hub production.
+  - 1b `#1671`: store gallery client, `/staff/image-library`, `specs/2026-11-20-image-hub-gallery/`.
+  - `#1677` (hub `sort=relevance`, `merqify-image-hub` `specs/2026-11-20-ranked-search/`) and
+    `#1678` (product-page "Choose from library", `specs/2026-11-20-product-library-picker/`):
+    on staging (store PR #1679, hub PR #6), validated live via server actions on 2026-11-20.
+    Production order: #1671 (needs the hub keys on the production store Workers first), then the
+    hub (`staging → main` in `merqify-image-hub`), then #1678. Before promoting #1678, click through
+    the picker once in a real browser with a non-WebP image: neither the click-through nor the
+    browser WebP conversion has been seen yet.
+  - 1c `#1674`: import existing store images with provenance.
+  - 2–5: AI, licensed search, discovery, WebP sizes. All on `#1669`.
+
 ## A second database now exists: `uk-location-reference` (#764, in production; one shared endpoint since 2026-10-16)
 
 **This is the fact a fresh session is most likely to be missing.** The application now reads from
@@ -1510,26 +1625,8 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **P10 `#1445` — iPhone 6s / Safari 15 compatibility — MERGED TO STAGING, NOT PROMOTED
-  (2026-11-06).**
-  - **Where it is:** PR **#1446** (squash `f72ad74`, `staging`); `deploy-staging` run
-    `42253448213`. No migration. Spec `specs/2026-11-06-ios15-safari-compat/`; its `build-notes.md`
-    records one validation pass (not independent) and the ship. The board shows **In Review**.
-  - **What it changes for every later slice:** the browser floor is Safari / iOS 15.4, set by
-    `browserslist` in `package.json`, and `npm run build` now runs a `postbuild` syntax guard over
-    `.next/static`. A build that fails with `check-client-syntax: … class static block` means a
-    dependency or target change broke old iPhones; fix the target, never remove the guard (rule in
-    `CLAUDE.md`, evidence in `runtime-pitfalls.md`).
-  - **Owner actions outstanding:** merqify.com zone Always Use HTTPS + minimum TLS 1.2 (the "Not
-    Secure" half of `#1445`), and the iOS 15.4+ device check including icons. Guide:
-    `docs/developer-portal/env-setup.md`, "Sanity check: old iPhones / Safari 15.4 compatibility".
-    Keep `#1445` open after promotion until both are done.
-  - **Carry-forward:** branch `docs/1445-post-ship` (worktree `E:\GitRepositories\aheed-ios15`)
-    holds the guide and this reconciliation.
-
-- **P10 `#1441` — slot booking cut-off — MERGED TO STAGING (PR #1442, squash `21c8a5c`), NOT
-  PROMOTED.** The rest of this entry predates that merge; that session's post-ship docs own it.
-  - **Where it was built:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
+- **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
+  - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
     `feature/slot-booking-cutoff` (spec `4dd50e66`, implementation `7dd161ea`). Spec
     `specs/2026-11-06-slot-booking-cutoff/`; read its `build-notes.md` first.
   - **Dev database:** the owner applied migration `20261106120000_slot_booking_cutoff` to dev on
@@ -2530,6 +2627,22 @@ Board Phase and GitHub milestone disagreed for #151, #422, #589, #602, #695, #69
 ## Risks And Blockers
 
 These are separate from, not a silent reordering of, the owner's High priorities:
+
+- **Catalogue export exposure (`#1714`, found 2026-11-21).**
+  - From 2026-11-17, generated stock exports under `public/templates/`, including a master workbook
+    with a Discount Codes sheet, were downloadable with no sign-in on every production host.
+  - `#1714` builds them live behind the platform-admin check and deletes the files. It was
+    **merged to staging on 2026-11-21** (PR #1715, `84bfb4e`) and verified there. **The files stay
+    downloadable on production until the promotion**, which the owner must OK. After the promotion,
+    rerun the sanity check in `docs/platform-admin-guide/platform-admin-guide.md` against production.
+    The repo (`MerQify/shoplocal`) is **public**, so the files stay in git history.
+  - **Owner actions, outside code:** rotate the discount codes that were active on 2026-11-17, and
+    decide on repo visibility. A private repo on GitHub's free plan loses the `staging`/`main`
+    rulesets.
+  - The same audit found no secrets in the tree or history, and every route handler guarded or
+    public by design.
+  - **Rule:** nothing generated from the database ever goes in `public/`
+    (`tests/public-no-generated-exports.test.ts`).
 
 - **`#1123` carries a hard date: 2026-11-03.** The `uk-location-reference` endpoint is a read
   replica while `UK_LOCATION_REF_DIRECT_URL` is the write path, so the monthly sync

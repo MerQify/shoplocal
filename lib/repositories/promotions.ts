@@ -19,6 +19,8 @@ export interface PromotionRow {
   callToActionText: string | null;
   imageKey: string | null;
   altText: string | null;
+  /** #1535 — the banner was AI-generated and nobody has approved it yet. */
+  imageNeedsReview: boolean;
   linkUrl: string | null;
   priority: number;
   isActive: boolean;
@@ -37,12 +39,19 @@ export interface PromotionRow {
     id: string;
     name: string;
     slug: string;
-    items: { quantity: number; product: { id: string; basePrice: number } }[];
+    items: {
+      quantity: number;
+      product: {
+        id: string;
+        basePrice: number;
+        priceTier?: { groupQuantity: number; groupPricePence: number; isActive: boolean } | null;
+      };
+    }[];
   } | null;
   discountCode?: {
     id: string;
     code: string;
-    kind: "PERCENTAGE" | "FIXED_AMOUNT";
+    kind: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
     value: number;
     minSubtotalPence: number;
   } | null;
@@ -65,6 +74,7 @@ const PROMOTION_SELECT = {
   callToActionText: true,
   imageKey: true,
   altText: true,
+  imageNeedsReview: true,
   linkUrl: true,
   priority: true,
   isActive: true,
@@ -97,6 +107,8 @@ const PROMOTION_SELECT = {
             select: {
               id: true,
               basePrice: true,
+              // #1517 — so the banner prices a bundle exactly as the bundle card and the cart do.
+              priceTier: { select: { groupQuantity: true, groupPricePence: true, isActive: true } },
             },
           },
         },
@@ -131,6 +143,7 @@ export interface PromotionWriteInput {
   callToActionText?: string | null;
   imageKey?: string | null;
   altText?: string | null;
+  imageNeedsReview?: boolean;
   linkUrl?: string | null;
   priority?: number;
   isActive?: boolean;
@@ -205,6 +218,20 @@ export async function listLivePromotions(
   return rows as PromotionRow[];
 }
 
+/** First scheduled change after the current hero query's time. */
+export async function findNextPromotionStart(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  now: Date,
+): Promise<Date | null> {
+  const row = await prisma.promotion.findFirst({
+    where: { vendorId, isActive: true, startsAt: { gt: now } },
+    select: { startsAt: true },
+    orderBy: { startsAt: "asc" },
+  });
+  return row?.startsAt ?? null;
+}
+
 /**
  * Create a new promotion for a vendor.
  */
@@ -223,6 +250,7 @@ export async function createPromotion(
         callToActionText: input.callToActionText ?? null,
         imageKey: input.imageKey ?? null,
         altText: input.altText ?? null,
+        imageNeedsReview: (input.imageKey ?? null) !== null && (input.imageNeedsReview ?? false),
         linkUrl: input.linkUrl ?? null,
         priority: input.priority ?? 0,
         isActive: input.isActive ?? true,
@@ -271,6 +299,7 @@ export async function updatePromotion(
         callToActionText: input.callToActionText !== undefined ? input.callToActionText : undefined,
         imageKey: input.imageKey !== undefined ? input.imageKey : undefined,
         altText: input.altText !== undefined ? input.altText : undefined,
+        imageNeedsReview: input.imageNeedsReview !== undefined ? input.imageNeedsReview : undefined,
         linkUrl: input.linkUrl !== undefined ? input.linkUrl : undefined,
         priority: input.priority !== undefined ? input.priority : undefined,
         isActive: input.isActive !== undefined ? input.isActive : undefined,
@@ -319,10 +348,13 @@ export interface EligiblePromotionalProduct {
  * - Was-price markdown (originalPrice !== null && originalPrice > basePrice)
  * - Active multi-buy offer (priceTier !== null && priceTier.isActive)
  * - Featured status (isFeatured === true)
+ * plus any `includeIds` (the edit page passes the promotion's saved product, so a product whose
+ * offer has since ended still shows as the current choice instead of vanishing from the picker).
  */
 export async function listEligiblePromotionalProducts(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
+  includeIds: readonly string[] = [],
 ): Promise<EligiblePromotionalProduct[]> {
   const rows = await prisma.product.findMany({
     where: {
@@ -331,6 +363,7 @@ export async function listEligiblePromotionalProducts(
         { originalPrice: { not: null } },
         { priceTier: { is: { isActive: true } } },
         { isFeatured: true },
+        ...(includeIds.length > 0 ? [{ id: { in: [...includeIds] } }] : []),
       ],
     },
     select: {

@@ -102,6 +102,11 @@ jobs:
           UK_LOCATION_REF_POSTCODE_AREAS="${{ vars.UK_LOCATION_REF_POSTCODE_AREAS }}"
           VARS
 
+      # #1123: a direct URL naming a read replica passes every month in which nothing changed —
+      # the sync writes nothing — and fails only when real data arrives. Refuse it up front.
+      - name: Check the write target is a primary
+        run: npx tsx scripts/check-reference-write-target.ts --env-file "$RUNNER_TEMP/target.vars"
+
       # The reference database has its own schema and its own migration history,
       # entirely separate from Aheed's, so a brand-new reference branch is made
       # usable here rather than by a manual step somebody has to remember.

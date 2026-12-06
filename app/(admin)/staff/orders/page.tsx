@@ -1,3 +1,4 @@
+import { cancellationOriginLabel } from "@/lib/cancellation-origin";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -17,6 +18,7 @@ import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { advanceStatus } from "@/features/orders/advance-status";
 import { advanceStatusBulk } from "@/features/orders/advance-status-bulk";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { Pagination } from "@/components/ui/Pagination";
 import { Icon } from "@/components/icons/Icon";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 import { LiveRefresh } from "@/components/orders/LiveRefresh";
@@ -47,9 +49,9 @@ const PAGE_SIZE = 20;
 export default async function StaffOrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cursor?: string; status?: string; q?: string }>;
+  searchParams: Promise<{ cursor?: string; status?: string; q?: string; unpaid?: string }>;
 }) {
-  const { cursor, status, q } = await searchParams;
+  const { cursor, status, q, unpaid } = await searchParams;
   const auth = await requireVendorRole("STAFF", "ADMIN");
   if (!auth.ok) {
     if (auth.status === 401) redirect("/login");
@@ -62,7 +64,7 @@ export default async function StaffOrdersPage({
     );
   }
 
-  const query = parseStaffOrdersQuery({ status, q });
+  const query = parseStaffOrdersQuery({ status, q, unpaid });
   const [{ items, nextCursor }, confirmedOrderNumbers] = await Promise.all([
     getOrderRepository().listForStaff({
       take: PAGE_SIZE,
@@ -134,6 +136,18 @@ export default async function StaffOrdersPage({
           <Icon name="search" className="h-4 w-4" />
           Apply
         </button>
+
+        {/* #1730 — never-paid checkouts are hidden unless asked for, even under "Cancelled". */}
+        <label className="flex w-full items-center gap-2 text-sm text-primary">
+          <input type="checkbox" name="unpaid" value="1" defaultChecked={query.includeUnpaid} />
+          Show unpaid checkouts
+          <span className="text-xs text-primary-muted">
+            (cancelled before payment — nothing was charged) ·{" "}
+            <Link href="/staff/abandoned-checkouts" className="underline">
+              Recover them
+            </Link>
+          </span>
+        </label>
       </form>
 
       {items.length === 0 ? (
@@ -143,6 +157,14 @@ export default async function StaffOrdersPage({
         </div>
       ) : (
         <>
+          <Pagination
+            mode="sequential"
+            label="Order pages"
+            position="top"
+            nextHref={nextCursor ? staffOrdersHref(query, nextCursor) : null}
+            firstHref={cursor ? staffOrdersHref(query) : null}
+          />
+
           {/* Bound to each row's checkbox by `form="bulk-advance"`, not by DOM
               nesting — a <form> cannot contain another <form>, and every row
               below still needs its own single-order "Mark X" form untouched.
@@ -199,6 +221,12 @@ export default async function StaffOrdersPage({
                     )}{" "}
                     <OrderStatusBadge status={order.status} />
                   </div>
+                  {order.status === "CANCELLED" && (
+                    <p className="mb-2 text-xs font-bold text-primary-muted">
+                      {cancellationOriginLabel(order.cancellationOrigin)}
+                      {order.neverPaid && " · not paid"}
+                    </p>
+                  )}
 
                   <p className="mb-2 truncate text-sm text-primary-muted">
                     {order.previewItems
@@ -241,14 +269,13 @@ export default async function StaffOrdersPage({
 
       {/* The cursor link MUST carry the active filter — a next page that quietly
           reverted to the default queue would look like data loss. */}
-      {nextCursor && (
-        <Link
-          href={staffOrdersHref(query, nextCursor)}
-          className="mt-6 inline-block rounded-full bg-action px-4 py-2 font-semibold text-white"
-        >
-          Older orders
-        </Link>
-      )}
+      <Pagination
+        mode="sequential"
+        label="Order pages"
+        position="bottom"
+        nextHref={nextCursor ? staffOrdersHref(query, nextCursor) : null}
+        firstHref={cursor ? staffOrdersHref(query) : null}
+      />
     </PageContainer>
   );
 }

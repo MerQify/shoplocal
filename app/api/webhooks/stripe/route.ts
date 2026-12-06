@@ -94,7 +94,8 @@ export async function POST(req: Request) {
   // Beyond this point every outcome is a 200 — the signature proved it came from
   // Stripe, so retrying it would not help.
   switch (event.type) {
-    case "checkout.session.completed": {
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded": {
       // completed != paid: asynchronous methods complete the session first and
       // settle later, so confirming here would mark an unpaid order CONFIRMED.
       if (event.paymentStatus !== "paid") break;
@@ -123,8 +124,18 @@ export async function POST(req: Request) {
         event.type === "checkout.session.expired"
           ? "Checkout session expired; stock released."
           : "Payment failed; stock released.",
+        // #1730 — the same split, as the structured reason.
+        event.type === "checkout.session.expired" ? "PAYMENT_EXPIRED" : "PAYMENT_FAILED",
       );
-      if (!failed.ok) reportRefusal(failed.reason, event, event.orderNumber);
+      if (!failed.ok) {
+        reportRefusal(failed.reason, event, event.orderNumber);
+      } else if (event.type === "checkout.session.async_payment_failed") {
+        // #1552 — only a real payment failure tells the shopper and the store. An expired session
+        // is every abandoned checkout and stays silent. `ok` means THIS delivery cancelled the
+        // order, so a Stripe retry sends nothing.
+        const order = await orders.findOrder(event.orderNumber);
+        if (order) await notifyOrderEvent(order, "PAYMENT_FAILED");
+      }
       break;
     }
 
