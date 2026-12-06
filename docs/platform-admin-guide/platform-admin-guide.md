@@ -4,8 +4,8 @@ title: "Platform & Technical Admin Guide"
 audience: [platform-admin]
 type: guide
 status: approved
-version: "1.18.0"
-updated: 2026-11-21
+version: "1.19.0"
+updated: 2026-12-06
 visibility: internal
 summary: "A guide for Platform Administrators managing the multi-tenant infrastructure, onboarding new vendors, and configuring global platform settings."
 tags: ["admin", "platform", "technical", "multi-tenancy"]
@@ -494,3 +494,69 @@ Run after deploying changes to `/staff/feature-catalogue` or `features/feature-c
 | 3 | `curl.exe -sS -I https://aheed-staging.merqify.com/staff/feature-catalogue` | `307 Temporary Redirect` to `/login` |
 | 4 | Sign in as `demo-platform-admin@merqify.com`, open `/staff/feature-catalogue` | The catalogue renders; it is in the Platform menu |
 | 5 | Sign in as `demo-admin@merqify.com` (store admin), open `/staff/feature-catalogue` | "Platform admin only" refusal; no menu entry |
+
+## Merchant applications
+
+### ShopLocal staging handover (6 December 2026)
+
+Open **Explore ShopLocal** on the [MerQify staging homepage](https://staging.merqify.com/) or go
+directly to the [ShopLocal staging page](https://staging.merqify.com/shoplocal). Use the existing
+preview credentials in the staging secrets file. Use synthetic applicant details for testing.
+
+- **Brand and address.** ShopLocal is a MerQify product. It uses the existing MerQify logo, navy
+  and teal palette, Inter body type and Plus Jakarta Sans headings. The intended public address
+  is `https://merqify.com/shoplocal`. The MerQify homepage links to the same-origin path on staging.
+- **Demo showcase.** FoodLocal opens [Aheed Food Centre](https://aheed.merqify.com/) and MartLocal
+  opens [SriMart](https://srimart.merqify.com/). Both cards say **Demo Store** and identify the
+  destination branding. The existing stores and their domains were left untouched. These links
+  lead to existing storefronts.
+- **Intake.** The form validates required fields and optional contact number and website on the
+  server. It rate-limits submissions, suppresses duplicates and shows an on-screen receipt after
+  storage. Submission starts at **Pending** and creates no vendor, account or storefront.
+- **Review.** Open [Merchant applications](https://merchant-hub-staging.merqifyhub.workers.dev/staff/platform/merchant-applications)
+  on the isolated staging hub. Existing authenticated MerQify platform admins can approve or
+  reject a pending application. A decision is final in this version. The audit entry records the
+  outcome, reviewer identity and time. The queue contains private applicant details.
+- **Isolation.** The staging website forwards the public form and its assets to the
+  credential-gated hub Worker. The review queue stays off the marketing origin. The hub uses a
+  separate Neon database and synthetic data, with no dependency on a storefront database.
+
+### Verification and release status
+
+- [Hub draft PR #1800](https://github.com/MerQify/shoplocal/pull/1800) contains the hub source.
+  The [PR checks](https://github.com/MerQify/shoplocal/actions/runs/47550007222) passed.
+- The [isolated hub staging run](https://github.com/MerQify/shoplocal/actions/runs/47550089568)
+  applied the migration and verified validation, duplicate handling, admin approval and
+  rejection, customer denial, and audited decisions.
+- The [website staging run](https://github.com/MerQify/website/actions/runs/47550698753) verified
+  the homepage link, logo, assets, both demo destinations, staff-route separation and a
+  synthetic application submitted through `/shoplocal`. Website integration is on
+  the [staging operations branch](https://github.com/MerQify/website/tree/ops/shoplocal-website-staging).
+- **Release status:** verified in staging. Production approval, routing and verification are pending.
+
+### Before taking real applications
+
+1. **Applicant privacy.** Publish an applicant-facing privacy notice. Agree retention and
+   deletion rules for pending, rejected and approved applications, including the decision audit
+   records. Verify the deletion process using synthetic records.
+2. **Production access and isolation.** Verify the distinct production hub database and deploy
+   the hub through an approved isolated release path. Confirm real platform administrators can
+   sign in and review applications while tenant admins and signed-out visitors are refused.
+   Rehearse rollback and verify that both existing storefronts remain unaffected.
+3. **Production entry point.** Verify the same-origin route at `merqify.com/shoplocal`, assets,
+   form confirmation, no-store headers, staff-route separation and the existing marketing
+   contact route. Release the production homepage link only when the destination passes.
+4. **Demo journeys.** Walk both destinations on desktop and mobile. Confirm what a viewer can do
+   on each existing storefront. If demonstrations need cart or checkout, use dedicated demo
+   environments with synthetic catalogues and payments before advertising those journeys.
+
+### Enhancements to review before launch
+
+- **Applicant emails.** Consider a submission acknowledgement and a decision email. Today the
+  form provides an on-screen receipt. If email is added, verify wording, recipients and
+  duplicate-send protection on staging for each outcome.
+- **Application queue.** Consider status filters and search if expected application volume
+  makes the current paginated queue difficult to use.
+- **Usability.** Review the public journey on mobile and with a keyboard, including required
+  fields, error focus, confirmation and return navigation. Keep the existing MerQify design
+  and prioritise any failures that prevent submission.

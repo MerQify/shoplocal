@@ -5,7 +5,8 @@ import { requireVendorRole } from "@/lib/auth-rbac";
 import { fetchPlatformOverviewMetrics } from "@/lib/platform-admin-service";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { PLATFORM_NAV_ITEMS } from "@/components/staff/platform-nav-items";
+import { merchantHubHost } from "@/lib/merchant-hub-host";
+import { platformNavItems } from "@/components/staff/platform-nav-items";
 import { Icon } from "@/components/icons/Icon";
 
 export const dynamic = "force-dynamic";
@@ -49,7 +50,9 @@ export default async function PlatformHomePage() {
     { label: "Active products", value: metrics.totalActiveProducts },
     { label: "Recent errors", value: metrics.recentErrorsCount },
   ];
-  const links = PLATFORM_NAV_ITEMS.filter((item) => item.href !== PLATFORM_HOME);
+  const links = platformNavItems(Boolean(merchantHubHost())).filter(
+    (item) => item.href !== PLATFORM_HOME,
+  );
 
   return (
     <PageContainer width="wide">

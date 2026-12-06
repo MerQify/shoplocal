@@ -743,6 +743,15 @@ export const PLATFORM: RoleCatalogue = {
           status: "live",
         },
         {
+          name: "Merchant applications",
+          what: "Shows merchant applications and records approval or rejection by a platform admin.",
+          value: "Keeps incoming applications and review decisions in one private queue.",
+          demo: "Open the queue on the configured merchant hub host.",
+          route: "/staff/platform/merchant-applications",
+          note: "Requires a configured merchant hub hostname.",
+          status: "partial",
+        },
+        {
           name: "Database warm-up",
           what: "Keeps the cell's database awake during opening hours and after signed-in activity, with a monthly cost estimate.",
           value: "Shoppers don't wait several seconds for a sleeping database on their first page.",

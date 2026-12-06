@@ -32,6 +32,8 @@ function contentSecurityPolicy(imageSources = []) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  assetPrefix:
+    process.env.MERCHANT_HUB_ASSET_PREFIX === "/shoplocal-assets" ? "/shoplocal-assets" : "",
   // Keep the app on the Node.js runtime (OpenNext/Workers) — do NOT set runtime: 'edge'.
   // Treat the DB stack as external so bundlers defer resolution to the actual runtime
   // rather than statically rewriting these imports.
@@ -45,6 +47,19 @@ const nextConfig = {
     "@prisma/adapter-neon",
     "@neondatabase/serverless",
   ],
+
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/shoplocal", destination: "/merchant-hub" },
+        {
+          source: "/",
+          has: [{ type: "host", value: "shoplocal(?:-staging)?\\.merqify\\.com" }],
+          destination: "/merchant-hub",
+        },
+      ],
+    };
+  },
 
   async headers() {
     return [
