@@ -1112,11 +1112,15 @@ field and the GitHub milestone already carry phase information (`#546`).
   `.visibility`.
 - **Partially closed gap — a PR can no longer be merged with red checks, but the branch strategy is
   still not fully enforced.** Two separate controls; the second is now in place:
-  1. **No environment approval gate.** Required reviewers were rejected with a 422 when this repo
-     was private. It is public now, so this is likely available — but it was **deliberately not
-     adopted** at #644: as sole maintainer the user would be approving their own deploys, which
-     adds a click and no independent check. `environment: production` in `deploy-production.yml`
-     selects that environment's secret set and nothing more. Revisit if a second maintainer joins.
+  1. **Production deploys have an approval gate (6 Dec 2026).** At #644 it was deliberately not
+     adopted: as sole maintainer the user would only approve their own deploys. With Aheed Food
+     Centre live and launching on 10 Dec 2026, the owner approved it as a deliberate stop against
+     an accidental release: any merge to `main` deploys both cells. `deploy-production.yml` has a
+     `release-approval` job on the `production-release` environment (required reviewers sriahead
+     and merqifyhub, self-review allowed, deploys from `main` only). `deploy` and `deploy-afc`
+     need it; rejecting it skips both. `environment: production` still only selects the secret
+     set, so the nightly jobs that share it are not gated. To remove the gate, drop the job and
+     its `needs`, then delete the environment.
   2. **Required status checks ARE now configured on both branches** (#644, 2026-09-07), closing the
      half of #472 that mattered most. Each ruleset carries a `required_status_checks` rule naming
      exactly three contexts — **`docs-gates`, `quality / kms`, `quality / quality`** — with
