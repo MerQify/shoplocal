@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-06T19:58:10.444Z` · commit `7ead3de6` · `422` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-06T20:19:03.381Z` · commit `07e8944a` · `423` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -397,6 +397,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Category Sorting (Icon sortOrder vs Text Alphabetical) and Dual Top/Bottom Pagination](specs/2026-11-26-category-sorting-and-dual-pagination/plan.md) | spec | 1.0.0 | 2026-11-26 | draft | internal | Preserves database sortOrder for icon categories while collating text/list categories alphabetically, and implements top and bottom dual pagination across all paginated pages. |
 | [Sticky Action Bar Labels & Visibility (plan)](specs/2026-11-26-sticky-bar-labels-and-visibility/plan.md) | spec | 1.0.0 | 2026-11-26 | approved | internal | Add a dedicated Labels & visibility popover to the sticky action bar on /staff/products matching the staff product edit card. |
 | [Repository references after the move to MerQify/shoplocal (plan)](specs/2026-11-27-org-move-references/plan.md) | spec | 1.0.0 | 2026-11-27 | approved | internal | Points the live code links and current docs at MerQify/shoplocal and MerQify/image-hub after the 2026-11-27 transfers, leaving the dated historical record unchanged. |
+| [Storefront security controls](specs/2026-11-27-storefront-security/plan.md) | spec | 1.0.0 | 2026-11-27 | approved | internal | Reserve authentication attempts under row locks and evaluate script policy on staging. |
 | [Explicit Domain Commercial Photography Prompts & Anti-Live-Animal Guardrails (plan)](specs/2026-11-28-explicit-photography-prompts/plan.md) | spec | 1.0.0 | 2026-11-28 | draft | internal | Explicitly steers AI image generation with domain photography styles (food photography, electronic goods photography, etc.) based on category, description, and product name, and enforces anti-live-animal guardrails with ready-to-cook dressed poultry cuts. |
 | [Image prompts: close the gaps left by #1777/#1779 (plan)](specs/2026-11-28-image-prompt-gaps/plan.md) | spec | 1.0.0 | 2026-11-28 | draft | internal | Unplaced products no longer get 'no food'; bundle and banner prompts get the rewording and domain guardrails; heads are allowed for head products and whole fish; poultry/offal/bird/goat rewording, idempotent sanitiser; the 8007 retry never doubles a prompt. |
 | [AI Image Generation NSFW Filter Disambiguation & Safe Retry (plan)](specs/2026-11-28-image-prompt-safety/plan.md) | spec | 1.0.0 | 2026-11-28 | draft | internal | Prevents false-positive NSFW blocks (Cloudflare AI error 8007) on butchery cuts by adding pre-prompt word sanitization, vendor-neutral commercial studio packshot framing, and automatic transparent filter retry recovery. |

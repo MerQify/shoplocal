@@ -6,6 +6,15 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Sign-in throttling holds under simultaneous requests (#1769).** Each source gets at most five
+  sign-in attempts a minute per store, reserved under row locks in one transaction, so parallel
+  requests can no longer slip past the count. Email sign-in also has a short per-account backoff
+  (ten attempts in five minutes across all sources); the account is keyed by an HMAC of store and
+  email, so no address is stored. The caller IP now comes only from `cf-connecting-ip`.
+  Staging hosts also send a report-only script policy (`Content-Security-Policy-Report-Only`), so
+  violations show in the browser console without blocking anything. Spec:
+  `specs/2026-11-27-storefront-security/`.
+
 - **ADR-010 proposed: where a dedicated client cell runs (#1495)**, `specs/decisions/ADR-010-client-cell-account-placement.md`, status `draft` (proposed), nothing decided.
   - **Why.** On 2026-11-10 `staging.aheedfoodcentre.co.uk` returned Cloudflare 524 because the Cloudflare for SaaS origin named the wrong Worker. SaaS routing needs three settings in two accounts to agree. Production's AFC routing is behind staging and has to be rebuilt at promotion anyway.
   - **What.** Compares keeping the AFC cell in the Merqify account behind SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that holds its zone, rejects moving the client's zone, and outlines a migration and rollback for the move. It states that the same day's memory kills, CPU time and hanging requests are application problems that neither option fixes.

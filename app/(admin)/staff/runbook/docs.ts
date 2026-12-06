@@ -4827,6 +4827,18 @@ export const DOC_ARTICLES: any[] = [
     "content": "\n# Repository references after the move to MerQify/shoplocal (plan)\n\nIssue [#1771](https://github.com/MerQify/shoplocal/issues/1771).\n\nOn 2026-11-27 this repository was transferred from `sriahead/merqify` to `MerQify/shoplocal`, and\nthe Image Hub from `sriahead/merqify-image-hub` to `MerQify/image-hub`. GitHub redirects both old\nnames (and the older `sriahead/aheed-online-store`), so nothing broke. The redirects last only while\nnobody creates a new repository under an old name, so the live code and the docs people follow\nshould name the real home.\n\n**Goal:** every *current* reference names `MerQify/shoplocal` or `MerQify/image-hub`; the operator\nrunbook records where the repository lives and why the old names must never be recreated.\n\n**Scope (this slice):**\n- Code: the issue link in `components/staff/PricingDashboardSections.tsx`, `docsRepositoryBase` in\n  `kms/site-internal/app/layout.tsx`, and the comments in `lib/config.ts` and\n  `lib/image-hub/client.ts`.\n- Living docs: `docs/developer-portal/env-setup.md`, `docs/developer-portal/sdd/operator-runbook.md`,\n  `docs/developer-portal/pre-launch-application-audit.md`, `specs/architecture.md`,\n  `specs/tech-stack.md`, and the current-state lines of `docs/model-handoff.md`.\n- Regenerated: `ARTIFACT_INDEX.md`, `app/(admin)/staff/runbook/docs.ts`.\n\n**Deliberately excluded:**\n- Dated slice folders under `specs/20*`, the `specs/roadmap.md` change log and `CHANGELOG.md`: they\n  record what was true when written, and the redirects resolve their links.\n- `--owner sriahead` in board commands: Project #2 stays on the `sriahead` account.\n- `MerQify/image-hub`'s own docs: a separate PR in that repository.\n- The stale `shoplocal.merqify.com` value in local `secrets/merqify-*.vars`: a configuration\n  question, not a reference.\n- Git history: never rewritten.\n"
   },
   {
+    "id": "specs/2026-11-27-storefront-security/plan.md",
+    "title": "Storefront security controls",
+    "audience": [
+      "dev"
+    ],
+    "visibility": "internal",
+    "category": "spec",
+    "summary": "Reserve authentication attempts under row locks and evaluate script policy on staging.",
+    "lastUpdated": "2026-11-27",
+    "content": "\n# Implementation and evidence\n\nReserve source and account capacity in the existing attempts table with ordered row locks under PostgreSQL READ COMMITTED. Account keys use a tenant-scoped HMAC. The script policy trial is selected by staging hostname. Browser console violations inform any later enforcement decision.\n\nThe local focused run passed 239 checks. The independent PostgreSQL 16 integration run admitted five of twelve concurrent source requests and ten of fourteen concurrent account requests. Production release and signed-in staging sign-off remain separate.\n"
+  },
+  {
     "id": "specs/2026-11-28-explicit-photography-prompts/plan.md",
     "title": "Explicit Domain Commercial Photography Prompts & Anti-Live-Animal Guardrails (plan)",
     "audience": [
