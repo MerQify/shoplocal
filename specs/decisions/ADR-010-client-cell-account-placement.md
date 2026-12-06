@@ -7,7 +7,7 @@ status: draft
 version: "0.2.0"
 updated: 2026-12-06
 visibility: internal
-summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the Merqify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that already holds its zone. To be decided when Aheed's deploys move to MerQify/aheedfoodcentre (the production promotion passed without a decision); it is not a performance fix."
+summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the Merqify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed account that holds its zone. To be decided when Aheed's deploys move to MerQify/aheedfoodcentre; not a performance fix."
 tags: [adr, cells, cloudflare, cloudflare-for-saas, accounts, routing, isolation]
 related: [adr-009-dedicated-client-cells, adr-001-hosting, adr-004-multi-tenancy, cloudflare-saas-onboarding-runbook, saas-scaling-cost-and-isolation-architecture]
 ---
