@@ -6,6 +6,8 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: roadmap rows for the 30 Nov to 7 Dec staging merges and promotions** (`#1796`, `#1801`, `#1445`, `#1495`, `#1769`, `#1808`; PRs #1798, #1803, #1805, #1810), so `sdd:audit` cites every slice and promotion.
+
 - **A rate-limited sign-in now says to wait, not that the password is wrong (#1808).** The shared
   refusal for the sign-in limit (#1769) carried no `message`, so every auth form showed its own
   fallback; the sign-in form's read "Check your email and password" even when the password was
