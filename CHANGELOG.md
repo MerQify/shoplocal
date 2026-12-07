@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Spec: structured release notes and human validation before release (#1806).** A fifth gate,
+  per-slice staging checks, `npm run release:notes` (draft, `--check`, `--issue`), a promotion check
+  in `gates.yml` and an `sdd:audit` rule. Spec only; awaiting owner approval before build.
+  `specs/2026-12-07-release-notes/`.
+
 - **Docs: roadmap rows for the 30 Nov to 7 Dec staging merges and promotions** (`#1796`, `#1801`, `#1445`, `#1495`, `#1769`, `#1808`; PRs #1798, #1803, #1805, #1810), so `sdd:audit` cites every slice and promotion.
 
 - **A rate-limited sign-in now says to wait, not that the password is wrong (#1808).** The shared
