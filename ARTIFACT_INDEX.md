@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-06T20:19:03.381Z` · commit `07e8944a` · `423` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-07T09:39:46.237Z` · commit `e90afd50` · `424` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -406,6 +406,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Staff products: filters in a modal window, Image column header (plan)](specs/2026-11-29-staff-products-filters-modal/plan.md) | spec | 1.0.0 | 2026-11-29 | draft | internal | /staff/products drops the left filter sidebar and its collapsed-state bar; a Filters button opens the same GET filter form in a modal like the image quick view, an active-filter line shows what is applied, and the Photo column header becomes Image. |
 | [assistant-launcher test: warm the lazy chunk before timing (plan)](specs/2026-11-30-assistant-launcher-test-warmup/plan.md) | spec | 1.0.0 | 2026-11-30 | draft | internal | Fixes #1796. tests/assistant-launcher.test.tsx times out locally because the first lazy import of HelpAssistant transforms cold for longer than its 5 s budget; a beforeAll warms the chunk so the test measures opening and closing only. Test-only. |
 | [Reference database: refuse a read-only write target, check both URLs (plan)](specs/2026-11-30-reference-write-guard/plan.md) | spec | 1.0.0 | 2026-11-30 | draft | internal | Closes #1123. The monthly reference sync checks that UK_LOCATION_REF_DIRECT_URL names a writable primary before it migrates or imports; the coverage verifier reports the direct and the pooled URL separately; the deploy workflows stop reading a GitHub secret that exists in neither environment. |
+| [Rate-limit refusal message](specs/2026-12-07-rate-limit-message/plan.md) | spec | 1.0.0 | 2026-12-07 | approved | internal | Give the shared authentication refusal a readable message and a Retry-After header. |
 | [System Architecture — Merqify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
