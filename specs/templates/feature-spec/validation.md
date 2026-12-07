@@ -46,3 +46,25 @@ Every feature should have appropriate **Unit** and **Integration** testing, foll
   `npm run preview` explicitly — `npm run dev` cannot load @prisma/client/wasm and will silently
   show a wrong result (see CLAUDE.md's Database section).
 -->
+
+## Staging checks
+
+What a person who did not build this slice does on **staging**, before the release reaches
+production (gate 5, `specs/sdd-workflow.md` → Release). `/build-notes` writes these while the work
+is fresh; `release:notes` copies them into the release notes, and `npm run sdd:preclear` fails a
+new slice that has no section here or a step without an `*Expected:*` result.
+
+Write for someone who knows the shop, not the code. Name accounts by role and say where the
+owner keeps the password; **never write a secret value here**. A slice that changes nothing a
+person can see still says so, and names the check that shows it reached staging.
+
+### SC-1: REPLACE ME — what the person is checking
+
+- **Covers:** #NNN
+- **Prerequisites:** the demo customer account for aheed-staging (password from the owner).
+- **Automated tests:** `tests/REPLACE-ME.test.ts`
+
+1. Open https://aheed-staging.merqify.com/REPLACE-ME.
+   *Expected:* what the person should see, specific enough to call pass or fail.
+2. Do the next thing.
+   *Expected:* what happens. **Fail** if you see what would show it is broken.
