@@ -27,8 +27,33 @@ Tracking issue #1806. One row per requirement, same order as `requirements.md`.
 
 This slice changes the process, not the storefront, so its staging check is the next real release.
 
-| ID | Covers | Check |
-|----|--------|-------|
-| SC-1 | #1806 | At the first promotion after merge: run `npm run release:notes`. *Expected:* a draft `releases/` file listing every slice in the release, with `TODO(release)` only in judgement sections. |
-| SC-2 | #1806 | Open the promotion PR before the release file is finished. *Expected:* the release check fails on the PR. Finish the file. *Expected:* it passes. |
-| SC-3 | #1806 | Hand the release issue to someone who did not build the release. *Expected:* they can run every staging check from the issue alone and record the results. Note anything they had to ask. |
+### SC-1: The generator drafts the next release
+
+- **Covers:** #1806
+- **Prerequisites:** a clone with `origin/staging` fetched; production reachable on `/api/health`.
+- **Automated tests:** `tests/release-notes.test.ts`
+
+1. At the first promotion after this merges, run `npm run release:notes`.
+   *Expected:* it names the production commit, and writes a `releases/` file listing every slice
+   in the release, with `TODO(release)` only in the judgement sections.
+
+### SC-2: The promotion PR waits for finished notes
+
+- **Covers:** #1806
+- **Prerequisites:** the draft release file from SC-1.
+- **Automated tests:** `tests/release-notes-gate.test.ts`
+
+1. Open the promotion PR before the release file is finished.
+   *Expected:* the `docs-gates` release-notes step fails on the PR.
+2. Finish the file, fill `release-issue`, and merge it to `staging` by PR.
+   *Expected:* the step passes on the promotion PR.
+
+### SC-3: Someone else can run the release from the issue alone
+
+- **Covers:** #1806
+- **Prerequisites:** the release issue, created from `npm run release:notes -- --issue <file>`.
+- **Automated tests:** none; this is the human half.
+
+1. Hand the release issue to someone who did not build the release.
+   *Expected:* they run every staging check from the issue and the notes alone, and record the
+   results. Note anything they had to ask.
