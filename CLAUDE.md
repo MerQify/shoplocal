@@ -184,15 +184,21 @@ Rulesets, workflows, deploy ordering: `docs/developer-portal/sdd/operator-runboo
 - **Both deploy workflows build before they migrate.** Do not reorder.
 - A `schedule`/`workflow_dispatch` workflow does nothing until it reaches **`main`**.
 
-## The four SDD gates (non-negotiable)
+## The five SDD gates (non-negotiable)
 
 1. **Propose before work** — open the issue + a spec proposal; wait for approval.
 2. **Spec before code** — no source without `specs/<YYYY-MM-DD-feature>/requirements.md`.
 3. **Validate before done** — `lint`, `typecheck`, `test`, and `validation.md` criteria pass.
 4. **Changelog before merge** — update `CHANGELOG.md` on the branch.
+5. **Human validation before release** — a promotion reaches production only with a
+   `releases/*.md` file, staging checks run by a person with results recorded in a release issue,
+   and the owner's approval of the production run linking that issue (`#1806`). Automated tests
+   alone are not enough to release. Procedure: `specs/sdd-workflow.md` → **Release**;
+   `npm run release:notes` drafts the file, `-- --check` and `gates.yml` refuse it unfinished.
+   Each slice's `validation.md` carries the **Staging checks** the release copies.
 
 **Read `specs/sdd-workflow.md`** for the full loop and its two context resets: **Orient → Propose →
-Spec → Build → Build notes → CLEAR → Validate/Fix → Ship → Document → CLEAR**. Each stage is a slash
+Spec → Build → Build notes → CLEAR → Validate/Fix → Ship → Release → Document → CLEAR**. Each stage is a slash
 command with its procedure in `.claude/commands/`. `/discover`, `/learn` and the business case
 review run on the **milestone**, are evidence rather than scope, and are **not** gates — a lesson
 recorded only in a retrospective has not been promoted; anything that should change every future

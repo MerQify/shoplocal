@@ -6,10 +6,19 @@ every branch merges.
 
 ## [Unreleased]
 
-- **Spec: structured release notes and human validation before release (#1806).** A fifth gate,
-  per-slice staging checks, `npm run release:notes` (draft, `--check`, `--issue`), a promotion check
-  in `gates.yml` and an `sdd:audit` rule. Spec only; awaiting owner approval before build.
-  `specs/2026-12-07-release-notes/`.
+- **Human validation before release: gate 5, release notes and staging checks (#1806).** Every
+  `staging` → `main` promotion now needs a `releases/*.md` file, staging checks run by a person and
+  recorded in a release issue, and the owner's approval of the production run linking that issue.
+  `npm run release:notes` drafts the file from production's `/api/health` commit to
+  `origin/staging` (commits, PRs, issues, each slice's requirements, staging checks and tests,
+  CHANGELOG lines, flagged migrations/workflows/`wrangler.toml`/dependencies/`lib/config`), marking
+  judgement sections `TODO(release)`; `-- --check` refuses an unfinished file and `-- --issue`
+  prints the release-issue body. `gates.yml` runs the check on PRs into `main` only; `sdd:audit`
+  reports a later promotion with no release file; `sdd:preclear` refuses a new slice without a
+  `## Staging checks` section. New templates (`specs/templates/release-notes.md`, Staging checks in
+  the validation template), a Release section in `specs/sdd-workflow.md`, the operator runbook and
+  the `/ship`, `/build-notes` and `/validate` commands. The hand-written pilot (#1807) is
+  `releases/2026-12-07-0038093.md`. `specs/2026-12-07-release-notes/`.
 
 - **Docs: roadmap rows for the 30 Nov to 7 Dec staging merges and promotions** (`#1796`, `#1801`, `#1445`, `#1495`, `#1769`, `#1808`; PRs #1798, #1803, #1805, #1810), so `sdd:audit` cites every slice and promotion.
 
