@@ -6,6 +6,13 @@ every branch merges.
 
 ## [Unreleased]
 
+- **A rate-limited sign-in now says to wait, not that the password is wrong (#1808).** The shared
+  refusal for the sign-in limit (#1769) carried no `message`, so every auth form showed its own
+  fallback; the sign-in form's read "Check your email and password" even when the password was
+  right, and the retries it invited kept the person locked out. The refusal now says "Too many
+  attempts. Please wait a minute and try again." and sends `Retry-After: 60`; both refusal
+  reasons stay identical. Spec: `specs/2026-12-07-rate-limit-message/`.
+
 - **Sign-in throttling holds under simultaneous requests (#1769).** Each source gets at most five
   sign-in attempts a minute per store, reserved under row locks in one transaction, so parallel
   requests can no longer slip past the count. Email sign-in also has a short per-account backoff

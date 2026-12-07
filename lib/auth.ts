@@ -86,16 +86,30 @@ export function isSensitiveAuthPath(pathname: string): boolean {
   return SENSITIVE_AUTH_PATHS.some((p) => pathname.replace(/\/+$/, "").endsWith(p));
 }
 
+/** Shown by every auth form when a request is refused (#1808). Store-neutral on purpose. */
+export const RATE_LIMIT_REFUSAL_MESSAGE = "Too many attempts. Please wait a minute and try again.";
+
 /**
  * Both refusal reasons below (#469) return this exact Response, so a caller cannot
  * distinguish "no vendor resolved" from "rate limit exceeded" — a caller who could
  * tell the two apart could use it to probe which Host values resolve to a vendor.
  */
 function rateLimitRefusalResponse(): Response {
-  return new Response(JSON.stringify({ error: "Too many requests" }), {
-    status: 429,
-    headers: { "Content-Type": "application/json" },
-  });
+  // #1808 — `message` is what the auth client surfaces as `error.message`. Without it every form fell
+  // back to its own default, so a limited sign-in with the right password read "Check your email
+  // and password", and the retries it invited kept the person locked out.
+  return new Response(
+    JSON.stringify({ error: "Too many requests", message: RATE_LIMIT_REFUSAL_MESSAGE }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        // The source window (AUTH_RATE_LIMIT_WINDOW_MS). Not imported: the repository is loaded
+        // lazily below, and the account window (five minutes) can refuse for longer anyway.
+        "Retry-After": "60",
+      },
+    },
+  );
 }
 
 /**
