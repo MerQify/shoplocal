@@ -37,7 +37,9 @@ function arg(name: string): string | undefined {
 async function readHealth(host: string): Promise<string | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(`https://${host}/api/health`, { headers: { accept: "application/json" } });
+      const res = await fetch(`https://${host}/api/health`, {
+        headers: { accept: "application/json" },
+      });
       if (res.ok) {
         const body = (await res.json()) as { commit?: unknown };
         if (typeof body.commit === "string" && body.commit) return body.commit;
@@ -59,7 +61,9 @@ async function draft(): Promise<number> {
   const git = gitIn(ROOT);
   let from = arg("--from");
   if (!from) {
-    const reads = await Promise.all(PRODUCTION_HOSTS.map(async (host) => ({ host, commit: await readHealth(host) })));
+    const reads = await Promise.all(
+      PRODUCTION_HOSTS.map(async (host) => ({ host, commit: await readHealth(host) })),
+    );
     const resolved = resolveProductionCommit(reads);
     if (!resolved.ok) {
       console.error(resolved.message);
@@ -101,7 +105,9 @@ async function draft(): Promise<number> {
   mkdirSync(dir, { recursive: true });
   writeFileSync(file, text);
   const todos = text.split("TODO(release)").length - 1;
-  console.log(`wrote ${relative(ROOT, file).replace(/\\/g, "/")}: ${data.commits.length} commit(s), ${todos} TODO(release) to fill`);
+  console.log(
+    `wrote ${relative(ROOT, file).replace(/\\/g, "/")}: ${data.commits.length} commit(s), ${todos} TODO(release) to fill`,
+  );
   return 0;
 }
 
@@ -135,7 +141,9 @@ function issue(file: string): number {
     remote = null;
   }
   const rel = relative(ROOT, join(process.cwd(), file)).replace(/\\/g, "/");
-  process.stdout.write(renderIssueBody(readFileSync(file, "utf8"), rel, repoUrlFromRemote(remote)) + "\n");
+  process.stdout.write(
+    renderIssueBody(readFileSync(file, "utf8"), rel, repoUrlFromRemote(remote)) + "\n",
+  );
   return 0;
 }
 

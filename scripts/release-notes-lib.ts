@@ -66,7 +66,10 @@ export const SHA_PREFIX = 7;
  * `#N` in the subject is an issue (`Fix x (#1808) (#1809)` = issue 1808, PR 1809), and so is
  * every `Closes/Fixes/Resolves #N` in the body.
  */
-export function parseCommitMessage(subject: string, body: string): { pr: number | null; issues: number[] } {
+export function parseCommitMessage(
+  subject: string,
+  body: string,
+): { pr: number | null; issues: number[] } {
   const merge = /^Merge pull request #(\d+)\b/.exec(subject);
   if (merge) return { pr: Number(merge[1]), issues: [] };
   const trailing = /\(#(\d+)\)\s*$/.exec(subject);
@@ -106,7 +109,9 @@ export function listRangeCommits(git: Git, from: string, to: string): ReleaseCom
   const out: ReleaseCommit[] = [];
   const seen = new Set<string>();
   const visit = (spec: string[], promotedBy: ReleaseCommit["promotedBy"], depth: number) => {
-    const shas = git(["rev-list", "--first-parent", "--reverse", ...spec]).split("\n").filter(Boolean);
+    const shas = git(["rev-list", "--first-parent", "--reverse", ...spec])
+      .split("\n")
+      .filter(Boolean);
     for (const sha of shas) {
       if (seen.has(sha)) continue;
       seen.add(sha);
@@ -131,15 +136,20 @@ export function listRangeCommits(git: Git, from: string, to: string): ReleaseCom
  */
 export function isReleaseFileCommit(commit: Pick<ReleaseCommit, "files">): boolean {
   const touchesRelease = commit.files.some((f) => f.startsWith("releases/"));
-  return touchesRelease && commit.files.every((f) => f.startsWith("releases/") || f === "CHANGELOG.md");
+  return (
+    touchesRelease && commit.files.every((f) => f.startsWith("releases/") || f === "CHANGELOG.md")
+  );
 }
 
 // ----------------------------------------------------------------- slices
 
-const SLICE_FILE = /^specs\/(\d{4}-\d{2}-\d{2}-[^/]+)\/(?:plan|requirements|validation|build-notes)\.md$/;
+const SLICE_FILE =
+  /^specs\/(\d{4}-\d{2}-\d{2}-[^/]+)\/(?:plan|requirements|validation|build-notes)\.md$/;
 
 export function slicesIn(files: string[]): string[] {
-  return [...new Set(files.map((f) => SLICE_FILE.exec(f)?.[1]).filter((s): s is string => !!s))].sort();
+  return [
+    ...new Set(files.map((f) => SLICE_FILE.exec(f)?.[1]).filter((s): s is string => !!s)),
+  ].sort();
 }
 
 export type SliceInfo = {
@@ -200,9 +210,15 @@ export type RiskyPath = { path: string; reason: string };
 
 const RISKY: { test: (p: string) => boolean; reason: string }[] = [
   { test: (p) => p.startsWith("prisma/migrations/"), reason: "database migration" },
-  { test: (p) => p === "wrangler.toml" || /^workers\/[^/]+\/wrangler\.toml$/.test(p), reason: "Worker configuration" },
+  {
+    test: (p) => p === "wrangler.toml" || /^workers\/[^/]+\/wrangler\.toml$/.test(p),
+    reason: "Worker configuration",
+  },
   { test: (p) => p.startsWith(".github/workflows/"), reason: "CI or deploy workflow" },
-  { test: (p) => p === "lib/config.ts" || p.startsWith("lib/config/"), reason: "runtime configuration (lib/config)" },
+  {
+    test: (p) => p === "lib/config.ts" || p.startsWith("lib/config/"),
+    reason: "runtime configuration (lib/config)",
+  },
 ];
 
 export function riskyPaths(files: string[]): RiskyPath[] {
@@ -214,7 +230,12 @@ export function riskyPaths(files: string[]): RiskyPath[] {
   return out;
 }
 
-const DEP_FIELDS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"] as const;
+const DEP_FIELDS = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+] as const;
 
 /** `name: old → new` for every dependency added, removed or re-pinned between two package.json texts. */
 export function dependencyChanges(before: string | null, after: string | null): string[] {
@@ -232,7 +253,8 @@ export function dependencyChanges(before: string | null, after: string | null): 
     const x = a[field] ?? {};
     const y = b[field] ?? {};
     for (const name of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
-      if (x[name] !== y[name]) out.push(`${name} (${field}): ${x[name] ?? "none"} → ${y[name] ?? "removed"}`);
+      if (x[name] !== y[name])
+        out.push(`${name} (${field}): ${x[name] ?? "none"} → ${y[name] ?? "removed"}`);
     }
   }
   return out;
@@ -260,11 +282,17 @@ export function resolveProductionCommit(
   const listing = reads.map((r) => `  ${r.host}: ${r.commit ?? "unreadable"}`).join("\n");
   if (reads.length === 0) return { ok: false, message: "no production hosts to read" };
   if (reads.some((r) => !r.commit)) {
-    return { ok: false, message: `could not read /api/health on every production host:\n${listing}\nRe-run, or pass --from <sha>.` };
+    return {
+      ok: false,
+      message: `could not read /api/health on every production host:\n${listing}\nRe-run, or pass --from <sha>.`,
+    };
   }
   const commits = new Set(reads.map((r) => r.commit!.slice(0, SHA_PREFIX)));
   if (commits.size > 1) {
-    return { ok: false, message: `production hosts disagree on the deployed commit:\n${listing}\nWait for the deploy to settle, or pass --from <sha>.` };
+    return {
+      ok: false,
+      message: `production hosts disagree on the deployed commit:\n${listing}\nWait for the deploy to settle, or pass --from <sha>.`,
+    };
   }
   return { ok: true, commit: reads[0].commit! };
 }
@@ -287,7 +315,8 @@ export type ReleaseData = {
 };
 
 /** Commits whose every file is documentation: nothing for a person to check on staging. */
-const DOC_PATH = /^(docs\/|specs\/|kms\/|ARTIFACT_INDEX\.md$|CHANGELOG\.md$|README\.md$|AGENTS\.md$|CLAUDE\.md$|releases\/|app\/\(admin\)\/staff\/runbook\/docs\.ts$|\.claude\/commands\/)|\.mdx?$/;
+const DOC_PATH =
+  /^(docs\/|specs\/|kms\/|ARTIFACT_INDEX\.md$|CHANGELOG\.md$|README\.md$|AGENTS\.md$|CLAUDE\.md$|releases\/|app\/\(admin\)\/staff\/runbook\/docs\.ts$|\.claude\/commands\/)|\.mdx?$/;
 
 export function isDocsOnly(commit: Pick<ReleaseCommit, "files">): boolean {
   return commit.files.length > 0 && commit.files.every((f) => DOC_PATH.test(f));
@@ -338,8 +367,7 @@ function numberChecks(data: ReleaseData): NumberedCheck[] {
 
 export function renderReleaseNotes(template: string, data: ReleaseData): string {
   const short = (s: string) => s.slice(0, SHORT);
-  const commitRef = (c: ReleaseCommit) =>
-    `${c.pr ? `#${c.pr} / ` : ""}\`${c.short}\``;
+  const commitRef = (c: ReleaseCommit) => `${c.pr ? `#${c.pr} / ` : ""}\`${c.short}\``;
   const checks = numberChecks(data);
   const changeCommits = data.commits.filter((c) => !isReleaseFileCommit(c));
 
@@ -363,15 +391,30 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
     .join("\n");
   const requirementBlocks = [...data.slices.values()]
     .filter((s) => s.requirements.length)
-    .map((s) => [`**\`specs/${s.slice}/requirements.md\`**`, "", ...s.requirements.map((r) => `- ${r}`)].join("\n"));
-  const promoted = [...new Map(data.commits.filter((c) => c.promotedBy).map((c) => [c.promotedBy!.sha, c.promotedBy!])).values()];
+    .map((s) =>
+      [`**\`specs/${s.slice}/requirements.md\`**`, "", ...s.requirements.map((r) => `- ${r}`)].join(
+        "\n",
+      ),
+    );
+  const promoted = [
+    ...new Map(
+      data.commits.filter((c) => c.promotedBy).map((c) => [c.promotedBy!.sha, c.promotedBy!]),
+    ).values(),
+  ];
   const resolvedIssues = [
     resolved || `| — | — | No change commits in range | — |`,
     ...(promoted.length
-      ? ["", `Promotion merges in the range: ${promoted.map((p) => `${p.pr ? `PR #${p.pr} ` : ""}\`${short(p.sha)}\``).join(", ")}.`]
+      ? [
+          "",
+          `Promotion merges in the range: ${promoted.map((p) => `${p.pr ? `PR #${p.pr} ` : ""}\`${short(p.sha)}\``).join(", ")}.`,
+        ]
       : []),
-    ...(data.changelog.length ? ["", "### CHANGELOG lines added in this range", "", ...data.changelog] : []),
-    ...(requirementBlocks.length ? ["", "### Requirements in this release", "", requirementBlocks.join("\n\n")] : []),
+    ...(data.changelog.length
+      ? ["", "### CHANGELOG lines added in this range", "", ...data.changelog]
+      : []),
+    ...(requirementBlocks.length
+      ? ["", "### Requirements in this release", "", requirementBlocks.join("\n\n")]
+      : []),
   ].join("\n");
 
   // §3-4
@@ -379,36 +422,50 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
     ? checks.map((n) => `| ${n.rc} | ${issueList(n.issues)} | ${cell(n.check.title)} |`).join("\n")
     : `| — | — | ${TODO}: no slice in this range has staging checks; name what a person should check |`;
   const stepBlocks = checks.map((n) =>
-    [`### ${n.rc}: ${n.check.title}`, "", `From \`specs/${n.slice}/validation.md\` (${n.check.id}).`, "", n.check.body].join("\n"),
+    [
+      `### ${n.rc}: ${n.check.title}`,
+      "",
+      `From \`specs/${n.slice}/validation.md\` (${n.check.id}).`,
+      "",
+      n.check.body,
+    ].join("\n"),
   );
   const uncheckedSlices = [...data.slices.values()].filter((s) => s.checks.length === 0);
   const uncheckedCommits = changeCommits.filter((c) => changeSlices(c).length === 0);
   const gaps = [
-    ...uncheckedSlices.map((s) => `- \`specs/${s.slice}/\` has no staging checks. ${TODO}: write one, or say why none is needed.`),
+    ...uncheckedSlices.map(
+      (s) =>
+        `- \`specs/${s.slice}/\` has no staging checks. ${TODO}: write one, or say why none is needed.`,
+    ),
     ...uncheckedCommits.map((c) =>
       isDocsOnly(c)
         ? `- \`${c.short}\` ${c.subject}: documentation only, covered by CI (\`quality / kms\`).`
         : `- \`${c.short}\` ${c.subject}: no slice folder. ${TODO}: name a staging check, or say why none is needed.`,
     ),
   ];
-  const checksSteps = [
-    ...stepBlocks,
-    ...(gaps.length ? [["### Changes without a slice check", "", ...gaps].join("\n")] : []),
-  ].join("\n\n") || `${TODO}: steps`;
+  const checksSteps =
+    [
+      ...stepBlocks,
+      ...(gaps.length ? [["### Changes without a slice check", "", ...gaps].join("\n")] : []),
+    ].join("\n\n") || `${TODO}: steps`;
 
   // §5
   const testRows: string[] = [];
   for (const s of data.slices.values()) {
     const issue = s.trackingIssue ? `#${s.trackingIssue}` : `\`${s.slice}\``;
     for (const t of s.tests) {
-      const missing = data.missingTests.has(t.path) ? ` ${TODO}: not found at \`${short(data.to)}\`` : "";
-      const link = data.repoUrl && !missing
-        ? `[\`${t.path}\`](${data.repoUrl}/blob/${short(data.to)}/${t.path})`
-        : `\`${t.path}\``;
+      const missing = data.missingTests.has(t.path)
+        ? ` ${TODO}: not found at \`${short(data.to)}\``
+        : "";
+      const link =
+        data.repoUrl && !missing
+          ? `[\`${t.path}\`](${data.repoUrl}/blob/${short(data.to)}/${t.path})`
+          : `\`${t.path}\``;
       testRows.push(`| ${issue} | ${t.req ?? "named in validation.md"} | ${link}${missing} |`);
     }
   }
-  const testRefs = testRows.join("\n") || `| — | — | ${TODO}: no slice in this range names a test file |`;
+  const testRefs =
+    testRows.join("\n") || `| — | — | ${TODO}: no slice in this range names a test file |`;
 
   // §6
   const modules = moduleList(changeCommits.flatMap((c) => c.files));
@@ -418,7 +475,12 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
 
   // §7
   const testData = checks.length
-    ? checks.map((n) => `| ${n.rc} | ${cell(n.check.prerequisites ?? "none stated")} | as stated in the check; never paste a password here |`).join("\n")
+    ? checks
+        .map(
+          (n) =>
+            `| ${n.rc} | ${cell(n.check.prerequisites ?? "none stated")} | as stated in the check; never paste a password here |`,
+        )
+        .join("\n")
     : "| — | none | — |";
 
   // §8
@@ -426,8 +488,12 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
   const knownIssues = [
     `- ${TODO}: known issues and limitations, anything not validated independently, and anything deferred.`,
     ...(shaky.length
-      ? ["", "Known-shaky areas from the build notes (starting points, not the answer):", "",
-        ...shaky.map((s) => `**\`specs/${s.slice}/\`**\n\n${s.shaky}`)]
+      ? [
+          "",
+          "Known-shaky areas from the build notes (starting points, not the answer):",
+          "",
+          ...shaky.map((s) => `**\`specs/${s.slice}/\`**\n\n${s.shaky}`),
+        ]
       : []),
   ].join("\n");
 
@@ -464,8 +530,14 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
   const traceability = changeCommits
     .map((c) => {
       const slices = changeSlices(c);
-      const req = slices.length ? slices.map((s) => `\`specs/${s}/requirements.md\``).join(", ") : isDocsOnly(c) ? "documentation" : TODO;
-      const tests = slices.flatMap((s) => data.slices.get(s)?.tests.map((t) => `\`${t.path}\``) ?? []);
+      const req = slices.length
+        ? slices.map((s) => `\`specs/${s}/requirements.md\``).join(", ")
+        : isDocsOnly(c)
+          ? "documentation"
+          : TODO;
+      const tests = slices.flatMap(
+        (s) => data.slices.get(s)?.tests.map((t) => `\`${t.path}\``) ?? [],
+      );
       const rcs = checks.filter((n) => slices.includes(n.slice)).map((n) => n.rc);
       return `| ${req} | ${issueList(commitIssues(c, data.slices))} | ${commitRef(c)} | ${tests.length ? tests.join(", ") : isDocsOnly(c) ? "`quality / kms`" : "none named"} | ${rcs.length ? rcs.join(", ") : "none"} | release issue | release run |`;
     })
@@ -475,7 +547,9 @@ export function renderReleaseNotes(template: string, data: ReleaseData): string 
     date: data.date,
     fromShort: short(data.from),
     toShort: short(data.to),
-    compare: data.repoUrl ? `${data.repoUrl}/compare/${short(data.from)}...${short(data.to)}` : `\`git log ${short(data.from)}..${short(data.to)}\``,
+    compare: data.repoUrl
+      ? `${data.repoUrl}/compare/${short(data.from)}...${short(data.to)}`
+      : `\`git log ${short(data.from)}..${short(data.to)}\``,
     summary,
     resolvedIssues,
     checksSummary,
@@ -560,7 +634,12 @@ export function repoUrlFromRemote(remote: string | null): string | null {
 const SECRET_ASSIGNMENT =
   /\b((?:DATABASE_URL|DIRECT_URL|[A-Z][A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)[A-Z0-9_]*))\s*[=:]\s*["']?([^\s"'`|<>]{4,})/g;
 
-export type FrontMatterFields = { from: string | null; to: string | null; promotion: number | null; releaseIssue: number | null };
+export type FrontMatterFields = {
+  from: string | null;
+  to: string | null;
+  promotion: number | null;
+  releaseIssue: number | null;
+};
 
 function fieldString(v: unknown): string | null {
   if (v === undefined || v === null) return null;
@@ -606,7 +685,9 @@ export function checkReleaseFile(
   if (fm.releaseIssue === null) problems.push("front-matter `release-issue` is empty");
 
   for (const m of text.matchAll(SECRET_ASSIGNMENT)) {
-    problems.push(`a value follows the secret key ${m[1]}: remove it and name where the owner keeps it`);
+    problems.push(
+      `a value follows the secret key ${m[1]}: remove it and name where the owner keeps it`,
+    );
   }
 
   const fromRef = overrides.from ?? fm.from;
@@ -623,7 +704,8 @@ export function checkReleaseFile(
   }
 
   for (const path of testPathsIn(text)) {
-    if (!pathExistsAt(git, to, path)) problems.push(`cites \`${path}\`, which does not exist at ${toRef}`);
+    if (!pathExistsAt(git, to, path))
+      problems.push(`cites \`${path}\`, which does not exist at ${toRef}`);
   }
 
   for (const c of listRangeCommits(git, from, to)) {
@@ -639,9 +721,12 @@ export function checkReleaseFile(
 
 /** Release-issue body (R8): checkboxes per staging check, post-release checks, evidence, approval. */
 export function renderIssueBody(text: string, releasePath: string, repoUrl: string | null): string {
-  const checks = [...text.matchAll(/^###\s+(RC-\d+):\s*(.+?)\s*$/gm)].map((m) => `- [ ] ${m[1]} ${m[2]}`);
+  const checks = [...text.matchAll(/^###\s+(RC-\d+):\s*(.+?)\s*$/gm)].map(
+    (m) => `- [ ] ${m[1]} ${m[2]}`,
+  );
   const deployment = sectionBody(text, /^##\s+10\.\s/) ?? "";
-  const after = /\*\*After release, check:\*\*([\s\S]*?)(?=\n-\s\*\*|$)/.exec(deployment)?.[1] ?? "";
+  const after =
+    /\*\*After release, check:\*\*([\s\S]*?)(?=\n-\s\*\*|$)/.exec(deployment)?.[1] ?? "";
   const postRelease = after
     .split("\n")
     .map((l) => /^\s*\d+\.\s+(.+)$/.exec(l)?.[1])
@@ -669,7 +754,11 @@ export function renderIssueBody(text: string, releasePath: string, repoUrl: stri
     "",
     "## After release",
     "",
-    ...(postRelease.length ? postRelease : ["- [ ] `/api/health` on all three production sites reports the promotion's merge commit."]),
+    ...(postRelease.length
+      ? postRelease
+      : [
+          "- [ ] `/api/health` on all three production sites reports the promotion's merge commit.",
+        ]),
     "",
     "Close this issue when every post-release check is ticked.",
   ].join("\n");

@@ -59,7 +59,10 @@ describe("stagingChecksProblems", () => {
   });
 
   it("fails a step without an *Expected:* result", () => {
-    const text = COMPLETE.replace("2. Reload the page. *Expected:* the badge still shows 2.", "2. Reload the page.");
+    const text = COMPLETE.replace(
+      "2. Reload the page. *Expected:* the badge still shows 2.",
+      "2. Reload the page.",
+    );
     expect(stagingChecksProblems(text)).toEqual(["SC-1 step 2 has no *Expected:* result"]);
   });
 
@@ -69,7 +72,10 @@ describe("stagingChecksProblems", () => {
   });
 
   it("passes the template's own example", () => {
-    const template = readFileSync(join(__dirname, "..", "specs", "templates", "feature-spec", "validation.md"), "utf8");
+    const template = readFileSync(
+      join(__dirname, "..", "specs", "templates", "feature-spec", "validation.md"),
+      "utf8",
+    );
     expect(stagingChecksProblems(template)).toEqual([]);
   });
 });

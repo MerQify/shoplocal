@@ -207,7 +207,9 @@ function reportReleaseFiles(promotions: Promotion[]): number {
     const label = `PR #${promotion.number} (${promotion.mergedAt.slice(0, 10)})`;
     if (releaseFile) pass(`${label} — named by ${releaseFile}`);
     else if (pending)
-      console.log(`  · ${label} — merged after the last releases/ edit; front-matter pending carry-forward`);
+      console.log(
+        `  · ${label} — merged after the last releases/ edit; front-matter pending carry-forward`,
+      );
     else fail(`${label} — NO releases/*.md names it in its \`promotion\` front-matter`);
   }
   return missingReleaseFiles(verdicts).length;

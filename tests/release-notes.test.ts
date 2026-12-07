@@ -26,7 +26,10 @@ import {
  * network (health reads are plain data passed to resolveProductionCommit).
  */
 
-const TEMPLATE = readFileSync(join(__dirname, "..", "specs", "templates", "release-notes.md"), "utf8");
+const TEMPLATE = readFileSync(
+  join(__dirname, "..", "specs", "templates", "release-notes.md"),
+  "utf8",
+);
 
 const VALIDATION = `# Widget (validation)
 
@@ -74,9 +77,15 @@ beforeAll(() => {
   write("wrangler.toml", "name = 'x'\n");
   sha.prod = commit("Initial");
 
-  write("specs/2026-12-10-widget/requirements.md", "# Widget\n\nTracking issue #10.\n\nR1. The widget shows.\n");
+  write(
+    "specs/2026-12-10-widget/requirements.md",
+    "# Widget\n\nTracking issue #10.\n\nR1. The widget shows.\n",
+  );
   write("specs/2026-12-10-widget/validation.md", VALIDATION);
-  write("specs/2026-12-10-widget/build-notes.md", "## Known-shaky areas\n\n- The widget flickers.\n");
+  write(
+    "specs/2026-12-10-widget/build-notes.md",
+    "## Known-shaky areas\n\n- The widget flickers.\n",
+  );
   write("lib/widget.ts", "export const widget = 1;\n");
   write("tests/widget.test.ts", "// test\n");
   write("prisma/migrations/20261210_widget/migration.sql", "-- CreateTable\n");
@@ -115,15 +124,24 @@ ${extra}${text}`;
 
 describe("parseCommitMessage", () => {
   it("takes the trailing (#N) as the PR and other numbers as issues", () => {
-    expect(parseCommitMessage("Tell them to wait (#1808) (#1809)", "")).toEqual({ pr: 1809, issues: [1808] });
+    expect(parseCommitMessage("Tell them to wait (#1808) (#1809)", "")).toEqual({
+      pr: 1809,
+      issues: [1808],
+    });
   });
 
   it("adds closing keywords from the body", () => {
-    expect(parseCommitMessage("Tidy (#14)", "Closes #13\nfixes #9")).toEqual({ pr: 14, issues: [9, 13] });
+    expect(parseCommitMessage("Tidy (#14)", "Closes #13\nfixes #9")).toEqual({
+      pr: 14,
+      issues: [9, 13],
+    });
   });
 
   it("reads a promotion merge's PR", () => {
-    expect(parseCommitMessage("Merge pull request #1810 from MerQify/staging", "")).toEqual({ pr: 1810, issues: [] });
+    expect(parseCommitMessage("Merge pull request #1810 from MerQify/staging", "")).toEqual({
+      pr: 1810,
+      issues: [],
+    });
   });
 });
 
@@ -150,7 +168,12 @@ describe("listRangeCommits", () => {
 describe("renderReleaseNotes", () => {
   let text: string;
   beforeAll(() => {
-    const data = collectRelease(git, { from: sha.prod, to: sha.infra, date: "2026-12-10", repoUrl: null });
+    const data = collectRelease(git, {
+      from: sha.prod,
+      to: sha.infra,
+      date: "2026-12-10",
+      repoUrl: null,
+    });
     text = renderReleaseNotes(TEMPLATE, data);
   });
 
@@ -165,7 +188,9 @@ describe("renderReleaseNotes", () => {
   it("lists every commit with its PR and issues", () => {
     expect(text).toContain(`| #10 | #11 / \`${sha.widget.slice(0, 8)}\` | Add the widget (#11) |`);
     expect(text).toContain(`#14 / \`${sha.infra.slice(0, 8)}\``);
-    expect(text).toContain(`| none | #12 / \`${sha.docs.slice(0, 8)}\` | docs: roadmap row (#12) | Documentation. |`);
+    expect(text).toContain(
+      `| none | #12 / \`${sha.docs.slice(0, 8)}\` | docs: roadmap row (#12) | Documentation. |`,
+    );
   });
 
   it("copies the slice's requirements, staging checks and test links", () => {
@@ -215,7 +240,9 @@ describe("renderReleaseNotes", () => {
   it("produces a release-issue body with one box per check, post-release checks, evidence and approval", () => {
     const body = renderIssueBody(text, "releases/2026-12-10-abc.md", null);
     expect(body).toContain("- [ ] RC-1 The widget shows on the home page");
-    expect(body).toContain("- [ ] `/api/health` on all three production sites reports the promotion's merge commit.");
+    expect(body).toContain(
+      "- [ ] `/api/health` on all three production sites reports the promotion's merge commit.",
+    );
     expect(body).toContain("| Check | Result | Tester | Date | Evidence |");
     expect(body).toContain("pastes this issue's link in the approval comment");
   });
@@ -227,27 +254,42 @@ describe("checkReleaseFile", () => {
   });
 
   it("fails on a test path that does not exist at `to`", () => {
-    const problems = checkReleaseFile(git, complete("See `tests/missing.test.ts`.\n", sha.prod, sha.infra));
+    const problems = checkReleaseFile(
+      git,
+      complete("See `tests/missing.test.ts`.\n", sha.prod, sha.infra),
+    );
     expect(problems).toEqual([expect.stringContaining("tests/missing.test.ts")]);
   });
 
   it("fails on an omitted commit", () => {
     const text = complete("", sha.prod, sha.infra).replace(sha.docs.slice(0, 8), "");
-    expect(checkReleaseFile(git, text)).toEqual([expect.stringContaining(`omits commit ${sha.docs.slice(0, 8)}`)]);
+    expect(checkReleaseFile(git, text)).toEqual([
+      expect.stringContaining(`omits commit ${sha.docs.slice(0, 8)}`),
+    ]);
   });
 
   it("fails on an empty release-issue", () => {
-    const text = complete("", sha.prod, sha.infra).replace("release-issue: 21", 'release-issue: ""');
+    const text = complete("", sha.prod, sha.infra).replace(
+      "release-issue: 21",
+      'release-issue: ""',
+    );
     expect(checkReleaseFile(git, text)).toEqual(["front-matter `release-issue` is empty"]);
   });
 
   it("refuses a secret key followed by a value", () => {
-    const problems = checkReleaseFile(git, complete("DATABASE_URL=postgres://u:p@host/db\n", sha.prod, sha.infra));
+    const problems = checkReleaseFile(
+      git,
+      complete("DATABASE_URL=postgres://u:p@host/db\n", sha.prod, sha.infra),
+    );
     expect(problems).toEqual([expect.stringContaining("DATABASE_URL")]);
   });
 
   it("accepts a secret key named without a value", () => {
-    const text = complete("The password is `DEMO_ACCOUNT_PASSWORD` in `secrets/merqify-staging.vars`.\n", sha.prod, sha.infra);
+    const text = complete(
+      "The password is `DEMO_ACCOUNT_PASSWORD` in `secrets/merqify-staging.vars`.\n",
+      sha.prod,
+      sha.infra,
+    );
     expect(checkReleaseFile(git, text)).toEqual([]);
   });
 
@@ -263,7 +305,9 @@ describe("checkReleaseFile", () => {
   it("uses --from/--to overrides in place of the front-matter range", () => {
     const text = complete("", "0000000", "0000000");
     expect(checkReleaseFile(git, text, { from: sha.prod, to: sha.infra })).toEqual([]);
-    expect(checkReleaseFile(git, text)).toEqual([expect.stringContaining("cannot resolve the range")]);
+    expect(checkReleaseFile(git, text)).toEqual([
+      expect.stringContaining("cannot resolve the range"),
+    ]);
   });
 });
 
@@ -300,10 +344,11 @@ describe("resolveProductionCommit", () => {
 
 describe("helpers", () => {
   it("flags only the risky paths", () => {
-    expect(riskyPaths(["lib/auth.ts", "wrangler.toml", "lib/config/index.ts", "docs/x.md"]).map((r) => r.path)).toEqual([
-      "lib/config/index.ts",
-      "wrangler.toml",
-    ]);
+    expect(
+      riskyPaths(["lib/auth.ts", "wrangler.toml", "lib/config/index.ts", "docs/x.md"]).map(
+        (r) => r.path,
+      ),
+    ).toEqual(["lib/config/index.ts", "wrangler.toml"]);
   });
 
   it("reports dependency changes and ignores script changes", () => {
@@ -314,13 +359,23 @@ describe("helpers", () => {
 
   it("reads requirements in each written form", () => {
     expect(requirementLines("R1. One.\nmore\nR2. Two.")).toEqual(["R1. One.", "R2. Two."]);
-    expect(requirementLines("- **R1:** One.\n- **R2:** Two.")).toEqual(["**R1:** One.", "**R2:** Two."]);
-    expect(requirementLines("# T\n\n- Do one thing.\n  - detail\n- Do another.")).toEqual(["Do one thing.", "Do another."]);
+    expect(requirementLines("- **R1:** One.\n- **R2:** Two.")).toEqual([
+      "**R1:** One.",
+      "**R2:** Two.",
+    ]);
+    expect(requirementLines("# T\n\n- Do one thing.\n  - detail\n- Do another.")).toEqual([
+      "Do one thing.",
+      "Do another.",
+    ]);
   });
 
   it("derives the repository URL from https and ssh remotes", () => {
-    expect(repoUrlFromRemote("https://github.com/MerQify/shoplocal.git")).toBe("https://github.com/MerQify/shoplocal");
-    expect(repoUrlFromRemote("git@github.com:MerQify/shoplocal.git")).toBe("https://github.com/MerQify/shoplocal");
+    expect(repoUrlFromRemote("https://github.com/MerQify/shoplocal.git")).toBe(
+      "https://github.com/MerQify/shoplocal",
+    );
+    expect(repoUrlFromRemote("git@github.com:MerQify/shoplocal.git")).toBe(
+      "https://github.com/MerQify/shoplocal",
+    );
     expect(repoUrlFromRemote(null)).toBeNull();
   });
 });
@@ -328,6 +383,11 @@ describe("helpers", () => {
 describe("the pilot release file", () => {
   it("carries front-matter naming its promotion and release issue", () => {
     const text = readFileSync(join(__dirname, "..", "releases", "2026-12-07-0038093.md"), "utf8");
-    expect(releaseFrontMatter(text)).toEqual({ from: "25eeb83", to: "0038093", promotion: 1810, releaseIssue: 1807 });
+    expect(releaseFrontMatter(text)).toEqual({
+      from: "25eeb83",
+      to: "0038093",
+      promotion: 1810,
+      releaseIssue: 1807,
+    });
   });
 });

@@ -124,11 +124,18 @@ describe("auditReleaseFiles (#1806)", () => {
   const lastEdit = "2026-12-10T12:00:00Z";
 
   it("ignores promotions merged before the rule began", () => {
-    expect(auditReleaseFiles([promo(1810, null, "2026-12-07T18:00:00Z")], [], lastEdit, from)).toEqual([]);
+    expect(
+      auditReleaseFiles([promo(1810, null, "2026-12-07T18:00:00Z")], [], lastEdit, from),
+    ).toEqual([]);
   });
 
   it("reports a later promotion with no release file as a gap", () => {
-    const verdicts = auditReleaseFiles([promo(1820, null, "2026-12-09T10:00:00Z")], [], lastEdit, from);
+    const verdicts = auditReleaseFiles(
+      [promo(1820, null, "2026-12-09T10:00:00Z")],
+      [],
+      lastEdit,
+      from,
+    );
     expect(verdicts[0]).toMatchObject({ releaseFile: null, pending: false });
     expect(missingReleaseFiles(verdicts)).toHaveLength(1);
   });
@@ -155,7 +162,12 @@ describe("auditReleaseFiles (#1806)", () => {
   });
 
   it("treats a promotion merged after the last releases/ edit as pending", () => {
-    const verdicts = auditReleaseFiles([promo(1830, null, "2026-12-11T10:00:00Z")], [], lastEdit, from);
+    const verdicts = auditReleaseFiles(
+      [promo(1830, null, "2026-12-11T10:00:00Z")],
+      [],
+      lastEdit,
+      from,
+    );
     expect(verdicts[0].pending).toBe(true);
     expect(missingReleaseFiles(verdicts)).toHaveLength(0);
   });
