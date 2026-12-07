@@ -18,8 +18,14 @@ vi.mock("@/lib/tenant", () => ({ getCurrentVendorIdOrNull }));
 const checkAuthRateLimit = vi.fn();
 vi.mock("@/lib/repositories/auth-rate-limit", () => ({ checkAuthRateLimit }));
 
-const { buildSocialProviders, authDb, isSensitiveAuthPath, authOnRequest, authRateLimitPlugin } =
-  await import("@/lib/auth");
+const {
+  buildSocialProviders,
+  authDb,
+  isSensitiveAuthPath,
+  authOnRequest,
+  authRateLimitPlugin,
+  RATE_LIMIT_REFUSAL_MESSAGE,
+} = await import("@/lib/auth");
 describe("buildSocialProviders", () => {
   it("returns undefined when both credentials are unset", () => {
     expect(buildSocialProviders({})).toBeUndefined();
@@ -98,6 +104,19 @@ describe("authOnRequest (#469)", () => {
       rateLimitedResponse?.headers.get("Content-Type"),
     );
     expect(await noVendorResponse?.text()).toBe(await rateLimitedResponse?.text());
+  });
+
+  it("tells the person to wait, in a field the auth forms display (#1808)", async () => {
+    getCurrentVendorIdOrNull.mockResolvedValueOnce("vendor-1");
+    checkAuthRateLimit.mockResolvedValueOnce({ allowed: false });
+
+    const response = await authOnRequest(new Request("https://x/api/auth/sign-in/email"));
+
+    expect(response?.status).toBe(429);
+    expect(response?.headers.get("Retry-After")).toBe("60");
+    const body = (await response?.json()) as { message?: string };
+    expect(body.message).toBe(RATE_LIMIT_REFUSAL_MESSAGE);
+    expect(body.message).not.toMatch(/password/i);
   });
 
   it("lets the request through when a vendor resolves and the rate limit allows it", async () => {

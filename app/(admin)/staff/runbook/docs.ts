@@ -4935,6 +4935,18 @@ export const DOC_ARTICLES: any[] = [
     "content": "\n# Reference database: refuse a read-only write target, check both URLs (plan)\n\n**Goal:** `#1123` found `UK_LOCATION_REF_DIRECT_URL` pointing at a read replica. The October move\n(`#1323`, `#1339`) rebuilt the reference database (`ep-late-mud`) and repointed both GitHub secrets\nat its primary, and the 2026-11-03 scheduled run succeeded. That run changed nothing (both datasets\n\"unchanged\"), so it proves nothing about writability, and nothing stops the same mistake recurring:\nit would surface only on the first month a dataset changes. This slice adds that guard and the two\nrepository follow-ups `#1123` named. No schema change, no new dependency, no secret change.\n\n**Owner decision (2026-11-30):** a single non-production reference branch, `stagin-dev`\n(`ep-flat-recipe`), for local work; the owner pointed `.env`, `.dev.vars`, `secrets/merqify-staging.vars`\nand `secrets/staging.vars` at it (`secrets/afc-staging.vars` still names production's). Staging's deployed Worker and GitHub secret still read production's reference database; no\nseparate staging branch.\n\n## Approach\n\n1. A pure check, `scripts/lib/reference-target.ts`: given the direct URL, refuse when it is absent,\n   unparseable, or a `-pooler` host. Unit-tested.\n2. `scripts/check-reference-write-target.ts --env-file <file>`: the pure check, then one read-only\n   query, `select pg_is_in_recovery(), current_setting('transaction_read_only')`. Refuses a\n   replica or a read-only session with a message naming the fix. Prints the host only.\n3. `sync-reference-data.yml` runs it after materialising the env file and before\n   `ref:migrate`.\n4. `verify-reference-coverage.ts` runs its coverage check once per configured URL — direct, then\n   pooled when set — each labelled with its role, host and primary/replica, and fails if either\n   fails.\n5. The four \"Generate Prisma clients\" steps in the two deploy workflows pass\n   `secrets.UK_LOCATION_REF_DIRECT_URL` for both variables, as the sync workflow already does.\n6. Docs: `env-setup.md` (the dev reference branch, the guard), CHANGELOG.\n\n## Not chosen\n\n- A zod `.refine()` in `lib/config.ts`: both keys are `optional()` on purpose (an absent reference\n  database degrades, it does not crash), and the runtime never uses the direct URL.\n- Requiring the direct and pooled URLs to name the same endpoint: a pooled replica is a legitimate,\n  even ideal, runtime target (`#1123`).\n"
   },
   {
+    "id": "specs/2026-12-07-rate-limit-message/plan.md",
+    "title": "Rate-limit refusal message",
+    "audience": [
+      "dev"
+    ],
+    "visibility": "internal",
+    "category": "spec",
+    "summary": "Give the shared authentication refusal a readable message and a Retry-After header.",
+    "lastUpdated": "2026-12-07",
+    "content": "\n# Plan\n\nThe auth client copies a refusal's JSON body onto its error object, so a body with no `message`\nleaves `error.message` undefined and each form shows its own fallback. The sign-in form's fallback\nis \"Sign in failed. Check your email and password.\", which a rate-limited person with the right\npassword reads as a wrong password.\n\nAdd `message` (exported as `RATE_LIMIT_REFUSAL_MESSAGE`) and `Retry-After: 60` to\n`rateLimitRefusalResponse()` in `lib/auth.ts`. Both refusal reasons already call it, so they stay\nidentical. No form changes.\n"
+  },
+  {
     "id": "specs/architecture.md",
     "title": "System Architecture — Merqify Platform",
     "audience": [
