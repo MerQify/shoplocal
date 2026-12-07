@@ -43,3 +43,22 @@ Tracking issue #1806. Standard MerQify/standards#3. Draft PR #1812 (base `stagin
 - Leave the main checkout (`aheed-online-store`, 88 uncommitted files) alone.
 - R13 (copy to MerQify/standards) happens only after this merges to `staging`; the standards
   local clone is on `feature/decision-register` (PR #2), so use a worktree there.
+
+## What changed and why
+
+Nothing yet: the build has not started. The branch holds only the approved spec.
+
+## Decisions taken during the build
+
+None yet. Owner decisions at spec approval are recorded in `plan.md` ("Owner decisions").
+
+## Deviations from the spec
+
+None yet.
+
+## Known-shaky areas
+
+- R9 ordering: the release file must be committed to `staging` before the promotion PR opens, and
+  the CI step excludes commits that only touch `releases/`. Check this against a real promotion.
+- R6 health reads: the three production hosts can briefly disagree mid-deploy; the generator stops
+  rather than guessing.
