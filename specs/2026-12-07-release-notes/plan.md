@@ -3,8 +3,8 @@ id: release-notes-human-validation
 title: "Structured release notes and human validation before release (plan)"
 audience: [dev]
 type: spec
-status: draft
-version: "0.1.0"
+status: approved
+version: "1.0.0"
 updated: 2026-12-07
 visibility: internal
 summary: A fifth gate and the tooling for it, so every promotion has structured release notes, human staging checks, recorded evidence and an approval.
@@ -78,7 +78,14 @@ value like a missing roadmap row, a carry-forward until the next docs PR.
   the value.
 - Cobra Smash and Studio adopt the standard from MerQify/standards on their own schedules.
 
-## Owner decisions (recommendation first)
+## Owner decisions
+
+**Approved by the owner on 2026-12-07, with the recommended options below; build to start as soon as
+possible.** Do not merge the `gates.yml` step (R9) in a way that could block Aheed's launch
+promotion on 10 Dec 2026: if the build lands before then, follow the release notes by hand for
+that promotion, as for #1807.
+
+### Options (recommendation first)
 
 1. **Where release files live:** in this repository under `releases/` (recommended), so CI and
    `sdd:audit` can check them and the KMS can render them. The repository is public; release
