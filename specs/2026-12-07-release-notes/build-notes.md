@@ -124,3 +124,34 @@ Tracking issue #1806. Standard MerQify/standards#3. Draft PR #1812 (base `stagin
 - **R4's `/validate` half is prose** (the command file); only `sdd:preclear` enforces it in code.
 - **Validation will be the first independent run**; everything above was measured by the context
   that wrote it.
+
+## Validation run 1 (2026-12-08): FAILED on R9
+
+**Not independent:** run in the same session that built the slice, on Opus, at the owner's
+request (no `/clear`, no model switch).
+
+- **Passed:** R1, R2, R3, R5 (review); R4, R6, R7, R8, R10, R11 (unit tests present and green);
+  R6 integration (`--from 25eeb83 --to 0038093` lists #1807's five change commits, their PRs and
+  issues, the three promotions, and flags `deploy-production.yml`; pilot `--check` exits 0);
+  R12 (all five docs; `kms:assemble:internal` and `kms/site-internal` `next build` exit 0 on
+  `de9badf1`); R14; R15 (lint, `tsc --noEmit`, `format:check` clean; vitest `--maxWorkers=4`
+  539 files / 7645 passed, 9 skipped). `sdd:preclear` 0; `kms:validate` 0; `kms:coverage`
+  baseline matches; `sdd:audit` 1 with the single expected in-flight gap (this slice's roadmap
+  row). PR #1812 CI green (Gate 5 skipped, base `staging`).
+- **Failed: R9.** In `docs-gates`, Gate 4 runs `git fetch origin "${{ github.base_ref }}" --depth=1`
+  before Gate 5. On the full clone `actions/checkout` made, that fetch turns the repository
+  **shallow** (reproduced on a throwaway repo: `is-shallow-repository` false → true, and a later
+  plain `git fetch origin main` leaves it shallow). `main`'s tip is a promotion merge that
+  `staging` does not contain (true today: `origin/main` is not an ancestor of `origin/staging`),
+  so after the graft there is no merge base: `git diff origin/main...$HEAD_SHA` fails (no files
+  found → "no releases/*.md changed") and `origin/main..$HEAD_SHA` lists all of `staging`'s
+  history, so `--check` would report every old commit as omitted. **Every promotion would fail
+  Gate 5, even with a correct release file.** The text-only test in
+  `tests/release-notes-gate.test.ts` cannot see this.
+  Fix for `/fix`: drop `--depth=1` from Gate 4's fetch (checkout already has full history), or have
+  Gate 5 run `git fetch --unshallow origin` when `git rev-parse --is-shallow-repository` is
+  `true`; add a test asserting no step in `docs-gates` fetches with `--depth`.
+- **Unverified:** R9's CI half (throwaway PR into `main`) is post-merge by design; R13 is post-merge.
+  SC-1 to SC-3 run at the first real promotion.
+- **Process note, not a defect:** filling `release-issue` and later `promotion` each needs another
+  docs PR to `staging`; the `isReleaseFileCommit` exemption keeps those from failing `--check`.
