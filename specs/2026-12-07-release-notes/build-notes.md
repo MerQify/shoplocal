@@ -170,3 +170,16 @@ request (no `/clear`, no model switch).
   merge base is found, and `origin/main..staging` lists only the unpromoted commits.
 - Still unproven against a real promotion PR (the post-merge throwaway PR into `main` row).
 - CHANGELOG entry notes the Gate 4 change, since it alters what CI fetches on every PR.
+
+## Validation run 2 (2026-12-08, after Fix 1): PASSED
+
+**Not independent** (same session as Build, on Opus, at the owner's request). From the top on
+`d8b374c0`: lint, `tsc --noEmit`, `format:check` clean; vitest `--maxWorkers=4` 539 files / 7646
+passed, 9 skipped (the new gate test included); R6 integration lists #1807's five change commits;
+pilot `--check` 0; `sdd:preclear` 0; `sdd:audit` 1 with only this slice's expected roadmap gap;
+`kms:validate` 0; `kms:coverage` baseline matches; `kms:assemble:internal` and `kms/site-internal`
+`next build` 0. Review rows (R1-R3, R5, R12) unchanged since run 1 (the fix touched only
+`gates.yml`, `CHANGELOG.md`, this file and the gate test). PR #1812 CI green on `d8b374c0`,
+including Gate 4 without `--depth`.
+**Still unverified:** R9's CI half (throwaway PR into `main`, post-merge), R13 (post-merge),
+SC-1 to SC-3 (first real promotion).
