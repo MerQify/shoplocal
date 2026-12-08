@@ -183,3 +183,11 @@ pilot `--check` 0; `sdd:preclear` 0; `sdd:audit` 1 with only this slice's expect
 including Gate 4 without `--depth`.
 **Still unverified:** R9's CI half (throwaway PR into `main`, post-merge), R13 (post-merge),
 SC-1 to SC-3 (first real promotion).
+
+## Ship (2026-12-08)
+
+- **Owner chose to merge to `staging` now**, before the 10 Dec Aheed launch promotion. So the launch
+  promotion is the first under gate 5: it needs `npm run release:notes`, every `TODO(release)`
+  filled, the file merged to `staging` by a docs PR, a release issue, and its PR carries this
+  slice's code too.
+- **`GATE5_FROM` stays `2026-12-08`**: that is the merge day, as the spec asks.
