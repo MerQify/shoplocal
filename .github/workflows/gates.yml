@@ -28,10 +28,34 @@ jobs:
       - run: npm ci
       - name: Gate 4 — CHANGELOG updated on this branch
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
+          # No --depth: on the full clone above it would make the repository shallow, and Gate 5
+          # then finds no merge base between main and staging (#1806 validation).
+          git fetch origin "${{ github.base_ref }}"
           if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'CHANGELOG.md'; then
             echo "CHANGELOG.md updated ✓"
           else
             echo "::error::Gate 4 failed — CHANGELOG.md was not updated on this branch."
             exit 1
           fi
+      # Gate 5 (#1806): a promotion into `main` carries a finished release file covering every
+      # commit it brings. Promotions only, so a fault here blocks a release, never a feature merge;
+      # reverting this step restores the old path. The range ends at the PR's head (`staging`),
+      # not the synthetic merge commit. Procedure: specs/sdd-workflow.md → Release.
+      - name: Gate 5 — release notes for a promotion
+        if: github.base_ref == 'main'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch origin main
+          files=$(git diff --name-only --diff-filter=AM "origin/main...$HEAD_SHA" -- 'releases/*.md')
+          if [ -z "$files" ]; then
+            echo "::error::Gate 5 failed — no releases/*.md changed in this promotion. Run npm run release:notes, finish the file and merge it to staging first."
+            exit 1
+          fi
+          for f in $files; do
+            if npm run --silent release:notes -- --check "$f" --from origin/main --to "$HEAD_SHA"; then
+              exit 0
+            fi
+          done
+          echo "::error::Gate 5 failed — no release file in this promotion passes release:notes --check."
+          exit 1

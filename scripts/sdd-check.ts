@@ -21,11 +21,16 @@ import { ROOT } from "../kms/schema/repo";
 import { checkGeneratedArtefacts } from "../kms/scripts/check-generated";
 import {
   auditPromotions,
+  auditReleaseFiles,
   missingPromotionRows,
+  missingReleaseFiles,
   type Promotion,
   type PromotionVerdict,
+  type ReleaseFileRef,
 } from "./sdd-promotions";
 import { BUSINESS_CASE_PATH, auditBusinessCase } from "./sdd-business-case";
+import { GATE5_FROM, sliceNeedsStagingChecks, stagingChecksProblems } from "./sdd-staging-checks";
+import { releaseFrontMatter } from "./release-notes-lib";
 
 /**
  * Slices at or before this one predate the loop (specs/sdd-workflow.md 2.0.0) and are
@@ -170,7 +175,44 @@ function reportPromotions(roadmapText: string): number {
   }
 
   const missing = missingPromotionRows(verdicts);
-  return missing.length;
+  return missing.length + reportReleaseFiles(promotions);
+}
+
+/** `promotion` front-matter of every `releases/*.md`. */
+function releaseFiles(): ReleaseFileRef[] {
+  const dir = join(ROOT, "releases");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => ({
+      path: `releases/${f}`,
+      promotion: releaseFrontMatter(readFileSync(join(dir, f), "utf8")).promotion,
+    }));
+}
+
+/**
+ * Gate 5 (#1806, R10): every promotion merged on or after GATE5_FROM is named by a release file.
+ * The `promotion` number only exists once the PR is open, so a promotion merged after the last
+ * `releases/` edit is a carry-forward, filled in by the next docs PR.
+ */
+function reportReleaseFiles(promotions: Promotion[]): number {
+  console.log(`\nrelease files (promotions merged on or after ${GATE5_FROM}):`);
+  const lastEdit = sh("git log -1 --format=%cI -- releases/");
+  const verdicts = auditReleaseFiles(promotions, releaseFiles(), lastEdit, GATE5_FROM);
+  if (verdicts.length === 0) {
+    console.log("  none merged yet.");
+    return 0;
+  }
+  for (const { promotion, releaseFile, pending } of verdicts) {
+    const label = `PR #${promotion.number} (${promotion.mergedAt.slice(0, 10)})`;
+    if (releaseFile) pass(`${label} — named by ${releaseFile}`);
+    else if (pending)
+      console.log(
+        `  · ${label} — merged after the last releases/ edit; front-matter pending carry-forward`,
+      );
+    else fail(`${label} — NO releases/*.md names it in its \`promotion\` front-matter`);
+  }
+  return missingReleaseFiles(verdicts).length;
 }
 
 // ------------------------------------------------------------ business case
@@ -320,6 +362,16 @@ function preclear(): number {
         const missing = REQUIRED_BUILD_NOTE_HEADINGS.filter((h) => !body.includes(h));
         if (missing.length > 0) {
           fail(`build-notes.md is missing required section(s): ${missing.join(", ")}`);
+          failures++;
+          continue;
+        }
+      }
+      // Gate 5 (#1806): a slice dated on or after GATE5_FROM carries the human checks a release
+      // will copy. Older slices are not back-filled.
+      if (file === "validation.md" && sliceNeedsStagingChecks(slice)) {
+        const problems = stagingChecksProblems(readFileSync(full, "utf8"));
+        if (problems.length > 0) {
+          for (const p of problems) fail(`validation.md staging checks: ${p}`);
           failures++;
           continue;
         }

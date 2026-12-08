@@ -21,6 +21,7 @@
     "nfr:measure": "tsx scripts/measure-nfr.ts",
     "sdd:preclear": "tsx scripts/sdd-check.ts preclear",
     "sdd:audit": "tsx scripts/sdd-check.ts audit",
+    "release:notes": "tsx scripts/release-notes.ts",
     "branches:count": "tsx scripts/prune-branches.ts count",
     "branches:prune": "tsx scripts/prune-branches.ts prune",
     "kms:validate": "tsx kms/schema/validate.ts",

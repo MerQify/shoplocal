@@ -4,10 +4,10 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.2.0"
-updated: 2026-10-21
+version: "1.3.0"
+updated: 2026-12-07
 visibility: internal
-summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
+summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
 related: [sdd-workflow, onboarding]
 ---
@@ -110,8 +110,11 @@ not that the row is worth reading.
    (`## What changed and why`, `## Decisions taken during the build`, `## Deviations from the spec`,
    `## Known-shaky areas`) — these must match `specs/templates/feature-spec/build-notes.md` exactly,
    because the check does a literal substring match.
-5. Confirms `CHANGELOG.md` is in the diff against the base ref (Gate 4).
-6. Confirms `git status --porcelain` is empty.
+5. For a slice dated on or after `GATE5_FROM` (`scripts/sdd-staging-checks.ts`), confirms
+   `validation.md` has a `## Staging checks` section with at least one `### SC-n:` check, and
+   every numbered step in it carries `*Expected:*` (gate 5, `#1806`).
+6. Confirms `CHANGELOG.md` is in the diff against the base ref (Gate 4).
+7. Confirms `git status --porcelain` is empty.
 
 Exit 0 only if all of the above pass. It does **not** check that the build notes say anything
 useful, that a persistent doc got updated, that deferred items became issues, or that a worktree's
@@ -130,6 +133,9 @@ work is accounted for — those are still on the operator.
    merged *after* the roadmap's last edit is reported as "pending carry-forward," not a failure —
    its row can only land on the next slice's branch. If `gh` is unavailable or unauthenticated, this
    half is **skipped**, not passed — a skip line in the output is not a clean bill of health.
+   The same list is then checked for a `releases/*.md` whose `promotion` front-matter names each
+   promotion merged on or after `GATE5_FROM` (gate 5), with the same carry-forward rule against
+   the last `releases/` edit.
 4. Exit 1 if any gap was found; the message says to fix it **on the current branch**, not to note it
    and move on, because this is the only check in the whole loop that runs after Ship — a gap here
    is real undone work, not noise.
@@ -171,7 +177,9 @@ no DB connection → `lint` → `format:check` → `typecheck` → `test`) and `
 validation → `kms:check-generated`, the same check `sdd:preclear` runs, executed independently in CI
 so a local skip still gets caught). `gates.yml` itself then adds the Gate 4 CHANGELOG diff check
 (against `origin/base-branch`, fetched fresh in CI — this is why a moved PR base can make a diff
-that existed locally vanish in CI).
+that existed locally vanish in CI). On PRs into `main` only, it adds the Gate 5 step: a
+`releases/*.md` changed in the PR must pass `npm run release:notes -- --check` over
+`origin/main..<PR head>` (see **Stage: Release**).
 
 `deploy-production.yml` calls the same `quality.yml` on every push to `main`, passing
 `kms_blocking: false` (#537, resolving #473). So the KMS checks run on the production path but do
@@ -841,6 +849,72 @@ running" vs. "done but not reporting" is a decision requiring direct evidence (t
 not an assumption in either direction. Whether history may be rewritten to fix a stranded commit is
 never a retry-until-it-works decision — the safe path (a new follow-up PR) is always available and
 should be preferred over any rewrite.
+
+---
+
+## Stage: Release
+
+### Purpose
+Gate 5, human validation before release (`#1806`). Every `staging` → `main` promotion carries a
+release-notes file, staging checks run by a person with results recorded in a release issue, and
+the owner's approval of the production run linking that issue. Authoritative procedure:
+`specs/sdd-workflow.md` → **Release**. Worked example: `releases/2026-12-07-0038093.md` and
+release issue #1807.
+
+### Inputs
+Everything merged to `staging` since production's commit; each slice's `## Staging checks` in
+`validation.md`; the three production hosts' `/api/health`.
+
+### What happens behind the scenes
+- `npm run release:notes` (`scripts/release-notes.ts`, logic in `scripts/release-notes-lib.ts`)
+  reads `commit` from `/api/health` on aheed.merqify.com, srimart.merqify.com and
+  www.aheedfoodcentre.co.uk, stops if any is unreadable or they disagree, then reads git only:
+  first-parent commits to `origin/staging` (a promotion merge is expanded into the commits it
+  brought), PR and issue numbers, slice folders, CHANGELOG lines added, and risky paths. It writes
+  `releases/<date>-<sha>.md` from `specs/templates/release-notes.md`, marking judgement sections
+  `TODO(release)`.
+- `-- --check <file>` exits 1 on a `TODO(release)`, a cited test path missing at `to`, an omitted
+  commit, an empty `release-issue`, or a secret key followed by a value.
+- `gates.yml`'s Gate 5 step runs that check on PRs into `main` only, over
+  `origin/main..<PR head>`. The commit that adds the release file (touching only `releases/` and
+  `CHANGELOG.md`) is exempt from the omitted-commit rule.
+- `sdd:audit` reports a promotion merged on or after `GATE5_FROM` that no `releases/*.md` names in
+  `promotion`, with the same carry-forward rule as roadmap rows.
+
+### Manual procedure
+1. `git fetch origin`, then `npm run release:notes`.
+2. Fill every `TODO(release)`; run `npm run release:notes -- --check releases/<file>.md` until the
+   only problems left are `release-issue` and nothing else.
+3. `npm run release:notes -- --issue releases/<file>.md > <scratch>/body.md`, then
+   `gh issue create --title "Release <date>: …" --body-file <scratch>/body.md`. Put the number in
+   `release-issue`; `--check` now exits 0.
+4. Merge the file to `staging` by a small docs PR (with a CHANGELOG line).
+5. The owner (or whoever they name) runs the staging checks and records evidence in the issue.
+6. Open the promotion PR; fill `promotion` in the next docs PR.
+7. The owner merges with `--merge` and approves `production-release`, pasting the issue link.
+8. Run and tick the post-release checks; close the issue.
+
+### Expected results
+Gate 5 green on the promotion PR; every staging-check box ticked with a comment; the approval
+comment on the production run links the issue; `/api/health` reports the merge commit on all three
+hosts.
+
+### Troubleshooting and recovery
+- **"production hosts disagree"**: a deploy is mid-flight or one job failed. Wait, or pass
+  `--from <sha>` once you know which commit is really live.
+- **"omits commit …"** after the file merged: something else landed on `staging` since. Add it to
+  the file (and its checks) by another docs PR.
+- **"cannot resolve the range"** locally: `git fetch origin`.
+- **The Gate 5 step itself is wrong**: it only affects PRs into `main`. Reverting the step restores
+  the old path; follow the release notes by hand meanwhile, as for #1807.
+
+### Where to investigate
+`scripts/release-notes-lib.ts`, `tests/release-notes.test.ts`, `tests/release-notes-gate.test.ts`,
+the `docs-gates` job log.
+
+### Decision points
+Whether a release is ready is the owner's call, recorded by the approval. A failed staging check
+goes to Fix like any other failure; never tick a box that did not pass.
 
 ---
 

@@ -16,6 +16,12 @@ conversation is destroyed by the Clear that follows.
    - Anything that deliberately deviates from the spec, with the justification.
    - Known-shaky areas worth extra scrutiny during validation.
    No front-matter — like `requirements.md`/`validation.md` it's slice-local, not a KMS artifact.
+   **Write the slice's `## Staging checks` in `validation.md` now** (gate 5, `#1806`; format in
+   `specs/templates/feature-spec/validation.md`): one `### SC-n: title` per check, with Covers,
+   Prerequisites (accounts by role, never a secret value) and Automated tests lines, and numbered
+   steps that each carry an `*Expected:*` result. Write for someone who did not build it.
+   `sdd:preclear` refuses a slice dated on or after `GATE5_FROM` without them, and the release
+   notes copy them.
 2. **Gate 4 lands here.** Add the `[Unreleased]` `CHANGELOG.md` entry now, in the terse style of
    existing entries. Ship comes *before* the final documentation pass, and both the pre-push hook
    and CI reject a branch with no CHANGELOG diff against its base. Gate 4's CI check only verifies a

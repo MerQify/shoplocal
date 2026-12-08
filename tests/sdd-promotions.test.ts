@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   auditPromotions,
+  auditReleaseFiles,
   isPromotionCited,
   missingPromotionRows,
+  missingReleaseFiles,
   type Promotion,
 } from "@/scripts/sdd-promotions";
 
@@ -114,5 +116,59 @@ describe("auditPromotions", () => {
 
   it("returns no verdicts for an empty promotion list", () => {
     expect(auditPromotions([], ROADMAP_WITH_ROW, lastEdit)).toEqual([]);
+  });
+});
+
+describe("auditReleaseFiles (#1806)", () => {
+  const from = "2026-12-08";
+  const lastEdit = "2026-12-10T12:00:00Z";
+
+  it("ignores promotions merged before the rule began", () => {
+    expect(
+      auditReleaseFiles([promo(1810, null, "2026-12-07T18:00:00Z")], [], lastEdit, from),
+    ).toEqual([]);
+  });
+
+  it("reports a later promotion with no release file as a gap", () => {
+    const verdicts = auditReleaseFiles(
+      [promo(1820, null, "2026-12-09T10:00:00Z")],
+      [],
+      lastEdit,
+      from,
+    );
+    expect(verdicts[0]).toMatchObject({ releaseFile: null, pending: false });
+    expect(missingReleaseFiles(verdicts)).toHaveLength(1);
+  });
+
+  it("cites a promotion named by a release file's front-matter", () => {
+    const verdicts = auditReleaseFiles(
+      [promo(1820, null, "2026-12-09T10:00:00Z")],
+      [{ path: "releases/2026-12-09-abc1234.md", promotion: 1820 }],
+      lastEdit,
+      from,
+    );
+    expect(verdicts[0].releaseFile).toBe("releases/2026-12-09-abc1234.md");
+    expect(missingReleaseFiles(verdicts)).toHaveLength(0);
+  });
+
+  it("does not let a file naming another promotion satisfy this one", () => {
+    const verdicts = auditReleaseFiles(
+      [promo(1820, null, "2026-12-09T10:00:00Z")],
+      [{ path: "releases/x.md", promotion: 1821 }],
+      lastEdit,
+      from,
+    );
+    expect(missingReleaseFiles(verdicts)).toHaveLength(1);
+  });
+
+  it("treats a promotion merged after the last releases/ edit as pending", () => {
+    const verdicts = auditReleaseFiles(
+      [promo(1830, null, "2026-12-11T10:00:00Z")],
+      [],
+      lastEdit,
+      from,
+    );
+    expect(verdicts[0].pending).toBe(true);
+    expect(missingReleaseFiles(verdicts)).toHaveLength(0);
   });
 });

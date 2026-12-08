@@ -90,3 +90,47 @@ export function auditPromotions(
 export function missingPromotionRows(verdicts: PromotionVerdict[]): PromotionVerdict[] {
   return verdicts.filter((v) => !v.cited && !v.pending);
 }
+
+// ------------------------------------------------------------ release files
+
+/** What `sdd:audit` reads from each `releases/*.md` front-matter (#1806, R10). */
+export type ReleaseFileRef = { path: string; promotion: number | null };
+
+export type ReleaseVerdict = {
+  promotion: Promotion;
+  /** The release file that names this promotion in its `promotion` front-matter. */
+  releaseFile: string | null;
+  /**
+   * Merged after `releases/` was last edited, so its file could not yet name it — the
+   * `promotion` number is only known once the PR exists. A carry-forward, as for roadmap rows.
+   */
+  pending: boolean;
+};
+
+/**
+ * Gate 5's audit half: every promotion merged on or after `fromDate` must be named by a release
+ * file. Earlier promotions predate the rule and are not listed at all, so nothing is back-filled.
+ */
+export function auditReleaseFiles(
+  promotions: Promotion[],
+  releaseFiles: ReleaseFileRef[],
+  lastReleaseEditISO: string | null,
+  fromDate: string,
+): ReleaseVerdict[] {
+  const lastEdit = lastReleaseEditISO ? Date.parse(lastReleaseEditISO) : null;
+  return promotions
+    .filter((p) => p.mergedAt.slice(0, 10) >= fromDate)
+    .sort((a, b) => a.mergedAt.localeCompare(b.mergedAt))
+    .map((promotion) => {
+      const releaseFile = releaseFiles.find((f) => f.promotion === promotion.number)?.path ?? null;
+      const pending =
+        !releaseFile && lastEdit !== null && Number.isFinite(lastEdit)
+          ? Date.parse(promotion.mergedAt) > lastEdit
+          : false;
+      return { promotion, releaseFile, pending };
+    });
+}
+
+export function missingReleaseFiles(verdicts: ReleaseVerdict[]): ReleaseVerdict[] {
+  return verdicts.filter((v) => !v.releaseFile && !v.pending);
+}
