@@ -28,7 +28,9 @@ jobs:
       - run: npm ci
       - name: Gate 4 — CHANGELOG updated on this branch
         run: |
-          git fetch origin "${{ github.base_ref }}" --depth=1
+          # No --depth: on the full clone above it would make the repository shallow, and Gate 5
+          # then finds no merge base between main and staging (#1806 validation).
+          git fetch origin "${{ github.base_ref }}"
           if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'CHANGELOG.md'; then
             echo "CHANGELOG.md updated ✓"
           else

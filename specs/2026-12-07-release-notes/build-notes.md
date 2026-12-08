@@ -155,3 +155,18 @@ request (no `/clear`, no model switch).
   SC-1 to SC-3 run at the first real promotion.
 - **Process note, not a defect:** filling `release-issue` and later `promotion` each needs another
   docs PR to `staging`; the `isReleaseFileCommit` exemption keeps those from failing `--check`.
+
+## Fix 1 (2026-12-08): R9, Gate 4's depth-limited fetch
+
+- **Root cause fixed, no row loosened.** `gates.yml` Gate 4 now runs
+  `git fetch origin "${{ github.base_ref }}"` without `--depth=1` (comment says why).
+  `actions/checkout` already fetches full history (`fetch-depth: 0`), so Gate 4 loses nothing;
+  its own `origin/<base>...HEAD` diff worked shallow only because the PR merge commit's first
+  parent is the base tip.
+- **New test** in `tests/release-notes-gate.test.ts`: `docs-gates` keeps `fetch-depth: 0` and no
+  `git fetch` in it uses `--depth`. It fails against the old workflow (checked by stashing the
+  fix) and passes with it.
+- **Replayed** the fixed sequence on the throwaway repository: the clone stays non-shallow, the
+  merge base is found, and `origin/main..staging` lists only the unpromoted commits.
+- Still unproven against a real promotion PR (the post-merge throwaway PR into `main` row).
+- CHANGELOG entry notes the Gate 4 change, since it alters what CI fetches on every PR.

@@ -13,7 +13,8 @@ every branch merges.
   `origin/staging` (commits, PRs, issues, each slice's requirements, staging checks and tests,
   CHANGELOG lines, flagged migrations/workflows/`wrangler.toml`/dependencies/`lib/config`), marking
   judgement sections `TODO(release)`; `-- --check` refuses an unfinished file and `-- --issue`
-  prints the release-issue body. `gates.yml` runs the check on PRs into `main` only; `sdd:audit`
+  prints the release-issue body. `gates.yml` runs the check on PRs into `main` only (and Gate 4's
+  fetch no longer passes `--depth=1`, which made the clone shallow and broke the range); `sdd:audit`
   reports a later promotion with no release file; `sdd:preclear` refuses a new slice without a
   `## Staging checks` section. New templates (`specs/templates/release-notes.md`, Staging checks in
   the validation template), a Release section in `specs/sdd-workflow.md`, the operator runbook and
