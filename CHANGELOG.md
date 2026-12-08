@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: gate 5 post-ship record (#1806).** Roadmap row for PR #1812. Release-tooling sanity checks
+  and the shallow-clone trap in the operator runbook. Gate 5 noted in the model handoff. R13 split
+  out as #1814.
+
 - **Human validation before release: gate 5, release notes and staging checks (#1806).** Every
   `staging` → `main` promotion now needs a `releases/*.md` file, staging checks run by a person and
   recorded in a release issue, and the owner's approval of the production run linking that issue.

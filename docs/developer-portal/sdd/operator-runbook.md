@@ -4,8 +4,8 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.3.0"
-updated: 2026-12-07
+version: "1.3.1"
+updated: 2026-12-08
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
@@ -899,7 +899,40 @@ Gate 5 green on the promotion PR; every staging-check box ticked with a comment;
 comment on the production run links the issue; `/api/health` reports the merge commit on all three
 hosts.
 
+### Post-ship sanity checks (release tooling)
+
+Last run: 2026-12-08, steps 1–4, against `origin/staging` = `7514d229` (also posted on `#1806`).
+Steps 5–7 run at the next promotion.
+
+1. `git fetch origin && npm run release:notes -- --stdout`
+   *Expected:* `production is at <sha> on all 3 hosts`, then a draft listing every unpromoted
+   commit with its PR. (2026-12-08: `0038093`; 2 commits, #1811 and #1812; 13 `TODO(release)`.)
+2. `npm run release:notes -- --check releases/2026-12-07-0038093.md`
+   *Expected:* `✓ … is ready`.
+3. `npm run sdd:audit`
+   *Expected:* the "release files" section names each promotion since `GATE5_FROM` as cited, or
+   reads `none merged yet`. No release-file gap.
+4. A PR into `main` without a finished release file.
+   *Expected:* `docs-gates` fails at Gate 5. The log names only the commits that are actually
+   unpromoted. (2026-12-08: throwaway PR #1813, closed unmerged, reported
+   `omits commit 3abd9a4b` and `7514d229`.)
+5. At the next promotion, `npm run release:notes` (SC-1).
+   *Expected:* it names the production commit, lists every slice, and puts `TODO(release)` only in
+   the judgement sections.
+6. Open the promotion PR before the file is finished (SC-2).
+   *Expected:* Gate 5 fails. It passes once the finished file, with `release-issue` filled, is
+   merged to `staging`.
+7. Someone who did not build the release runs the staging checks from the release issue alone
+   (SC-3).
+   *Expected:* every check is recorded, and anything they had to ask is noted in the issue.
+
 ### Troubleshooting and recovery
+- **Gate 5 lists commits that are already in production, or finds no release file although one
+  changed**: the CI clone has turned shallow. Gate 5 needs the full history to find where `main`
+  and `staging` meet, because `main`'s tip is a promotion merge that `staging` does not contain.
+  Any `git fetch --depth` in `docs-gates` breaks it; Gate 4 used to fetch with `--depth=1`, found at
+  `#1806`'s validation. `tests/release-notes-gate.test.ts` now fails on a depth-limited fetch in
+  that job.
 - **"production hosts disagree"**: a deploy is mid-flight or one job failed. Wait, or pass
   `--from <sha>` once you know which commit is really live.
 - **"omits commit …"** after the file merged: something else landed on `staging` since. Add it to

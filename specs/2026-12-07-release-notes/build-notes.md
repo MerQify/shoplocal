@@ -191,3 +191,10 @@ SC-1 to SC-3 (first real promotion).
   filled, the file merged to `staging` by a docs PR, a release issue, and its PR carries this
   slice's code too.
 - **`GATE5_FROM` stays `2026-12-08`**: that is the merge day, as the spec asks.
+
+## After Ship (2026-12-08)
+
+- **R9 verified live:** throwaway PR #1813 (`staging` -> `main`, closed unmerged) failed Gate 5 with
+  `omits commit 3abd9a4b` and `omits commit 7514d229`, so the range was exactly the unpromoted commits.
+- **R13** is tracked as #1814.
+- Sanity checks: `operator-runbook.md` -> Stage: Release, and on #1806.

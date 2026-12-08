@@ -4,8 +4,8 @@ title: Roadmap
 audience: [dev]
 type: doc
 status: approved
-version: "1.206.0"
-updated: 2026-12-07
+version: "1.207.0"
+updated: 2026-12-08
 visibility: internal
 summary: Master backlog and phase sequencing (M0, P0-P12, including the inserted P2.5, P2.6 and P8.5) for the Aheed Online Store, plus the running change log of roadmap revisions and phase closures. P8 is historical; launch work is P9, post-launch P10, onboarding P11, Merqify move P12.
 tags: [roadmap, phases, backlog]
@@ -1537,3 +1537,4 @@ is unrelated guest-cart retention, and no correctly-numbered issue for this exis
 | 2026-12-07 | **Promotion `staging -> main`** (PR #1805, merge `d140561`) carried `#1445`, `#1495` and `#1769` (`specs/2026-11-27-storefront-security/`). **Never deployed:** run 47730477534 waited at `release-approval` and was rejected once `#1808` superseded it. | Production promotion |
 | 2026-12-07 | **Rate-limit refusal message (`#1808`), merged to staging** (PR #1809, squash `3d0bee5`; `specs/2026-12-07-rate-limit-message/`): a refused sign-in now says "Too many attempts. Please wait a minute and try again." with `Retry-After: 60`, instead of the sign-in form's "Check your email and password" fallback. Found while writing the first structured release notes (`#1807`). | Staging merges |
 | 2026-12-07 | **Promotion `staging -> main`** (PR #1810, merge `0038093`) carried `#1808` (`specs/2026-12-07-rate-limit-message/`) and, first in production, PR #1805's `#1769` (`specs/2026-11-27-storefront-security/`), `#1445` and `#1495`. First release with structured release notes and owner staging sign-off (`#1807`). No migrations; owner approved run 47807021768; `deploy` and `deploy-afc` green; `/api/health` `0038093` with `db.ok` on aheed.merqify.com, srimart.merqify.com and www.aheedfoodcentre.co.uk; no report-only header on production; wrong-password refusal normal; Google sign-in starts. Closed `#1769` and `#1808`. | Production promotion |
+| 2026-12-08 | **Structured release notes and gate 5, "Human validation before release" (`#1806`), merged to staging** (PR #1812, squash `7514d229`; `specs/2026-12-07-release-notes/`). Every `staging -> main` promotion now needs a finished `releases/*.md` and a release issue, and the owner approves the production run with that issue linked. `npm run release:notes` drafts the file, `-- --check` refuses an unfinished one, and `-- --issue` prints the issue body. The Gate 5 step in `gates.yml` runs on PRs into `main`. `sdd:audit` and `sdd:preclear` enforce it from `GATE5_FROM` = 2026-12-08. Validation (not independent) found that Gate 4's `--depth=1` fetch made the CI clone shallow and would have failed every promotion; fixed before merge. Gate 5 proven live on throwaway PR #1813 (closed unmerged): it failed, naming exactly the 2 unpromoted commits. `deploy-staging` green; `/api/health` `7514d22` on all three staging hosts. R13 (copy to MerQify/standards) is `#1814`. | Staging merges |
