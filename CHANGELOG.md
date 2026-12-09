@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 9 Dec 2026 promotion** (`releases/2026-12-09-93f8950.md`, release
+  issue #1816). The first release drafted by `npm run release:notes` and the first promotion checked
+  by the Gate 5 CI step. It covers #1811, #1812 and #1815; nothing a customer, store or staff member
+  sees changes.
+
 - **Docs: gate 5 post-ship record (#1806).** Roadmap row for PR #1812. Release-tooling sanity checks
   and the shallow-clone trap in the operator runbook. Gate 5 noted in the model handoff. R13 split
   out as #1814.
