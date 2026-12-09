@@ -13,6 +13,7 @@
  */
 import { execFileSync } from "node:child_process";
 import matter from "gray-matter";
+import { GENERATED_ARTIFACTS } from "../kms/scripts/build-index";
 import {
   parseStagingChecks,
   sectionBody,
@@ -132,12 +133,18 @@ export function listRangeCommits(git: Git, from: string, to: string): ReleaseCom
 /**
  * A commit the release file cannot cite: the docs commit that adds the release file itself.
  * It touches `releases/` and nothing else except the `CHANGELOG.md` line Gate 4 demands of every
- * PR into `staging` (deviation from R9's "only `releases/`", recorded in the build notes).
+ * PR into `staging` (deviation from R9's "only `releases/`", recorded in the build notes), and
+ * the KMS-generated files: a release file carries front-matter, so `kms:check-generated` makes
+ * the same commit re-index it. Without them no release-file PR could pass both `quality / kms`
+ * and Gate 5 (#1816 RC-2).
  */
+const RELEASE_COMMIT_EXTRAS: readonly string[] = ["CHANGELOG.md", ...GENERATED_ARTIFACTS];
+
 export function isReleaseFileCommit(commit: Pick<ReleaseCommit, "files">): boolean {
   const touchesRelease = commit.files.some((f) => f.startsWith("releases/"));
   return (
-    touchesRelease && commit.files.every((f) => f.startsWith("releases/") || f === "CHANGELOG.md")
+    touchesRelease &&
+    commit.files.every((f) => f.startsWith("releases/") || RELEASE_COMMIT_EXTRAS.includes(f))
   );
 }
 

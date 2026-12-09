@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: Gate 5 exempts a release-file commit that re-indexes the KMS (#1816).** The commit adding
+  a release file must also update `ARTIFACT_INDEX.md` and the runbook's `docs.ts`
+  (`kms:check-generated`), but the omitted-commit exemption accepted only `releases/` and
+  `CHANGELOG.md`, so no release-file PR could pass both `quality / kms` and Gate 5. Found on the
+  first real promotion (#1818). The exemption now also accepts `GENERATED_ARTIFACTS`.
+
 - **Docs: release notes for the 9 Dec 2026 promotion** (`releases/2026-12-09-93f8950.md`, release
   issue #1816). The first release drafted by `npm run release:notes` and the first promotion checked
   by the Gate 5 CI step. It covers #1811, #1812 and #1815; nothing a customer, store or staff member

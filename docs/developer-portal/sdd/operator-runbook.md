@@ -876,8 +876,9 @@ Everything merged to `staging` since production's commit; each slice's `## Stagi
 - `-- --check <file>` exits 1 on a `TODO(release)`, a cited test path missing at `to`, an omitted
   commit, an empty `release-issue`, or a secret key followed by a value.
 - `gates.yml`'s Gate 5 step runs that check on PRs into `main` only, over
-  `origin/main..<PR head>`. The commit that adds the release file (touching only `releases/` and
-  `CHANGELOG.md`) is exempt from the omitted-commit rule.
+  `origin/main..<PR head>`. The commit that adds the release file (touching only `releases/`,
+  `CHANGELOG.md` and the two KMS-generated files `kms:check-generated` makes it re-index) is
+  exempt from the omitted-commit rule (#1816).
 - `sdd:audit` reports a promotion merged on or after `GATE5_FROM` that no `releases/*.md` names in
   `promotion`, with the same carry-forward rule as roadmap rows.
 
