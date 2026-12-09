@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: 9 Dec 2026 release notes cite the Gate 5 fix (#1816).** `releases/2026-12-09-93f8950.md`
+  now covers #1817 and #1819, records RC-2's fault and fix, and notes two smaller generator faults.
+
 - **Fix: Gate 5 exempts a release-file commit that re-indexes the KMS (#1816).** The commit adding
   a release file must also update `ARTIFACT_INDEX.md` and the runbook's `docs.ts`
   (`kms:check-generated`), but the omitted-commit exemption accepted only `releases/` and
