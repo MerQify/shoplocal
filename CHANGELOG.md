@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: local development moved to Merqify (#1340).** `env-setup.md` → "Dev database" now
+  records what was done: the Merqify Neon dev branch, `shoplocal-images-dev` filled by a
+  server-side copy of the staging bucket, an R2 account token limited to that bucket (never the
+  staging deploy token, which reaches the production buckets), local `VendorDomain` hosts instead
+  of a re-seed, and the checks, with a "Last run" line. No code change.
+
 - **Docs: 9 Dec 2026 release closed out (#1816).** Release file final (`promotion: 1818`,
   post-release checks); roadmap rows for #1817/#1819/#1820 and promotion #1818; handoff updated
   to production `7f1aa68`. The Release procedure now says to index a release file with

@@ -316,34 +316,62 @@ when you run it.
 
 ### Dev database
 
-Local development also leaves the old Neon account **and** the Nocaped dev bucket
-(`aheed-images-dev`, served at `images.dev.aheedfoodcentre.nocaped.com`).
-- **Create** a `dev` branch on the `Shoplocal Staging` Neon project (a branch, not a separate
-  project: one fewer compute to pay for, and resettable from staging), and a `shoplocal-images-dev`
-  R2 bucket in the Merqify account with custom domain `images-dev.merqify.com` and its own S3 API
-  token.
-- **Point both `.env` and `.dev.vars` at them:**
-  - `DATABASE_URL` (pooled) and `DIRECT_URL` (direct);
-  - the reference URLs from the shared reference project;
-  - `S3_*` for the new dev bucket, with `CDN_BASE_URL=https://images-dev.merqify.com`;
-  - in `.dev.vars`, the Merqify `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` for Workers AI;
-  - email keys: unchanged (in dev a missing key only skips sending); `#1217` replaces them.
+**Done 9 Dec 2026 (`#1340`).** Local development no longer uses the old Neon account or the
+Nocaped dev bucket (`aheed-images-dev`, `images.dev.aheedfoodcentre.nocaped.com`):
 
-  Keep `.env` comments on their own line (`CLAUDE.md`): today's `S3_BUCKET` and `CDN_BASE_URL`
-  lines carry trailing comments.
+| | Now |
+|---|---|
+| Database | a branch of the `Shoplocal Staging` Neon project (Merqify organisation), host `ep-withered-wildflower` |
+| Reference database | the shared reference project, `ep-flat-recipe` |
+| Images | R2 bucket `shoplocal-images-dev` (Merqify account), served at `https://images-dev.merqify.com` |
+| Storage key | an R2 **account** API token, **Object Read & Write**, limited to `shoplocal-images-dev`; kept in `secrets/merqify-dev.vars` (gitignored) |
 
-Then:
+How it was done, and how to redo it (e.g. after resetting the branch):
 
-```bash
-# per-variable check first (CLAUDE.md): nothing exported may override the files
-npx prisma migrate status          # the datasource line must name the NEW dev host
-npx prisma migrate deploy
-npm run db:seed                    # local stores, localhost hosts, hand-seeded catalogue
-npm run demo:accounts -- add       # local demo logins
-```
+1. **The branch is a copy of staging**, so it starts with staging's catalogue, demo logins and
+   image keys; no `npm run db:seed` and no `demo:accounts`. The seed would rewrite that copied data.
+2. **Fill the bucket from staging, not from the old dev bucket.** The copied rows point at staging's
+   image keys, so the objects must be staging's. `#1340` did a server-side S3 `CopyObject` of every
+   object from `shoplocal-images-staging` into `shoplocal-images-dev` (216 objects, 56.8 MB) with
+   the staging deploy token, used once and not stored locally.
+3. **Use a token that reaches the dev bucket only.** The staging deploy token
+   (`CLOUDFLARE_API_TOKEN` in `secrets/merqify-staging.vars`) can write **every** R2 bucket in the
+   account, including `shoplocal-images-production` and the Aheed cell's `afc-images-production`, so
+   it never goes in `.env` or `.dev.vars`. Use an account API token rather than a user token: it
+   survives a change of who runs the Cloudflare account. Check the permission is **Read & Write**:
+   the first token was created read-only, and only a real write showed it (`HEAD` returned
+   "credentials ACCEPTED", `PUT` returned `403 AccessDenied`).
+4. **Point both `.env` and `.dev.vars` at them:** `DATABASE_URL` (pooled) and `DIRECT_URL`
+   (direct); the reference URLs; `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
+   `S3_REGION` and `CDN_BASE_URL` copied from `secrets/merqify-dev.vars`; in `.dev.vars`, the
+   Merqify `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` for Workers AI. Email keys stay as they
+   are (in dev a missing key only skips sending; `#1217` replaces them). Comments go on their own
+   line (`CLAUDE.md`).
+5. **Migrate, then add the local hosts:**
 
-Dev is filled by the seed, not by `migrate-to-new-neon.ts`, whose hosts are the deployed
-`merqify.com` names. The seed writes the `localhost` hosts that `npm run preview` resolves.
+   ```bash
+   # per-variable check first (CLAUDE.md): nothing exported may override the files
+   env -u DIRECT_URL -u DATABASE_URL npx prisma migrate status   # datasource must name ep-withered-wildflower
+   env -u DIRECT_URL -u DATABASE_URL npx prisma migrate deploy   # the owner runs this one
+   ```
+
+   The copied `VendorDomain` rows name only the staging hosts, so `srimart.localhost:8787` falls
+   back to Aheed. Add `localhost:8787` (Aheed) and `srimart.localhost:8787` (SriMart) as
+   **non-canonical** `VendorDomain` rows, so the staging hosts stay each vendor's primary host.
+6. **Check:**
+   - `npx tsx scripts/verify-storage-credentials.ts`: the `dev` and `dev.vars` rows say ACCEPTED.
+     Its staging and production rows still read the old Nocaped `secrets/staging.vars` and
+     `secrets/production.vars` (`#1350`).
+   - A real `PUT`/`GET`/`DELETE` of a scratch object in `shoplocal-images-dev`, and `403` for the
+     same key against `shoplocal-images-staging`.
+   - Under `npm run preview`: `/api/health` reports `cdnBase` `https://images-dev.merqify.com`, and
+     both `curl -H "Host: localhost:8787"` and `curl -H "Host: srimart.localhost:8787"` against
+     `http://127.0.0.1:8787/` render their own store with images from `images-dev.merqify.com`
+     that return 200.
+
+   **Last run:** 9 Dec 2026, all passed (Aheed 44 images, SriMart 2).
+
+`migrate-to-new-neon.ts` does not fill dev: its hosts are the deployed `merqify.com` names.
 
 ### Production cut-over (owner approval at every step)
 
