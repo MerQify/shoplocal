@@ -46,8 +46,9 @@ import {
  * SAFETY. Hosts come from the two env files, never from the process environment, and are printed
  * with no password before anything is read. It refuses before any write when the two hosts are the
  * same, when the target already has a store other than the one every migration seeds (R8a-R8b),
- * or when the target is a host named in secrets/staging.vars or secrets/production.vars (the OLD
- * databases, which this only reads).
+ * or when the target is a protected host (scripts/lib/protected-hosts.ts). Since #1825 that list
+ * includes the live Merqify and AFC databases as well as the OLD ones this reads, so a re-run into a
+ * live database is refused; the one-off copy (#1341) is finished.
  *
  * THE TARGET IS A FRESHLY MIGRATED DATABASE, not an empty one: `prisma migrate deploy` inserts the
  * Aheed vendor (`SEEDED_VENDOR`). `--apply` deletes that one row, only once nothing references it,

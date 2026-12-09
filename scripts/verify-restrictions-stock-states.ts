@@ -1,8 +1,8 @@
 import "dotenv/config"; // load .env in THIS process, regardless of how it's launched
-import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon, PrismaNeonHttp } from "@prisma/adapter-neon";
 import { checkDestructiveTarget } from "@/lib/db-target-guard";
+import { protectedTargets } from "./lib/protected-hosts";
 import { CheckoutError, cancelUnpaidOrder, placeOrder } from "@/lib/repositories/orders";
 import { quickUpdateInventory, updateProductForVendor } from "@/lib/repositories/products";
 import {
@@ -41,21 +41,6 @@ delete process.env.STRIPE_SECRET_KEY;
 const LEAVE_STOREFRONT = process.argv.includes("--leave-storefront-fixtures");
 const RUN_STARTED = new Date();
 
-function readVar(path: string, key: string): string | undefined {
-  let contents: string;
-  try {
-    contents = readFileSync(path, "utf8");
-  } catch {
-    return undefined;
-  }
-  for (const line of contents.split(/\r?\n/)) {
-    // Tolerates BOTH `KEY="value"` and the spaced `KEY = value` form (#505).
-    const match = line.match(/^\s*([A-Z_]+)\s*=\s*"?([^"#]*)"?/);
-    if (match && match[1] === key) return match[2].trim();
-  }
-  return undefined;
-}
-
 let failures = 0;
 function check(id: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"} ${id}${detail ? ` — ${detail}` : ""}`);
@@ -75,18 +60,7 @@ interface FixtureSpec {
 
 async function main() {
   const targetUrl = process.env.DIRECT_URL;
-  const verdict = checkDestructiveTarget(targetUrl, [
-    { label: "the STAGING database", url: readVar("secrets/staging.vars", "DIRECT_URL") },
-    {
-      label: "the STAGING database (pooled)",
-      url: readVar("secrets/staging.vars", "DATABASE_URL"),
-    },
-    { label: "the PRODUCTION database", url: readVar("secrets/production.vars", "DIRECT_URL") },
-    {
-      label: "the PRODUCTION database (pooled)",
-      url: readVar("secrets/production.vars", "DATABASE_URL"),
-    },
-  ]);
+  const verdict = checkDestructiveTarget(targetUrl, protectedTargets());
   if (!verdict.allowed) {
     console.error(`REFUSED: ${verdict.reason}`);
     console.error("This script writes, so it only ever runs against the dev Neon branch.");

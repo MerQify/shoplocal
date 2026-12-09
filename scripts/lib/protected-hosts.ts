@@ -30,11 +30,25 @@ import { parseEnvFile } from "./env-file";
  * genuinely needs to write to staging or production is a script that should not import this module.
  */
 
-/** The files whose `DATABASE_URL`/`DIRECT_URL` hosts are off limits. */
-export const PROTECTED_VAR_FILES = ["secrets/staging.vars", "secrets/production.vars"];
+/**
+ * The files whose database hosts are off limits.
+ *
+ * #1825 — until 9 Dec 2026 this listed only `staging.vars` and `production.vars`. Since the Merqify
+ * move (#1341) those name the OLD Neon databases, so every guard here protected retired hosts while
+ * live staging, production and Aheed's cell were open. The live files come first; the old two stay
+ * while they exist (a missing file is skipped). Add a deployed environment's file here, nowhere else.
+ */
+export const PROTECTED_VAR_FILES = [
+  "secrets/merqify-staging.vars",
+  "secrets/merqify-production.vars",
+  "secrets/afc-staging.vars",
+  "secrets/afc-production.vars",
+  "secrets/staging.vars",
+  "secrets/production.vars",
+];
 
-/** The connection-string keys a protected host can be named by. */
-const HOST_KEYS = ["DATABASE_URL", "DIRECT_URL"];
+/** The connection-string keys a protected host can be named by. The AFC cell files use `AFC_*`. */
+export const HOST_KEYS = ["DATABASE_URL", "DIRECT_URL", "AFC_DATABASE_URL", "AFC_DIRECT_URL"];
 
 /**
  * Host only, lowercased, with Neon's `-pooler` suffix stripped so the pooled and direct URLs for
@@ -76,9 +90,10 @@ export function protectedHosts(): { hosts: Set<string>; readFiles: string[] } {
 }
 
 /**
- * Throw unless `connectionString` provably names a database that is NOT staging or production.
+ * Throw unless `connectionString` provably names a database that is NOT a deployed one (staging,
+ * production or an AFC cell).
  *
- * Three refusals, and the second is the one people get wrong: when neither protected var file can be
+ * Three refusals, and the second is the one people get wrong: when no protected var file can be
  * read, this cannot confirm the target is safe, so it refuses rather than assuming absence means a
  * dev database.
  *
@@ -101,7 +116,7 @@ export function assertNotDeployedDatabase(connectionString: string | undefined):
 
   if (readFiles.length === 0) {
     throw new Error(
-      `Neither ${PROTECTED_VAR_FILES.join(" nor ")} could be read, so this cannot confirm it is ` +
+      `None of ${PROTECTED_VAR_FILES.join(", ")} could be read, so this cannot confirm it is ` +
         "NOT pointed at a deployed database. It writes rows, so it refuses rather than guessing. " +
         "Restore those files and re-run.",
     );
@@ -109,10 +124,46 @@ export function assertNotDeployedDatabase(connectionString: string | undefined):
 
   if (host && hosts.has(host)) {
     throw new Error(
-      `REFUSING TO RUN: ${host} is a host named in ${readFiles.join(" / ")}, i.e. staging or ` +
-        "production. This path creates or modifies real rows and is only for a dev database.",
+      `REFUSING TO RUN: ${host} is a host named in ${readFiles.join(" / ")}, i.e. a deployed ` +
+        "database. This path creates or modifies real rows and is only for a dev database.",
     );
   }
 
   return { host, readFiles };
+}
+
+/**
+ * The forbidden list `checkDestructiveTarget` (lib/db-target-guard.ts) takes, built from the same
+ * files and keys as `assertNotDeployedDatabase` (#1825).
+ *
+ * The verify scripts used to write their own list naming `secrets/staging.vars` and
+ * `secrets/production.vars`, which went stale at the Merqify move. They also failed open: with no
+ * file readable every URL was `undefined` and the target was allowed. This throws instead.
+ */
+export function protectedTargets(): { label: string; url: string }[] {
+  const targets: { label: string; url: string }[] = [];
+  const readFiles: string[] = [];
+
+  for (const file of PROTECTED_VAR_FILES) {
+    let values: Record<string, string>;
+    try {
+      values = parseEnvFile(file);
+    } catch {
+      continue;
+    }
+    readFiles.push(file);
+    for (const key of HOST_KEYS) {
+      const url = values[key];
+      if (url) targets.push({ label: `${file} ${key}`, url });
+    }
+  }
+
+  if (readFiles.length === 0) {
+    throw new Error(
+      `None of ${PROTECTED_VAR_FILES.join(", ")} could be read, so this cannot confirm the ` +
+        "target is NOT a deployed database. Refusing rather than guessing.",
+    );
+  }
+
+  return targets;
 }

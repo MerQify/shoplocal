@@ -50,7 +50,7 @@ import { parse as parseDotenv } from "dotenv";
  * ## If it reports a rejection
  *
  * Mint a new R2 API token in the Cloudflare dashboard and update BOTH secret stores — all FOUR
- * files (`.env`, `.dev.vars`, `secrets/staging.vars`, `secrets/production.vars`) and the Worker
+ * files (`.env`, `.dev.vars`, `secrets/merqify-staging.vars`, `secrets/merqify-production.vars`) and the Worker
  * runtime secrets (`wrangler secret put S3_ACCESS_KEY --env <env>`, same for `S3_SECRET_KEY`) —
  * then redeploy. A file-only update leaves the deployed Workers on the old value; this is the same
  * two-store trap `CLAUDE.md` records for Neon password rotation.
@@ -83,8 +83,14 @@ const TARGETS: Target[] = [
   // the file that WINS under `npm run preview`. A rotation that updated `.env` and forgot this one
   // passed cleanly while local preview stayed broken.
   { label: "dev.vars", path: ".dev.vars" },
-  { label: "staging", path: "secrets/staging.vars", worker: "aheed-store-staging" },
-  { label: "production", path: "secrets/production.vars", worker: "aheed-store-production" },
+  // #1825 — the Merqify files. `secrets/staging.vars`/`production.vars` hold the old Nocaped
+  // buckets and reported a false REJECTED after the Merqify move. Worker names are unchanged.
+  { label: "staging", path: "secrets/merqify-staging.vars", worker: "aheed-store-staging" },
+  {
+    label: "production",
+    path: "secrets/merqify-production.vars",
+    worker: "aheed-store-production",
+  },
 ];
 
 /** A key no bucket holds. Deliberately fixed rather than random, so nothing is ever created. */
