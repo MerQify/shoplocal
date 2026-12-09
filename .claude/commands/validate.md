@@ -26,6 +26,9 @@ reads its own intent into the code and is the worst judge of whether it matches 
    use targeted `graft callers` when useful to check for call sites the validation rows may not
    cover — treat those as investigation targets to confirm against source and tests, never findings
    themselves.
+   **Fail the slice if `validation.md` has no `## Staging checks` section, or a step without an
+   `*Expected:*` result** (gate 5, `#1806`). Read them as the person who will run them on staging:
+   a step you could not follow without the code open is a failure too.
 5. UI changes: verify by inspecting rendered output (compiled CSS, rendered HTML, or a browser
    screenshot) — not from code review alone. DB-touching code: `npm run preview`, never
    `npm run dev` (see `CLAUDE.md`).

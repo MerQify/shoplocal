@@ -20,7 +20,12 @@ Follow the **Ship** stage of `specs/sdd-workflow.md` (read it if not already in 
    before merging**, even right after a related approval — one merge is not blanket permission for
    the next one.
 6. `staging → main` is its own deliberate promotion PR (title convention: "Promote X to
-   production"), opened only once staging's own PR is merged and its CI is green. It gets the same
+   production"), opened only once staging's own PR is merged and its CI is green, **and only after
+   the Release steps (gate 5, `specs/sdd-workflow.md` → Release)**: `npm run release:notes`, every
+   `TODO(release)` filled, the file merged to `staging` by a docs PR, the release issue opened from
+   `npm run release:notes -- --issue <file>` and its number in `release-issue`. `gates.yml` fails
+   the promotion PR otherwise. The owner runs the staging checks and approves the production run
+   with the release issue linked. It gets the same
    explicit-confirmation treatment before merging, since merging to `main` triggers a real
    production deploy. **If it closes more than one issue, repeat the keyword per issue, one per
    line** (`closes #93` newline `closes #96`, not `Closes #93, #96`) — GitHub only honours the

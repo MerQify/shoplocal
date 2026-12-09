@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.169.0"
-updated: 2026-11-15
+version: "1.170.0"
+updated: 2026-12-08
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -38,6 +38,16 @@ Build Notes across the pre-validation Clear. Remove or replace stale information
 reconciliation. If overall project state did not materially change, leave this file untouched.
 
 ## Last Verified
+
+- **2026-12-08: gate 5 is live on `staging` (`#1806`, PR #1812, `7514d229`).** From now on, every
+  `staging -> main` promotion fails `docs-gates` unless it carries a finished `releases/*.md`. That
+  file comes from `npm run release:notes`, has every `TODO(release)` filled and a `release-issue`
+  number, and reaches `staging` by a docs PR *before* the promotion PR opens. The owner runs the
+  staging checks recorded in the release issue and links that issue when approving
+  `production-release`. **This includes the 10 Dec Aheed launch promotion**, which also carries
+  `#1806`'s code. Procedure: `specs/sdd-workflow.md` → Release; troubleshooting:
+  `docs/developer-portal/sdd/operator-runbook.md` → Stage: Release. Production is on `0038093`
+  (7 Dec). Open follow-up: `#1814` (copy to MerQify/standards).
 
 - **2026-11-21: go-live push. Everything on `staging` is in production (PR #1704, `7e66bfbd`).**
   - **Promoted:** `#1690`/`#1691`/`#1693` (checkout/cancellation, migration

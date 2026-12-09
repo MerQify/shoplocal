@@ -4,10 +4,10 @@ title: SDD Workflow
 audience: [dev]
 type: doc
 status: approved
-version: "2.53.1"
-updated: 2026-10-31
+version: "2.54.0"
+updated: 2026-12-07
 visibility: internal
-summary: The SDD delivery loop — Orient, Propose, Spec, Build, Document (build notes), Clear, Validate, Fix, Ship, Document (final), Clear — with two context resets, plus the Discover, Learn and business case review stages that run at milestone close. Most stages are slash commands.
+summary: The SDD delivery loop — Orient, Propose, Spec, Build, Document (build notes), Clear, Validate, Fix, Ship, Release, Document (final), Clear — with two context resets, plus the Discover, Learn and business case review stages that run at milestone close. Most stages are slash commands.
 tags: [sdd, workflow, process, context]
 ---
 
@@ -15,8 +15,8 @@ tags: [sdd, workflow, process, context]
 
 The operational vocabulary for how work moves through this repo — one keyword per stage, most of
 them also available as a Claude Code slash command (`.claude/commands/<keyword>.md`) so the
-discipline is invoked directly rather than relied on from memory. `CLAUDE.md`'s **four SDD gates**
-(Propose, Spec, Validate, Changelog) are the non-negotiable core; the surrounding stages are the
+discipline is invoked directly rather than relied on from memory. `CLAUDE.md`'s **five SDD gates**
+(Propose, Spec, Validate, Changelog, Human validation before release) are the non-negotiable core; the surrounding stages are the
 connective tissue this repo's actual history shows are just as easy to get wrong. Where this doc and
 a command file disagree, this file governs — commands are regenerated to match, not the reverse
 (same relationship `design-system.md` has to `tokens.css`).
@@ -31,6 +31,8 @@ ORIENT → PROPOSE → SPEC → BUILD → DOCUMENT (build notes)
                                    VALIDATE ⇄ FIX
                                         ↓ (passes)
                                       SHIP
+                                        ↓
+                    RELEASE (gate 5: notes, staging checks, approval)
                                         ↓
                               DOCUMENT (final, incl. KMS)
                                         ↓
@@ -914,8 +916,9 @@ that failed, since a fix can break a row that previously passed.
 
 ## Ship
 
-Get validated work through the branch → PR → deploy chain deliberately. Not one of `CLAUDE.md`'s four
-named gates, but the part of this repo's actual history most prone to drift.
+Get validated work through the branch → PR → deploy chain deliberately. Not itself one of `CLAUDE.md`'s
+five named gates, but the part of this repo's actual history most prone to drift. The promotion half
+is governed by gate 5: follow **Release** below before opening a `staging` → `main` PR.
 
 - Branch off the freshly **fetched** base (`origin/staging`, not a stale local branch) for new work.
 - **A branch cut from the wrong base doesn't announce itself — `git log origin/staging..HEAD`
@@ -1102,6 +1105,57 @@ Then go straight to **Document (final)** — no model switch here. It runs on th
 session that just shipped.
 
 **A feature branch cut from `origin/staging` inherits `origin/staging` as its upstream** (#1077, 2026-10-13: `git branch -vv` showed `[origin/staging: ahead 6]`). A bare `git push` would have gone to `staging` itself, not the feature branch. Push with an explicit target and reset the upstream in one step: `git push -u origin HEAD:refs/heads/<branch>`. The `staging` ruleset would have refused it, but do not rely on that.
+
+## Release
+
+Gate 5, **human validation before release** (`#1806`, MerQify/standards#3). A `staging` → `main`
+promotion reaches production only with a release-notes file, staging checks run by a person with
+the results recorded in a release issue, and the owner's approval of the production run linking
+that issue. Green CI proves the code does what the tests say; it does not prove the release is
+ready for people. The pilot (`releases/2026-12-07-0038093.md`, release issue #1807) found a real
+fault while its steps were being written (#1808) that 7599 passing tests had not.
+
+The chain every release leaves behind: **requirement → issue → code → automated tests → staging
+checks → evidence → approval → production**. Each release file ends with that traceability table.
+
+**Where the checks come from.** Each slice writes its own `## Staging checks` in `validation.md`
+at `/build-notes`, while the work is fresh (template: `specs/templates/feature-spec/validation.md`).
+`/validate` fails a slice without them, and `npm run sdd:preclear` enforces it for slice folders
+dated on or after `GATE5_FROM` (`scripts/sdd-staging-checks.ts`). A release mostly collects them.
+
+**Order, every time:**
+
+1. **Generate the notes.** `npm run release:notes` reads the production commit from `/api/health`
+   on all three production hosts (it stops, printing every value, if they disagree; `--from <sha>`
+   overrides) and writes `releases/<YYYY-MM-DD>-<short-sha>.md` for the range up to
+   `origin/staging` (`--to <ref>` overrides). It lists every commit with its PR and issues, copies
+   each slice's requirements, staging checks and test links and the CHANGELOG lines added, and
+   flags migrations, `wrangler.toml` files, workflows, dependency changes and `lib/config`.
+2. **Finish them.** Fill every `TODO(release)`: why each change was made, regression risk, test
+   data, known issues, impact, the post-release checks and rollback. Name accounts by role and say
+   where the owner keeps the password; never write a secret value. Commit the file to `staging` by
+   a small docs PR (with its CHANGELOG line), **before** the promotion PR opens.
+3. **Open the release issue.** `npm run release:notes -- --issue <file>` prints the body (one box
+   per staging check, the post-release checks, an evidence table, the approval instruction); create
+   it with a visible `gh issue create`. Put its number in the file's `release-issue` front-matter.
+4. **A person runs the staging checks** on staging, the owner by default or whoever the owner names
+   in the issue. Each check is ticked with a comment: date, name, result, screenshot. A failure is
+   described, not ticked, and goes to **Fix** like any other.
+5. **Open the promotion PR** (`staging` → `main`). `gates.yml`'s Gate 5 step runs
+   `release:notes --check` on the release file changed in the PR, over `origin/main..<PR head>`: it
+   fails on any `TODO(release)`, a cited test path that does not exist, an omitted commit (the
+   commit that adds the release file itself is exempt), an empty `release-issue`, or a secret key
+   followed by a value. Fill the `promotion` front-matter once the PR number exists; a promotion
+   merged before that edit lands is a carry-forward for `sdd:audit`, like a roadmap row.
+6. **The owner merges** (`gh pr merge <N> --merge`) **and approves the production run**:
+   **Review deployments** → `production-release`, pasting the release issue's link in the comment.
+   That approval is the sign-off.
+7. **Post-release checks** from the file's section 10 are run and ticked in the issue (`/api/health`
+   reporting the merge commit on all three sites first).
+8. **Close the issue.** Then **Document (final)**.
+
+**Audit.** `npm run sdd:audit` reports a promotion merged on or after `GATE5_FROM` as a gap unless a
+`releases/*.md` names it in `promotion`.
 
 ## Document (final)
 

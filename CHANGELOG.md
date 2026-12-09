@@ -6,6 +6,41 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: 9 Dec 2026 release notes cite the Gate 5 fix (#1816).** `releases/2026-12-09-93f8950.md`
+  now covers #1817 and #1819, records RC-2's fault and fix, and notes two smaller generator faults.
+
+- **Fix: Gate 5 exempts a release-file commit that re-indexes the KMS (#1816).** The commit adding
+  a release file must also update `ARTIFACT_INDEX.md` and the runbook's `docs.ts`
+  (`kms:check-generated`), but the omitted-commit exemption accepted only `releases/` and
+  `CHANGELOG.md`, so no release-file PR could pass both `quality / kms` and Gate 5. Found on the
+  first real promotion (#1818). The exemption now also accepts `GENERATED_ARTIFACTS`.
+
+- **Docs: release notes for the 9 Dec 2026 promotion** (`releases/2026-12-09-93f8950.md`, release
+  issue #1816). The first release drafted by `npm run release:notes` and the first promotion checked
+  by the Gate 5 CI step. It covers #1811, #1812 and #1815; nothing a customer, store or staff member
+  sees changes.
+
+- **Docs: gate 5 post-ship record (#1806).** Roadmap row for PR #1812. Release-tooling sanity checks
+  and the shallow-clone trap in the operator runbook. Gate 5 noted in the model handoff. R13 split
+  out as #1814.
+
+- **Human validation before release: gate 5, release notes and staging checks (#1806).** Every
+  `staging` → `main` promotion now needs a `releases/*.md` file, staging checks run by a person and
+  recorded in a release issue, and the owner's approval of the production run linking that issue.
+  `npm run release:notes` drafts the file from production's `/api/health` commit to
+  `origin/staging` (commits, PRs, issues, each slice's requirements, staging checks and tests,
+  CHANGELOG lines, flagged migrations/workflows/`wrangler.toml`/dependencies/`lib/config`), marking
+  judgement sections `TODO(release)`; `-- --check` refuses an unfinished file and `-- --issue`
+  prints the release-issue body. `gates.yml` runs the check on PRs into `main` only (and Gate 4's
+  fetch no longer passes `--depth=1`, which made the clone shallow and broke the range); `sdd:audit`
+  reports a later promotion with no release file; `sdd:preclear` refuses a new slice without a
+  `## Staging checks` section. New templates (`specs/templates/release-notes.md`, Staging checks in
+  the validation template), a Release section in `specs/sdd-workflow.md`, the operator runbook and
+  the `/ship`, `/build-notes` and `/validate` commands. The hand-written pilot (#1807) is
+  `releases/2026-12-07-0038093.md`. `specs/2026-12-07-release-notes/`.
+
+- **Docs: roadmap rows for the 30 Nov to 7 Dec staging merges and promotions** (`#1796`, `#1801`, `#1445`, `#1495`, `#1769`, `#1808`; PRs #1798, #1803, #1805, #1810), so `sdd:audit` cites every slice and promotion.
+
 - **A rate-limited sign-in now says to wait, not that the password is wrong (#1808).** The shared
   refusal for the sign-in limit (#1769) carried no `message`, so every auth form showed its own
   fallback; the sign-in form's read "Check your email and password" even when the password was
