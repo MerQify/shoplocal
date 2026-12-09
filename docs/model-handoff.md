@@ -46,7 +46,7 @@ reconciliation. If overall project state did not materially change, leave this f
   links the issue when approving `production-release`. The first real run found and fixed a gate
   fault (#1819). The promotion PR body carries a plain-English stakeholder summary. Procedure:
   `specs/sdd-workflow.md` → Release. **Production is on `7f1aa68`** (9 Dec; release
-  `releases/2026-12-09-93f8950.md`). Open: `#1816` (RC-3 not recorded), `#1814` (copy to
+  `releases/2026-12-09-93f8950.md`). Open: `#1814` (copy to
   MerQify/standards), `#1821`/`#1822` (generator faults). The board is MerQify project **3**,
   not `sriahead` project 2.
 
