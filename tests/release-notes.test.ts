@@ -302,6 +302,28 @@ describe("checkReleaseFile", () => {
     expect(checkReleaseFile(git, complete("", sha.prod, releaseCommit))).toEqual([]);
   });
 
+  it("exempts the release commit that also re-indexes the KMS-generated files (#1816)", () => {
+    // `kms:check-generated` makes the commit adding a front-mattered release file update both
+    // generated artefacts, so the exemption must accept them (f76eb47c's exact file list).
+    const files = [
+      "ARTIFACT_INDEX.md",
+      "CHANGELOG.md",
+      "app/(admin)/staff/runbook/docs.ts",
+      "releases/2026-12-09-93f8950.md",
+    ];
+    expect(isReleaseFileCommit({ files })).toBe(true);
+    expect(isReleaseFileCommit({ files: ["ARTIFACT_INDEX.md", "CHANGELOG.md"] })).toBe(false);
+    expect(isReleaseFileCommit({ files: [...files, "app/(admin)/staff/runbook/page.tsx"] })).toBe(
+      false,
+    );
+
+    write("releases/2026-12-11-fixture.md", "notes\n");
+    write("ARTIFACT_INDEX.md", "# index\n");
+    write("app/(admin)/staff/runbook/docs.ts", "export const DOC_ARTICLES = [];\n");
+    const indexedCommit = commit("docs: release notes and index (#16)");
+    expect(checkReleaseFile(git, complete("", sha.prod, indexedCommit))).toEqual([]);
+  });
+
   it("uses --from/--to overrides in place of the front-matter range", () => {
     const text = complete("", "0000000", "0000000");
     expect(checkReleaseFile(git, text, { from: sha.prod, to: sha.infra })).toEqual([]);
