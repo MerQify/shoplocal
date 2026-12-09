@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: 9 Dec 2026 release closed out (#1816).** Release file final (`promotion: 1818`,
+  post-release checks); roadmap rows for #1817/#1819/#1820 and promotion #1818; handoff updated
+  to production `7f1aa68`. The Release procedure now says to index a release file with
+  `kms:build-index`, and that the owner merges a promotion from their own terminal, not a `!`
+  command in a Claude session.
+
 - **Docs: 9 Dec 2026 release notes cite the Gate 5 fix (#1816).** `releases/2026-12-09-93f8950.md`
   now covers #1817 and #1819, records RC-2's fault and fix, and notes two smaller generator faults.
 

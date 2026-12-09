@@ -1134,7 +1134,10 @@ dated on or after `GATE5_FROM` (`scripts/sdd-staging-checks.ts`). A release most
 2. **Finish them.** Fill every `TODO(release)`: why each change was made, regression risk, test
    data, known issues, impact, the post-release checks and rollback. Name accounts by role and say
    where the owner keeps the password; never write a secret value. Commit the file to `staging` by
-   a small docs PR (with its CHANGELOG line), **before** the promotion PR opens.
+   a small docs PR (with its CHANGELOG line), **before** the promotion PR opens. Run
+   `npm run kms:build-index` and commit `ARTIFACT_INDEX.md` and the runbook `docs.ts` with it:
+   `quality / kms` rejects a new release file that is not indexed, and `kms:validate` /
+   `kms:coverage` alone do not catch that (`#1816`). Gate 5 exempts that commit.
 3. **Open the release issue.** `npm run release:notes -- --issue <file>` prints the body (one box
    per staging check, the post-release checks, an evidence table, the approval instruction); create
    it with a visible `gh issue create`. Put its number in the file's `release-issue` front-matter.
@@ -1147,7 +1150,10 @@ dated on or after `GATE5_FROM` (`scripts/sdd-staging-checks.ts`). A release most
    commit that adds the release file itself is exempt), an empty `release-issue`, or a secret key
    followed by a value. Fill the `promotion` front-matter once the PR number exists; a promotion
    merged before that edit lands is a carry-forward for `sdd:audit`, like a roadmap row.
-6. **The owner merges** (`gh pr merge <N> --merge`) **and approves the production run**:
+6. **The owner merges** (`gh pr merge <N> --merge`) **and approves the production run**.
+   Merge from the owner's own terminal or browser (as `merqifyhub`), **not** as a `!` command in a
+   Claude session: that runs as `merqify-ai`, and GitHub then records the AI account as having
+   merged a production promotion (#1818). To approve:
    **Review deployments** → `production-release`, pasting the release issue's link in the comment.
    That approval is the sign-off.
 7. **Post-release checks** from the file's section 10 are run and ticked in the issue (`/api/health`

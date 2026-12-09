@@ -39,15 +39,16 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
-- **2026-12-08: gate 5 is live on `staging` (`#1806`, PR #1812, `7514d229`).** From now on, every
-  `staging -> main` promotion fails `docs-gates` unless it carries a finished `releases/*.md`. That
-  file comes from `npm run release:notes`, has every `TODO(release)` filled and a `release-issue`
-  number, and reaches `staging` by a docs PR *before* the promotion PR opens. The owner runs the
-  staging checks recorded in the release issue and links that issue when approving
-  `production-release`. **This includes the 10 Dec Aheed launch promotion**, which also carries
-  `#1806`'s code. Procedure: `specs/sdd-workflow.md` → Release; troubleshooting:
-  `docs/developer-portal/sdd/operator-runbook.md` → Stage: Release. Production is on `0038093`
-  (7 Dec). Open follow-up: `#1814` (copy to MerQify/standards).
+- **2026-12-09: gate 5 is in production (`#1806`; promotion PR #1818, `7f1aa68`).** Every
+  `staging -> main` promotion fails `docs-gates` unless it carries a finished `releases/*.md`
+  (from `npm run release:notes`, indexed by `kms:build-index`, merged to `staging` by a docs PR
+  *before* the promotion PR opens) with a release issue. The owner runs the staging checks and
+  links the issue when approving `production-release`. The first real run found and fixed a gate
+  fault (#1819). The promotion PR body carries a plain-English stakeholder summary. Procedure:
+  `specs/sdd-workflow.md` → Release. **Production is on `7f1aa68`** (9 Dec; release
+  `releases/2026-12-09-93f8950.md`). Open: `#1816` (RC-3 not recorded), `#1814` (copy to
+  MerQify/standards), `#1821`/`#1822` (generator faults). The board is MerQify project **3**,
+  not `sriahead` project 2.
 
 - **2026-11-21: go-live push. Everything on `staging` is in production (PR #1704, `7e66bfbd`).**
   - **Promoted:** `#1690`/`#1691`/`#1693` (checkout/cancellation, migration
