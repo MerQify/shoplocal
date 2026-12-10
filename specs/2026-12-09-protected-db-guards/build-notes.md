@@ -67,3 +67,34 @@ None.
   deployed database`, exit 2, no query.
 - `verify-storage-credentials.ts`: staging `shoplocal-images-staging` and production
   `shoplocal-images-production` both "credentials ACCEPTED"; both Workers IN SYNC.
+
+## Validation run 1 (2026-12-10): PASSED, two rows partly unverified
+
+**Not independent:** run in the same session that built the slice, on Opus, at the owner's
+request (no `/clear`, no model switch).
+
+- **R1-R6:** `tests/protected-hosts.test.ts` read against each row; every assertion validation.md
+  names is present. Full `npx vitest run --maxWorkers=4`: 543 files / 7664 passed, 1 skipped. A
+  first run on a loaded machine (810 s) reported 1 failed test, but its name was lost to a `tail`
+  pipe. The rerun was green, so it is recorded as the known load flake, not proven to be one.
+- **R7:** `secrets/` appears only in the header comment; imports `./lib/protected-hosts`.
+- **R8:** no `ep-…` endpoint in either script; both call `assertNotDeployedDatabase` before
+  connecting. The integration half was **not run in Validate**. Auto mode refused to point the
+  script at a live connection string. Build ran it against Merqify staging (exit 2,
+  `REFUSING TO RUN`), and the real-file check below proves the same refusal in-process. The script
+  reads `DATABASE_URL`, not the `DIRECT_URL` the R8 row names (spec wording).
+- **R9:** dev, dev.vars, staging (`shoplocal-images-staging`) and production
+  (`shoplocal-images-production`) all `credentials ACCEPTED`; both Workers IN SYNC.
+- **R10:** headers of `protected-hosts.ts`, `db-target-guard.ts` and `migrate-to-new-neon.ts`
+  read. The one "`staging.vars` and `production.vars`" left is the dated history line in
+  `PROTECTED_VAR_FILES`'s comment.
+- **R11:** `lint`, `tsc --noEmit`, `format:check` exit 0; vitest as above. `npm run build` exit 0
+  (postbuild: 193 client files parse on Safari 15.4). `kms:validate`, `kms:check-generated`,
+  `sdd:preclear` exit 0.
+- **Real-file check (main checkout's `secrets/`):** REFUSED in direct and pooled form under every
+  key present: `ep-damp-snow` (merqify-staging), `ep-dry-mouse` (merqify-production),
+  `ep-shiny-thunder` (afc-staging, `AFC_*`), `ep-weathered-leaf` (afc-production, `AFC_*`).
+  `.env`'s `ep-withered-wildflower` ALLOWED. `protectedTargets()` 12 entries.
+- **Unverified:** the `kms/site-internal` Next build CLAUDE.md asks for after a `specs/` edit. It
+  was stopped for low memory at Build and has not been rerun.
+- **SC-1:** runs after the `staging` merge.
