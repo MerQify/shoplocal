@@ -79,10 +79,11 @@ request (no `/clear`, no model switch).
   pipe. The rerun was green, so it is recorded as the known load flake, not proven to be one.
 - **R7:** `secrets/` appears only in the header comment; imports `./lib/protected-hosts`.
 - **R8:** no `ep-…` endpoint in either script; both call `assertNotDeployedDatabase` before
-  connecting. The integration half was **not run in Validate**. Auto mode refused to point the
-  script at a live connection string. Build ran it against Merqify staging (exit 2,
-  `REFUSING TO RUN`), and the real-file check below proves the same refusal in-process. The script
-  reads `DATABASE_URL`, not the `DIRECT_URL` the R8 row names (spec wording).
+  connecting. Auto mode refused to run the integration half from this session, so the owner ran
+  it: `verify-delivery-areas.ts` with `DATABASE_URL` from `secrets/merqify-staging.vars` printed
+  `REFUSING TO RUN: ep-damp-snow… i.e. a deployed database` and exited 2, with no query. The
+  script reads `DATABASE_URL`, not the `DIRECT_URL` the R8 row names (spec wording). The refusal
+  lists every file read rather than the one that matched; that wording predates this slice.
 - **R9:** dev, dev.vars, staging (`shoplocal-images-staging`) and production
   (`shoplocal-images-production`) all `credentials ACCEPTED`; both Workers IN SYNC.
 - **R10:** headers of `protected-hosts.ts`, `db-target-guard.ts` and `migrate-to-new-neon.ts`
