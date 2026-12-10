@@ -13,7 +13,7 @@ every branch merges.
   AFC env files (including the `AFC_*` keys), the nine `checkDestructiveTarget` callers use its new
   `protectedTargets()` (which refuses when no file is readable), and two dev-only scripts drop their
   stale `ep-dry-morning` allow-list. `verify-storage-credentials.ts` checks the Merqify buckets.
-  Local scripts only; nothing deploys.
+  Local scripts only; nothing deploys. After the staging merge: roadmap row and a handoff note.
 
 - **Docs: local development moved to Merqify (#1340).** `env-setup.md` → "Dev database" now
   records what was done: the Merqify Neon dev branch, `shoplocal-images-dev` filled by a
