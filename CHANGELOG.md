@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 10 Dec 2026 promotion** (`releases/2026-12-10-d5378d5.md`, release
+  issue #1828). It covers #1823, #1824, #1826 and #1827: the #1825 script write guards and
+  documentation. Nothing a customer, store or staff member sees changes.
+
 - **Fix: script write guards protect the live databases again (#1825).** Since the Merqify move,
   the "never write to a deployed database" guards read only `secrets/staging.vars` and
   `secrets/production.vars`, which name the retired Neon databases, so live staging, production
