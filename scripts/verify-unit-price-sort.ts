@@ -10,45 +10,19 @@
  * (20260907184752_p9_3_unit_pricing) with no DROP INDEX — CLAUDE.md's GAP-011 trap.
  *
  * Same guard and cleanup posture as scripts/verify-repository-injection.ts: refuses to run
- * against a host named in secrets/staging.vars or secrets/production.vars, writes only
+ * against a deployed database (scripts/lib/protected-hosts.ts, #1825), writes only
  * `__verify-`-prefixed rows, and deletes every one of them before exiting. The client is built
  * from the BARE `@prisma/client` specifier (real Node), not `lib/db.ts`'s `/wasm` build, for the
  * same reason verify-repository-injection.ts's header explains.
  */
 
 import "dotenv/config";
-import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { createProductForVendor, listProductsByUnitPrice } from "@/lib/repositories/products";
+import { assertNotDeployedDatabase } from "./lib/protected-hosts";
 
 const STAMP = Date.now();
-
-function normalizeHost(url: string): string | null {
-  const match = /@([^:/?]+)/.exec(url);
-  if (!match) return null;
-  return match[1].toLowerCase().replace(/-pooler\./, ".");
-}
-
-function protectedHosts(): { hosts: Set<string>; readFiles: string[] } {
-  const hosts = new Set<string>();
-  const readFiles: string[] = [];
-  for (const file of ["secrets/staging.vars", "secrets/production.vars"]) {
-    let contents: string;
-    try {
-      contents = readFileSync(file, "utf8");
-    } catch {
-      continue;
-    }
-    readFiles.push(file);
-    for (const line of contents.split(/\r?\n/)) {
-      const m = /^\s*(?:DATABASE_URL|DIRECT_URL)\s*=\s*"?([^"\s]+)"?/.exec(line);
-      const host = m && normalizeHost(m[1]);
-      if (host) hosts.add(host);
-    }
-  }
-  return { hosts, readFiles };
-}
 
 async function main() {
   const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
@@ -56,24 +30,11 @@ async function main() {
     throw new Error("DIRECT_URL/DATABASE_URL is empty — check .env is present and loading.");
   }
 
-  const host = normalizeHost(connectionString);
+  // #1825 — this file carried its own copy of the protected-host list, naming only the two old
+  // env files. It now uses the shared guard, which refuses every deployed database.
+  const { host, readFiles } = assertNotDeployedDatabase(connectionString);
   console.log("database:", host ?? "(unparseable)", "\n");
-
-  const { hosts, readFiles } = protectedHosts();
-  if (readFiles.length === 0) {
-    throw new Error(
-      "Neither secrets/staging.vars nor secrets/production.vars could be read, so this " +
-        "script cannot confirm it is NOT pointed at a deployed database. It writes rows, " +
-        "so it refuses rather than guessing. Restore those files and re-run.",
-    );
-  }
-  if (host && hosts.has(host)) {
-    throw new Error(
-      `REFUSING TO RUN: ${host} is a host named in ${readFiles.join(" / ")}, i.e. staging or ` +
-        `production. This script creates and deletes real rows and is only for a dev database.`,
-    );
-  }
-  console.log(`host is not staging/production (checked against ${readFiles.join(", ")})\n`);
+  console.log(`host is not a deployed database (checked against ${readFiles.join(", ")})\n`);
 
   const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
   const createdIds: string[] = [];

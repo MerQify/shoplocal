@@ -1,8 +1,8 @@
 import "dotenv/config"; // load .env in THIS process, regardless of how it's launched
-import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon, PrismaNeonHttp } from "@prisma/adapter-neon";
 import { checkDestructiveTarget } from "@/lib/db-target-guard";
+import { protectedTargets } from "../../scripts/lib/protected-hosts";
 import {
   createShoppingList,
   deleteShoppingList,
@@ -40,21 +40,6 @@ import { parseList } from "@/lib/shopping-list";
  *   npx tsx specs/2026-09-18-p116-saved-shopping-lists/verify-saved-lists.ts --prove-http
  */
 
-/** Read a connection string out of a gitignored secrets file without importing it. */
-function readVar(path: string, key: string): string | undefined {
-  let contents: string;
-  try {
-    contents = readFileSync(path, "utf8");
-  } catch {
-    return undefined; // absent in CI; the guard treats that as "no constraint from this file"
-  }
-  for (const line of contents.split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Z_]+)\s*=\s*"?([^"#]*)"?/);
-    if (match && match[1] === key) return match[2].trim();
-  }
-  return undefined;
-}
-
 const TAG = "P116VERIFY";
 let failures = 0;
 
@@ -77,18 +62,7 @@ async function main() {
         : "once";
 
   const targetUrl = process.env.DIRECT_URL;
-  const verdict = checkDestructiveTarget(targetUrl, [
-    { label: "the STAGING database", url: readVar("secrets/staging.vars", "DIRECT_URL") },
-    {
-      label: "the STAGING database (pooled)",
-      url: readVar("secrets/staging.vars", "DATABASE_URL"),
-    },
-    { label: "the PRODUCTION database", url: readVar("secrets/production.vars", "DIRECT_URL") },
-    {
-      label: "the PRODUCTION database (pooled)",
-      url: readVar("secrets/production.vars", "DATABASE_URL"),
-    },
-  ]);
+  const verdict = checkDestructiveTarget(targetUrl, protectedTargets());
   if (!verdict.allowed) {
     console.error(`REFUSED: ${verdict.reason}`);
     process.exit(1);

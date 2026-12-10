@@ -25,8 +25,7 @@
 import "dotenv/config";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeonHttp } from "@prisma/adapter-neon";
-
-const DEV_ENDPOINT = "ep-dry-morning-zab7dx08";
+import { assertNotDeployedDatabase } from "./lib/protected-hosts";
 
 /**
  * Both vendor hosts under `npm run preview`. SriMart is reached at a PORT-CARRYING host, which is
@@ -84,10 +83,12 @@ async function fetchText(
 
 async function main(): Promise<void> {
   const databaseUrl = process.env.DATABASE_URL ?? "";
-  if (!databaseUrl.includes(DEV_ENDPOINT)) {
-    console.error(
-      `Refusing to run: DATABASE_URL does not point at the dev endpoint ${DEV_ENDPOINT}.`,
-    );
+  // #1825 — this accepted only the old dev endpoint, so it refused the real dev branch after #1340.
+  // Now it refuses any deployed database, like every other dev-only script.
+  try {
+    assertNotDeployedDatabase(databaseUrl);
+  } catch (error) {
+    console.error((error as Error).message);
     process.exit(2);
   }
 

@@ -435,9 +435,30 @@ owner's approval, one item at a time**. Until then they are the rollback.
 | Resend | The account, API key and any domain or sender on `aheedfoodcentre.nocaped.com` | Resend is retired: remove it once `#1217`'s Cloudflare Email Service adapter is live in both environments and the `RESEND_*` keys are gone. |
 | Cloudflare | The `nocaped.com` zone and domain registration | Owner decision. It also appears in `lib/running-costs.ts` as a running cost. |
 
-After the deletions, switch the local files over too: rename or replace `secrets/staging.vars` and
-`secrets/production.vars` with the Merqify values. `scripts/lib/protected-hosts.ts` reads exactly
-those two paths, so once they name the Merqify databases, those are the protected ones.
+The script write guards already protect the live databases (`#1825`).
+`scripts/lib/protected-hosts.ts` reads `secrets/merqify-staging.vars`,
+`secrets/merqify-production.vars`, `secrets/afc-staging.vars` and `secrets/afc-production.vars`,
+plus the old `secrets/staging.vars` and `secrets/production.vars` while they exist. A missing file
+is skipped, so deleting the old two leaves the live databases protected. A new deployed environment's
+file is added to `PROTECTED_VAR_FILES` there, and nowhere else: every guard reads that one list.
+
+**Checking the guards still protect the live databases (post-ship sanity check, `#1825`).** Run from
+the main checkout with the owner's `secrets/` present. Print endpoint names only.
+
+1. `npx vitest run tests/protected-hosts.test.ts tests/db-target-guard.test.ts`.
+   *Expected:* all pass.
+2. For each live file, call `assertNotDeployedDatabase` on its `DIRECT_URL`/`DATABASE_URL` (or the
+   `AFC_*` keys), in direct and `-pooler` form, from a short `npx tsx` script that never prints the
+   URL. *Expected:* every one throws `REFUSING TO RUN`; `.env`'s dev `DIRECT_URL` returns normally.
+3. Owner only: run `scripts/verify-delivery-areas.ts` with `DATABASE_URL` taken from
+   `secrets/merqify-staging.vars`. *Expected:* `REFUSING TO RUN … a deployed database`, exit 2, no
+   query. Auto mode will not run this one for the assistant.
+4. `npx tsx scripts/verify-storage-credentials.ts`. *Expected:* the staging and production rows name
+   `shoplocal-images-staging` / `shoplocal-images-production` and say `credentials ACCEPTED`.
+
+**Last run:** 10 Dec 2026 (Validate, branch `feature/1825-protected-db-guards`): all four passed.
+Refused `ep-damp-snow`, `ep-dry-mouse`, `ep-shiny-thunder` and `ep-weathered-leaf`; allowed dev
+`ep-withered-wildflower`.
 
 ## One Neon project per environment (isolation)
 

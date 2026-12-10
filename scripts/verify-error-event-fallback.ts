@@ -1,7 +1,7 @@
 import "dotenv/config"; // load .env in THIS process, regardless of how it's launched
 import { neon } from "@neondatabase/serverless";
 import { checkDestructiveTarget } from "@/lib/db-target-guard";
-import { parseEnvFile } from "./lib/env-file";
+import { protectedTargets } from "./lib/protected-hosts";
 import {
   ERROR_EVENT_INSERT_SQL,
   buildErrorEventInsertParams,
@@ -45,36 +45,10 @@ import {
 /** The marker this run's row carries, so a leak is findable and deletable. */
 const FIXTURE_PATH = `/__verify-error-event-fallback/${Date.now()}`;
 
-/**
- * Reads one key from a gitignored secrets file, tolerating its absence.
- *
- * Uses the shared `parseEnvFile` rather than a private reader: #645 records that
- * a fifth hand-rolled copy escaped #505's consolidation and that two scripts now
- * carry it, so adding a third would deepen a defect this repo has already filed.
- */
-function readSecret(path: string, key: string): string | undefined {
-  try {
-    return parseEnvFile(path)[key];
-  } catch {
-    return undefined; // absent in CI; the guard treats that as "no constraint from this file"
-  }
-}
-
 async function main() {
   const targetUrl = process.env.DATABASE_URL;
 
-  const verdict = checkDestructiveTarget(targetUrl, [
-    { label: "the STAGING database", url: readSecret("secrets/staging.vars", "DIRECT_URL") },
-    {
-      label: "the STAGING database (pooled)",
-      url: readSecret("secrets/staging.vars", "DATABASE_URL"),
-    },
-    { label: "the PRODUCTION database", url: readSecret("secrets/production.vars", "DIRECT_URL") },
-    {
-      label: "the PRODUCTION database (pooled)",
-      url: readSecret("secrets/production.vars", "DATABASE_URL"),
-    },
-  ]);
+  const verdict = checkDestructiveTarget(targetUrl, protectedTargets());
 
   if (!verdict.allowed) {
     console.error(`REFUSED: ${verdict.reason}`);

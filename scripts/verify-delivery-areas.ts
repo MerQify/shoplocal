@@ -26,8 +26,8 @@ import {
 } from "../lib/repositories/delivery-areas";
 import { recordDeliveryRefusal } from "../lib/repositories/delivery-refusals";
 import { resolveDeliveryRules } from "../lib/delivery-pricing";
+import { assertNotDeployedDatabase } from "./lib/protected-hosts";
 
-const DEV_ENDPOINT = "ep-dry-morning-zab7dx08";
 const AHEED_SLUG = "aheed-food-centre";
 const SRIMART_SLUG = "srimart";
 const RANGE = Array.from({ length: 10 }, (_, i) => `MK${i + 1}`);
@@ -49,8 +49,12 @@ function snapshot(rows: DeliveryAreaRow[]): string {
 
 async function main(): Promise<void> {
   const url = process.env.DATABASE_URL ?? "";
-  if (!url.includes(DEV_ENDPOINT)) {
-    console.error(`Refusing to run: DATABASE_URL is not the dev endpoint (${DEV_ENDPOINT}).`);
+  // #1825 — this accepted only the old dev endpoint, so it refused the real dev branch after #1340.
+  // Now it refuses any deployed database, like every other dev-only script.
+  try {
+    assertNotDeployedDatabase(url);
+  } catch (error) {
+    console.error((error as Error).message);
     process.exit(2);
   }
 

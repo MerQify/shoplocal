@@ -6,6 +6,15 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: script write guards protect the live databases again (#1825).** Since the Merqify move,
+  the "never write to a deployed database" guards read only `secrets/staging.vars` and
+  `secrets/production.vars`, which name the retired Neon databases, so live staging, production
+  and Aheed's cell were not refused. `scripts/lib/protected-hosts.ts` now lists the Merqify and
+  AFC env files (including the `AFC_*` keys), the nine `checkDestructiveTarget` callers use its new
+  `protectedTargets()` (which refuses when no file is readable), and two dev-only scripts drop their
+  stale `ep-dry-morning` allow-list. `verify-storage-credentials.ts` checks the Merqify buckets.
+  Local scripts only; nothing deploys.
+
 - **Docs: local development moved to Merqify (#1340).** `env-setup.md` → "Dev database" now
   records what was done: the Merqify Neon dev branch, `shoplocal-images-dev` filled by a
   server-side copy of the staging bucket, an R2 account token limited to that bucket (never the

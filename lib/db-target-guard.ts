@@ -41,9 +41,10 @@ export type TargetVerdict =
  * Decide whether `targetUrl` may be written to.
  *
  * `forbiddenUrls` are the connection strings this script must never touch —
- * in practice whatever `secrets/staging.vars` and `secrets/production.vars`
- * hold. An unparseable target is refused rather than allowed: a guard that
- * fails open is worse than none, because it reads as protection.
+ * in practice `protectedTargets()` from scripts/lib/protected-hosts.ts, which
+ * lists every deployed database's env file (#1825). An unparseable target is
+ * refused rather than allowed: a guard that fails open is worse than none,
+ * because it reads as protection.
  */
 export function checkDestructiveTarget(
   targetUrl: string | undefined,
