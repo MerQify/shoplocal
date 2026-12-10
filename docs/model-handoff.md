@@ -763,7 +763,9 @@ reconciliation. If overall project state did not materially change, leave this f
     now requires checking **one variable at a time** and never branching on `printenv`'s exit code.
     The guard shipped in `#490` (`scripts/lib/protected-hosts.ts`) refuses this host by name before
     any client is constructed, and was verified doing so against this exact exported value — so
-    bulk-write scripts are now covered even when the human check is misread.
+    bulk-write scripts are now covered even when the human check is misread. (After the Merqify
+    move it read only the old env files, so the live databases were unprotected until `#1825`,
+    10 Dec 2026; it now reads every deployed environment's `secrets/*.vars`.)
     **The production Neon password was disclosed in the 2026-10-20 session transcript** by a
     diagnostic that echoed the variable's value instead of masking it (the `#175` mistake, repeated).
     **Rotation is OUTSTANDING** and needs all three: the GitHub environment `DIRECT_URL`, the
