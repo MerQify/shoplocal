@@ -68,7 +68,7 @@ None.
 - `verify-storage-credentials.ts`: staging `shoplocal-images-staging` and production
   `shoplocal-images-production` both "credentials ACCEPTED"; both Workers IN SYNC.
 
-## Validation run 1 (2026-12-10): PASSED, two rows partly unverified
+## Validation run 1 (2026-12-10): PASSED, docs-site build unverified
 
 **Not independent:** run in the same session that built the slice, on Opus, at the owner's
 request (no `/clear`, no model switch).
