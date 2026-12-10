@@ -1,8 +1,8 @@
 import "dotenv/config"; // load .env in THIS process, regardless of how it's launched
-import { readFileSync } from "node:fs";
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { checkDestructiveTarget } from "@/lib/db-target-guard";
+import { protectedTargets } from "../../scripts/lib/protected-hosts";
 import { createAiMeter, startOfUtcDay } from "@/lib/ai-meter";
 import { WORKERS_AI_DAILY_ALLOWANCE_NEURONS } from "@/lib/ai-budget-message";
 import {
@@ -25,27 +25,14 @@ import {
  * left. The inserted rows are visible to dev's real AI features for the seconds the script runs.
  *
  * GUARDED. It writes, so it refuses to run against staging or production by comparing the target
- * endpoint with `secrets/staging.vars` and `secrets/production.vars` (lib/db-target-guard.ts).
+ * endpoint with every deployed database in `protectedTargets()` (scripts/lib/protected-hosts.ts,
+ * #1825) through lib/db-target-guard.ts.
  *
  *   npx tsx specs/2026-10-19-p1135-custom-notes-ai-allowance/verify-ai-plan-mode.ts
  */
 
 const MARKER_MODEL = "verify-1135-plan-mode";
 let failures = 0;
-
-function readVar(path: string, key: string): string | undefined {
-  let contents: string;
-  try {
-    contents = readFileSync(path, "utf8");
-  } catch {
-    return undefined;
-  }
-  for (const line of contents.split(/\r?\n/)) {
-    const match = line.match(/^\s*([A-Z_]+)\s*=\s*"?([^"#]*)"?/);
-    if (match && match[1] === key) return match[2].trim();
-  }
-  return undefined;
-}
 
 function check(label: string, ok: boolean, detail: string) {
   console.log(`${ok ? "  PASS" : "  FAIL"}  ${label}: ${detail}`);
@@ -54,18 +41,7 @@ function check(label: string, ok: boolean, detail: string) {
 
 async function main() {
   const targetUrl = process.env.DIRECT_URL;
-  const verdict = checkDestructiveTarget(targetUrl, [
-    { label: "the STAGING database", url: readVar("secrets/staging.vars", "DIRECT_URL") },
-    {
-      label: "the STAGING database (pooled)",
-      url: readVar("secrets/staging.vars", "DATABASE_URL"),
-    },
-    { label: "the PRODUCTION database", url: readVar("secrets/production.vars", "DIRECT_URL") },
-    {
-      label: "the PRODUCTION database (pooled)",
-      url: readVar("secrets/production.vars", "DATABASE_URL"),
-    },
-  ]);
+  const verdict = checkDestructiveTarget(targetUrl, protectedTargets());
   if (!verdict.allowed) {
     console.error(`REFUSED: ${verdict.reason}`);
     process.exit(1);

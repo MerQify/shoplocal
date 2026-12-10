@@ -6,6 +6,31 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 10 Dec 2026 promotion** (`releases/2026-12-10-d5378d5.md`, release
+  issue #1828). It covers #1823, #1824, #1826 and #1827: the #1825 script write guards and
+  documentation. Nothing a customer, store or staff member sees changes.
+
+- **Fix: script write guards protect the live databases again (#1825).** Since the Merqify move,
+  the "never write to a deployed database" guards read only `secrets/staging.vars` and
+  `secrets/production.vars`, which name the retired Neon databases, so live staging, production
+  and Aheed's cell were not refused. `scripts/lib/protected-hosts.ts` now lists the Merqify and
+  AFC env files (including the `AFC_*` keys), the nine `checkDestructiveTarget` callers use its new
+  `protectedTargets()` (which refuses when no file is readable), and two dev-only scripts drop their
+  stale `ep-dry-morning` allow-list. `verify-storage-credentials.ts` checks the Merqify buckets.
+  Local scripts only; nothing deploys. After the staging merge: roadmap row and a handoff note.
+
+- **Docs: local development moved to Merqify (#1340).** `env-setup.md` → "Dev database" now
+  records what was done: the Merqify Neon dev branch, `shoplocal-images-dev` filled by a
+  server-side copy of the staging bucket, an R2 account token limited to that bucket (never the
+  staging deploy token, which reaches the production buckets), local `VendorDomain` hosts instead
+  of a re-seed, and the checks, with a "Last run" line. No code change.
+
+- **Docs: 9 Dec 2026 release closed out (#1816).** Release file final (`promotion: 1818`,
+  post-release checks); roadmap rows for #1817/#1819/#1820 and promotion #1818; handoff updated
+  to production `7f1aa68`. The Release procedure now says to index a release file with
+  `kms:build-index`, and that the owner merges a promotion from their own terminal, not a `!`
+  command in a Claude session.
+
 - **Docs: 9 Dec 2026 release notes cite the Gate 5 fix (#1816).** `releases/2026-12-09-93f8950.md`
   now covers #1817 and #1819, records RC-2's fault and fix, and notes two smaller generator faults.
 

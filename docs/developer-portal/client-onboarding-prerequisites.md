@@ -181,7 +181,8 @@ and is kept apart on purpose: the two never share configuration.
 
 The commands run in this order. Each stops at the first failure. **Everything that writes runs against
 a dev database only**: the host guard (`scripts/lib/protected-hosts.ts`) refuses a host named in
-`secrets/staging.vars` or `secrets/production.vars`, has no override, and refuses to run at all if it
+any deployed environment's file (`secrets/merqify-*.vars`, `secrets/afc-*.vars`, and the old
+`secrets/staging.vars` and `secrets/production.vars`, `#1825`), has no override, and refuses to run at all if it
 cannot read them. The client's source file, the import profile and the vendor manifest live
 **outside the repository** (a git commit is permanent, and they are a client's commercial data);
 import reports are written to `.import-reports/`, which is gitignored.
