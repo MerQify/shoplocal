@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 11 Dec 2026 promotion** (`releases/2026-12-11-7338093.md`, release
+  issue #1833). It covers #1832, the #1831 offer-card fix.
+
 - **Fix: offer cards fit on phones, and cards in a row are the same height (#1831).** On the live
   site at phone width, the bundle card's "Buy this offer" button was squeezed beside the price to
   52px wide and three lines tall, and the card's edge clipped it. Cards in every horizontal row

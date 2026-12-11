@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-11T01:41:05.163Z` · commit `aa5b1042` · `430` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-11T02:01:16.967Z` · commit `73380937` · `431` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -54,6 +54,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Release 2026-12-07: sign-in protection and wait message, release gate, docs](releases/2026-12-07-0038093.md) | doc | 2026-12-07 | 2026-12-07 | approved | internal | The pilot release in the structured format (#1806), promoting staging 3d0bee5 as PR |
 | [Release 2026-12-09: release gate (gate 5) and roadmap docs](releases/2026-12-09-93f8950.md) | doc | 2026-12-09 | 2026-12-09 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 1929b45b to production (PR |
 | [Release 2026-12-10: live-database script guards and Merqify docs](releases/2026-12-10-d5378d5.md) | doc | 2026-12-10 | 2026-12-10 | approved | internal | Release notes, staging checks and sign-off record for promoting staging d5378d5e to production. Local script guards now protect the live Merqify and AFC databases (#1825), plus documentation; no change a customer, store or staff member can see. |
+| [Release 2026-12-11: offer cards fit on phones](releases/2026-12-11-7338093.md) | doc | 2026-12-11 | 2026-12-11 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 73380937 to production. Fixes the clipped Buy this offer button on phones and uneven card heights in every horizontal row (#1831). |
 | [M0 — Walking Skeleton (plan)](specs/2026-08-05-m0-walking-skeleton/plan.md) | spec | 1.0.0 | 2026-08-06 | approved | internal | Plan for the smallest possible end-to-end app (Next.js on Workers, Neon, CI/CD) proving the Cloudflare + Neon pipeline before any feature work begins. |
 | [P0 — Design-System Tokens (plan)](specs/2026-08-06-design-system/plan.md) | spec | 1.0.0 | 2026-08-06 | approved | internal | Plan for installing Tailwind CSS v4 and encoding the Aheed brand kit as design tokens, closing the last item deferred from P0's first slice. |
 | [Merqify KMS — Design (structure, deployment, schema)](specs/2026-08-06-kms/plan.md) | spec | 0.1.0 | 2026-11-02 | draft | internal | Folder structure, deployment plan, and front-matter schema for the Merqify knowledge system — phased to M0 reality, with a generated index and an internal/public publication split. |
