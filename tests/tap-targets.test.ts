@@ -24,6 +24,8 @@ const surfaces: Record<string, string[]> = {
   "components/ui/Pagination.tsx": ["pagination"],
   "components/cart/CartContents.tsx": ["cart-line-controls"],
   "components/layout/HorizontalScroller.tsx": ["scroller-arrow"],
+  // #1831 — the bundle card's "Buy this offer" button.
+  "components/bundle/BundleCard.tsx": ["bundle-card"],
   // #979 — the controls #964 left out.
   "components/layout/SearchSuggest.tsx": ["search"],
   "components/product/ProductFilterForm.tsx": ["filter-form"],

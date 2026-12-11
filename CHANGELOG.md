@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: offer cards fit on phones, and cards in a row are the same height (#1831).** On the live
+  site at phone width, the bundle card's "Buy this offer" button was squeezed beside the price to
+  52px wide and three lines tall, and the card's edge clipped it. Cards in every horizontal row
+  were each their own height (bundles 297-419px, New Arrivals 293-352px), on desktop too. The
+  card wrappers (`BundleCard`, `ProductCard`) no longer carry `h-full`, which had turned off the
+  row's stretch, so every card in a row is now as tall as the tallest. The bundle card stacks
+  its price above a full-width, one-line button that is 44px tall on phones
+  (`data-tap-surface="bundle-card"`). It shows the saving as a badge on the photo, in the product
+  card's style ("Save £2.00 (10%)"), and keeps "Save £X" under the price. The name and tagline are
+  clamped to two lines, and the count reads "4 items" for 4 × chicken instead of "1 item". No
+  pricing or basket change. `specs/2026-12-11-offer-card-layout/`.
+
 - **Docs: release notes for the 10 Dec 2026 promotion** (`releases/2026-12-10-d5378d5.md`, release
   issue #1828). It covers #1823, #1824, #1826 and #1827: the #1825 script write guards and
   documentation. Nothing a customer, store or staff member sees changes.
