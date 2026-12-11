@@ -426,6 +426,8 @@ compact desktop size from `lg`. Those controls are:
   46px wide, and a 44px offset overlapped them by 2px (measured at `#232`'s validation);
 - the in-cart `CartQuantityStepper`'s minus and plus;
 - the card's mobile Quick View button;
+- the bundle card's "Buy this offer" / "Add all" button (`#1831`), full width under the price,
+  `data-tap-surface="bundle-card"`;
 - the header's Shop, Shop List, Sign In and Account links.
 
 `#964` extended the rule to the rest of the storefront's tappable controls. Each area carries a
