@@ -11,6 +11,7 @@ import {
   type BundleItemInput,
 } from "@/lib/bundle-pricing";
 import { IconMedallion } from "@/components/icons/IconMedallion";
+import { savingLabel } from "@/lib/price-psychology";
 
 interface BundleCardProps {
   id: string;
@@ -57,6 +58,19 @@ interface BundleCardProps {
  * component bolted on beside it. The skewed element stays a `<div>`, not a `<Link>`: it holds the
  * add-to-basket form, and a form inside a link is invalid HTML. #1517 links the NAME to the bundle's
  * own page (`/bundles/<slug>`) instead.
+ *
+ * #1831 — NO `h-full` ON THE `<li>`. In `HorizontalScroller`'s flex track a percentage height turns
+ * off `align-items: stretch` and then resolves as `auto`, so every card was its own content height
+ * (297-418px in one live row). Left `auto`, the track stretches the `<li>` to the tallest card, a
+ * stretched flex item has a definite height, and `Card`'s own `h-full` fills it. `ProductCard`'s
+ * wrapper follows the same rule. In `ProductGrid` (CSS grid) items stretch by default.
+ *
+ * #1831 — THE PRICE AND THE BUTTON ARE STACKED. Side by side they shared ~132px at the phone card
+ * width (160px): the button was squeezed to 52px, wrapped to three lines and the card's
+ * `overflow-hidden` clipped it. Full width under the price, its label fits on one line, and it is
+ * 44px tall below `lg` like the product card's add control (`specs/design-system.md`, "Touch
+ * targets"). The saving leads, as a badge on the photo in the product card's markdown style and
+ * from the same `savingLabel`, and stays as text under the price so it is never image-only.
  */
 /** A bundle with no photo, or whose stored photo is missing (#655): the same box either way. */
 function NoBundleImage() {
@@ -82,9 +96,12 @@ export function BundleCard({
   const totalPence = bundleTotalPence(items);
   const regularPence = bundleRegularPence(items);
   const savingPence = bundleSavingPence(items);
+  const savingBadge = savingPence > 0 ? savingLabel(regularPence, totalPence) : null;
+  // #1831 — units, not distinct products: "4 × Medium Chicken" used to sit under "1 item".
+  const unitCount = available.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <li className="skew-card-wrap h-full">
+    <li className="skew-card-wrap">
       <Card variant="product">
         {/* Image container — matches ProductCard's aspect-4/3 + skew-card-inner
             counter-skew, so an imageless bundle's placeholder block sits at
@@ -103,11 +120,16 @@ export function BundleCard({
               <NoBundleImage />
             )}
           </div>
+          {savingBadge && (
+            <div className="skew-card-badge absolute right-2 bottom-2 rounded bg-danger px-1.5 py-0.5 text-[11px] font-bold text-white">
+              {savingBadge}
+            </div>
+          )}
         </div>
 
         <div className="skew-card-inner flex flex-1 flex-col gap-3 p-3.5">
           <div>
-            <h3 className="text-sm leading-tight font-semibold text-black/90">
+            <h3 className="line-clamp-2 text-sm leading-tight font-semibold text-black/90">
               {slug && linkToPage ? (
                 <Link href={`/bundles/${slug}`} className="hover:text-action hover:underline">
                   {name}
@@ -116,7 +138,7 @@ export function BundleCard({
                 name
               )}
             </h3>
-            {tagline && <p className="mt-0.5 text-xs text-black/60">{tagline}</p>}
+            {tagline && <p className="mt-0.5 line-clamp-2 text-xs text-black/60">{tagline}</p>}
           </div>
 
           {/* Constituents carry NO price of their own — see the note above on why
@@ -129,15 +151,15 @@ export function BundleCard({
             ))}
           </ul>
 
-          <div className="mt-auto flex items-center justify-between gap-2 border-t border-black/5 pt-2">
+          <div className="mt-auto flex flex-col gap-2 border-t border-black/5 pt-2">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-black/60">
-                {available.length} {available.length === 1 ? "item" : "items"}
+                {unitCount} {unitCount === 1 ? "item" : "items"}
               </p>
-              <p className="skew-card-price text-base font-bold text-primary">
+              <p className="skew-card-price flex flex-wrap items-baseline gap-x-1.5 text-base font-bold text-primary">
                 {formatPrice(totalPence)}
                 {savingPence > 0 ? (
-                  <span className="ml-1.5 text-xs font-normal text-black/60 line-through">
+                  <span className="text-xs font-normal text-black/60 line-through">
                     {formatPrice(regularPence)}
                   </span>
                 ) : null}
@@ -151,9 +173,10 @@ export function BundleCard({
               <input type="hidden" name="bundleId" value={id} />
               <button
                 type="submit"
-                className="rounded-xl bg-action px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+                data-tap-surface="bundle-card"
+                className="flex w-full min-h-tap lg:min-h-0 items-center justify-center whitespace-nowrap rounded-xl bg-action px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
               >
-                {savingPence > 0 ? "Buy this offer" : `Add all ${available.length} to basket`}
+                {savingPence > 0 ? "Buy this offer" : `Add all ${unitCount} to basket`}
               </button>
             </form>
           </div>

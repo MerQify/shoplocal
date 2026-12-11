@@ -107,8 +107,10 @@ export function ProductCard({
         }) ?? product.unitLabel)
       : product.unitLabel;
 
+  // #1831 — no `h-full` here: in a `HorizontalScroller` row it turns off the track's stretch, so
+  // cards were their own content height. See BundleCard.tsx's header.
   return (
-    <div className="skew-card-wrap h-full">
+    <div className="skew-card-wrap">
       <Card variant="product">
         {/* Top badges */}
         <div className="absolute top-2.5 left-2.5 z-10 flex flex-wrap gap-1">

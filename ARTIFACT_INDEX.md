@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-10T14:38:08.240Z` · commit `d5378d5e` · `429` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-11T01:39:58.354Z` · commit `31bd1692` · `430` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -412,6 +412,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Rate-limit refusal message](specs/2026-12-07-rate-limit-message/plan.md) | spec | 1.0.0 | 2026-12-07 | approved | internal | Give the shared authentication refusal a readable message and a Retry-After header. |
 | [Structured release notes and human validation before release (plan)](specs/2026-12-07-release-notes/plan.md) | spec | 1.0.0 | 2026-12-07 | approved | internal | A fifth gate and the tooling for it, so every promotion has structured release notes, human staging checks, recorded evidence and an approval. |
 | [Write guards protect the live databases, not the retired ones (plan)](specs/2026-12-09-protected-db-guards/plan.md) | spec | 1.0.0 | 2026-12-09 | approved | internal | Point every row-writing script's deployed-database guard at the Merqify and AFC env files, so live staging, production and Aheed's cell are refused again. |
+| [Offer cards: buttons never clipped, equal card heights in rows (plan)](specs/2026-12-11-offer-card-layout/plan.md) | spec | 1.0.0 | 2026-12-11 | approved | internal | Fix the live bundle card whose Buy this offer button is clipped at phone width, make cards in a horizontal row equal height, and present the offer's saving and quantity clearly. |
 | [System Architecture — Merqify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
