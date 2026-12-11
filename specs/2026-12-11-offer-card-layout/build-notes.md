@@ -35,7 +35,7 @@ box widths include the skew, so a 160px card measures about 172px.
   and activation on a shared database. R2 and R5 for bundles are measured on staging after the
   merge (validation.md says staging), before the promotion.
 
-## Decisions
+## Decisions taken during the build
 
 - **The fix goes on the wrappers, not on `HorizontalScroller`.** The track already says
   `items-stretch`. The children were opting out.
@@ -43,6 +43,11 @@ box widths include the skew, so a 160px card measures about 172px.
   the price keeps it readable without the image.
 - **"Add all N" now counts units.** It adds every unit, so "Add all 4" for four chickens is the
   accurate label. No test asserted the old count.
+
+## Deviations from the spec
+
+- None in the code. Validation of R2 and R5 for the bundle card moves to staging (as validation.md
+  already says), because the dev database has no bundles to render locally.
 
 ## Known-shaky areas
 
