@@ -28,3 +28,10 @@ checks below are still to run.
 2. Open https://srimart-staging.merqify.com/privacy.
    *Expected:* SriMart's own details, or no detail sentence where SriMart has none set. Aheed's
    details never appear.
+
+## Staging result
+
+Both checks passed on 12 Dec 2026 at `872be86` (PR #1846). staging.aheedfoodcentre.co.uk shows
+Aheed Food Centre's company number, registered office and email. srimart-staging.merqify.com shows
+SriMart with no detail sentences and the account-page route. aheed-staging.merqify.com shows its
+stored `[YOUR EMAIL]` placeholder; that is staging data, and no production store has one.
