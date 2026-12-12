@@ -15,6 +15,7 @@ import {
   FILTERS_COLLAPSED_KEY,
 } from "@/lib/storage-keys";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { PLATFORM_LEGAL_PROVIDER } from "@/lib/platform-defaults";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,21 @@ export default async function PrivacyPage() {
   // for consent. With marketing off, section 3 is exactly the pre-#1134 wording.
   const loyaltyEnabled = profile?.loyaltyEnabled ?? false;
   const marketingEnabled = profile?.marketingConsentEnabled ?? false;
+  // #1844 — the controller's details, the same fields the footer shows.
+  const contactEmail = profile?.contactEmail ?? null;
+  const companyNumber = profile?.companyNumber ?? null;
+  const storeAddress = profile?.location
+    ? [
+        profile.location.addressLine1,
+        profile.location.addressLine2,
+        profile.location.city,
+        profile.location.postcode,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : null;
+  const officeAddress = profile?.registeredOffice ?? storeAddress;
+  const officeLabel = profile?.registeredOffice ? "Registered office" : "Address";
 
   return (
     <PageContainer width="narrow" className="text-primary">
@@ -57,15 +73,38 @@ export default async function PrivacyPage() {
       <article className="prose prose-sm max-w-none space-y-6">
         <header className="border-b border-black/10 pb-4">
           <h1 className="text-2xl font-bold tracking-tight">{vendorName} — Privacy Policy</h1>
-          <p className="text-xs text-primary-muted mt-1">Last updated: August 18, 2026</p>
+          <p className="text-xs text-primary-muted mt-1">Last updated: 12 December 2026</p>
         </header>
 
+        {/* #1844 R1–R3 — the controller's identity and contact, every detail from vendor data. A
+            field that is not set hides its sentence; no vendor's details are written here. */}
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold text-primary">1. UK GDPR Compliance</h2>
+          <h2 className="text-lg font-semibold text-primary">
+            1. Who We Are and How to Contact Us
+          </h2>
           <p className="text-sm text-primary-muted leading-relaxed">
             {vendorName} is committed to protecting your personal data in accordance with the UK
             General Data Protection Regulation (UK GDPR) and the Privacy and Electronic
             Communications Regulations (PECR).
+          </p>
+          <p className="text-sm text-primary-muted leading-relaxed">
+            {vendorName} is the controller of the personal data collected through this website: it
+            decides how your data is used and is responsible for it.
+            {companyNumber ? ` Company number ${companyNumber}.` : ""}
+            {officeAddress ? ` ${officeLabel}: ${officeAddress}.` : ""}
+          </p>
+          {contactEmail && (
+            <p className="text-sm text-primary-muted leading-relaxed">
+              For any question about your personal data, or to exercise your rights, email{" "}
+              <a href={`mailto:${contactEmail}`} className="font-medium underline">
+                {contactEmail}
+              </a>
+              .
+            </p>
+          )}
+          <p className="text-sm text-primary-muted leading-relaxed">
+            This website runs on ordering software provided by {PLATFORM_LEGAL_PROVIDER}, which
+            processes your data on behalf of {vendorName} and only on its instructions.
           </p>
         </section>
 
@@ -113,6 +152,20 @@ export default async function PrivacyPage() {
               {ORDER_UPDATES_TO_STAFF}
             </p>
           )}
+          {/* #1844 R4 — a lawful basis for every use above and in section 5. */}
+          <p className="text-sm text-primary-muted leading-relaxed">
+            <strong>Why we are allowed to use it.</strong> We use your details to take, pay for,
+            deliver and manage your orders and your account because we need them to carry out our
+            contract with you. We keep records of sales because the law requires it. We keep the
+            short records described in section 5 (searches, help-assistant topics and records that
+            protect the shop from abuse), and tell the store&apos;s staff about orders, because we
+            have a legitimate interest in running a secure, reliable shop; these records are not
+            linked to your name. We use{" "}
+            {marketingEnabled
+              ? "your details for marketing, and the optional referral cookie, "
+              : "the optional referral cookie "}
+            only with your consent, which you can withdraw at any time.
+          </p>
         </section>
 
         {/* #1055 — the footer's "Cookies" link lands here. */}
@@ -311,6 +364,85 @@ export default async function PrivacyPage() {
             account you hold with another store on this platform. Payments are processed by Stripe,
             which keeps its own transaction records under its own privacy policy; erasing your data
             here does not remove them.
+          </p>
+          {/* #1844 R5 — the rights the self-service tools do not cover, and how to use them. */}
+          <p className="text-sm text-primary-muted leading-relaxed">
+            <strong>Your other rights.</strong> You can also ask us to restrict how we use your
+            data, object to our using it on the basis of our legitimate interests, receive the data
+            you gave us in a portable format, and withdraw any consent you gave. To make any of
+            these requests{" "}
+            {contactEmail ? (
+              <>
+                email{" "}
+                <a href={`mailto:${contactEmail}`} className="font-medium underline">
+                  {contactEmail}
+                </a>
+              </>
+            ) : (
+              <>
+                use{" "}
+                <Link href="/account/data" className="font-medium underline">
+                  your data
+                </Link>{" "}
+                in your account
+              </>
+            )}
+            . We reply within one month.
+          </p>
+          {/* #1844 R6 — the right to complain to the regulator. */}
+          <p className="text-sm text-primary-muted leading-relaxed">
+            <strong>Complaints.</strong> If you are unhappy with how we have used your data, please
+            tell us first so we can put it right. You also have the right to complain to the
+            Information Commissioner&apos;s Office (ICO), the UK data protection regulator, at{" "}
+            <a
+              href="https://ico.org.uk/make-a-complaint/"
+              className="font-medium underline"
+              rel="noopener noreferrer"
+            >
+              ico.org.uk/make-a-complaint
+            </a>{" "}
+            or on 0303 123 1113.
+          </p>
+        </section>
+
+        {/* #1844 R7 — every outside service that receives personal data, and transfers. */}
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold text-primary">7. Who Receives Your Data</h2>
+          <p className="text-sm text-primary-muted leading-relaxed">
+            We share your data only with the services that help us run the shop, and only what each
+            needs:
+          </p>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-primary-muted leading-relaxed">
+            <li>
+              <strong>Stripe</strong> takes your payment. We send it the order number and total; you
+              enter your email address and card details on its own payment page. We never see or
+              store your card number.
+            </li>
+            <li>
+              <strong>Cloudflare</strong> hosts the website, stores product images, sends our
+              emails, and runs the AI that reads a shopping list you paste in, so it handles what
+              you send to the site.
+            </li>
+            <li>
+              <strong>Neon</strong> hosts the database that holds your account and orders, in
+              London.
+            </li>
+            <li>
+              A <strong>messaging service</strong> alerts the store&apos;s staff to new orders and
+              changes. It receives only what section 3 describes: order details and, if you contact
+              the store, your name and the subject of your message; never your address, email or
+              phone number.
+            </li>
+            <li>
+              <strong>{PLATFORM_LEGAL_PROVIDER}</strong> provides and runs the ordering software for{" "}
+              {vendorName}, as described in section 1.
+            </li>
+          </ul>
+          <p className="text-sm text-primary-muted leading-relaxed">
+            Some of these providers are based in, or use systems in, other countries, including the
+            United States. Where your data leaves the UK, it is protected by the safeguards UK law
+            requires, such as UK adequacy regulations or the ICO&apos;s international data transfer
+            agreement or addendum. We do not sell your data.
           </p>
         </section>
       </article>

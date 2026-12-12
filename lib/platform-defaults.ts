@@ -9,3 +9,8 @@ export const DEFAULT_PLATFORM_TAGLINE = "Your Merchandise, Digitised Quickly";
 export const DEFAULT_PLATFORM_URL = "https://merqify.com";
 /** #1585 — the platform's ecosystem branding terminology across Stripe Checkout, footer, and emails. */
 export const DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by MerQify";
+/**
+ * #1837/#1844 — the platform provider's legal identity, named on the Terms and Privacy pages. Company
+ * registration is in progress, so it is the owner trading as MerQify, never a limited company.
+ */
+export const PLATFORM_LEGAL_PROVIDER = "Srikanth Gedela, trading as MerQify";
