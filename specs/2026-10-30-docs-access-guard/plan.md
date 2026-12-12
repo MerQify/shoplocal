@@ -27,8 +27,8 @@ gate. `.github/workflows/deploy-docs-internal.yml` runs `wrangler deploy` on **e
 `CLOUDFLARE_ACCOUNT_ID`, and `kms/site-internal/wrangler.toml` routes the host as a custom domain.
 
 Today the only protection is the runbook's order of steps ("create the Access application before
-repointing the secrets", `docs/developer-portal/env-setup.md`, "Merqify account") and a comment.
-The moment the owner runs `configure-env` for staging against the Merqify account (`#1339`), the
+repointing the secrets", `docs/developer-portal/env-setup.md`, "MerQify account") and a comment.
+The moment the owner runs `configure-env` for staging against the MerQify account (`#1339`), the
 next push would publish the internal docs to the open internet if that Access application were
 missing or mis-scoped. Nothing in CI would notice.
 
@@ -91,7 +91,7 @@ an allow-list names the right people.
 While the `staging` environment's secrets still name Nocaped, `--pre` finds no Access application
 for `docs-shoplocal.merqify.com` in that account and refuses, so `deploy-docs-internal` stays red on
 `staging` and `main` pushes, as it already is (it fails today on the Nocaped plan). That red run is
-the guard working, not a regression. It turns green only once the owner's Merqify setup (`#1339`) is
+the guard working, not a regression. It turns green only once the owner's MerQify setup (`#1339`) is
 in place and the secrets are repointed.
 
 ## Deliberately excluded
@@ -112,6 +112,6 @@ in place and the secrets are repointed.
 ## Open items carried forward
 
 - **The positive live run is owner-gated.** `--pre` exiting 0 needs the Access application for
-  `docs-shoplocal.merqify.com` in the Merqify account and the token permission (`#1339`); `--post`
+  `docs-shoplocal.merqify.com` in the MerQify account and the token permission (`#1339`); `--post`
   exiting 0 needs a real deploy there. Until then those rows are reported **UNVERIFIED**, and the
   negative live rows (the guard refusing against real accounts and real hosts) carry the proof.

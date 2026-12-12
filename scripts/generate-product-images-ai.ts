@@ -6,7 +6,7 @@
  * Defaults to dry-run mode unless --apply is passed.
  * Iterates through products that lack real photos (including inactive products so photos
  * are ready ahead of activation), generates studio commercial photography via Cloudflare Workers AI,
- * imports them into Merqify Image Hub as PENDING_REVIEW, and links them to the product with imageNeedsReview: true.
+ * imports them into MerQify Image Hub as PENDING_REVIEW, and links them to the product with imageNeedsReview: true.
  */
 import { PrismaClient } from "@prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
@@ -128,7 +128,7 @@ async function main() {
   const { getAiEnv } = await import("../lib/config");
   const plan = getAiEnv().WORKERS_AI_PLAN;
 
-  console.log("=== Merqify Image Hub — Batch AI Image Generation ===");
+  console.log("=== MerQify Image Hub — Batch AI Image Generation ===");
   console.log(
     `Mode:           ${isApply ? "APPLY (Generating & Linking)" : "DRY-RUN (No writes)"}`,
   );
@@ -249,8 +249,8 @@ async function main() {
           // Spend recording
           await aiMeter.recordImage({ model: IMAGE_GENERATION_MODEL });
 
-          // Import to Merqify Image Hub
-          console.log("    Importing generated asset to Merqify Image Hub...");
+          // Import to MerQify Image Hub
+          console.log("    Importing generated asset to MerQify Image Hub...");
           const fileName = `ai-${Date.now()}.png`;
           const imported = await importAsset(hubCaller!, {
             file: new Blob([imageBuffer], { type: "image/png" }),

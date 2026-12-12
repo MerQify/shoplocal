@@ -18,7 +18,7 @@ related: [p8.5e-hero-campaigns, adr-004-multi-tenancy, adr-008-icon-system]
 
 Promotions in e-commerce are frequently treated as simple decorative banners that link to arbitrary category pages. For independent UK retailers competing with supermarkets and quick-commerce giants, blunt discounts erode gross margin while generic carousel banners suffer from banner blindness, cognitive overload, and low conversion.
 
-The **Merqify Promotion Intelligence Platform** transforms promotions from passive image carousels into a customer-focused, psychology-led conversion engine. Grounded in behavioural economics, cognitive decision architecture, and pricing psychology, the platform enables independent merchants to:
+The **MerQify Promotion Intelligence Platform** transforms promotions from passive image carousels into a customer-focused, psychology-led conversion engine. Grounded in behavioural economics, cognitive decision architecture, and pricing psychology, the platform enables independent merchants to:
 1. **Drive High-Margin Action:** Guide shoppers toward curated bundles, higher-subtotal tiers, and genuine store-wide incentives without eroding catalog price integrity.
 2. **Eliminate Friction & Decision Fatigue:** Deliver a curated set of 1–3 highly relevant promotions ranked by intelligent priority, rather than rotating endless disjointed slides.
 3. **Respect Ethical Marketing & UK Legal Standards:** Adhere to UK Competition and Markets Authority (CMA) and Advertising Standards Authority (ASA) guidelines regarding transparent strikethrough pricing, genuine availability, and clear promotional terms.

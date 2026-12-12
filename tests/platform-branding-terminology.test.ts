@@ -13,8 +13,8 @@ import { renderEmail } from "@/lib/email/layout/render";
 import { fallbackBrand } from "@/lib/email/layout/fallback";
 
 describe("Platform Branding Terminology (#1585)", () => {
-  it("defines Levelled Up by Merqify as the platform-wide default", () => {
-    expect(DEFAULT_PLATFORM_BRANDING_TERMINOLOGY).toBe("Levelled Up by Merqify");
+  it("defines Levelled Up by MerQify as the platform-wide default", () => {
+    expect(DEFAULT_PLATFORM_BRANDING_TERMINOLOGY).toBe("Levelled Up by MerQify");
   });
 
   describe("Repository Layer", () => {
@@ -28,11 +28,11 @@ describe("Platform Branding Terminology (#1585)", () => {
         },
       } as any;
 
-      const ok = await updateVendorPlatformBranding(prismaMock, "v-1", "Levelled Up by Merqify");
+      const ok = await updateVendorPlatformBranding(prismaMock, "v-1", "Levelled Up by MerQify");
       expect(ok).toBe(true);
       expect(updateMock).toHaveBeenCalledWith({
         where: { vendorId: "v-1" },
-        data: { platformBrandingTerminology: "Levelled Up by Merqify" },
+        data: { platformBrandingTerminology: "Levelled Up by MerQify" },
       });
     });
 
@@ -96,7 +96,7 @@ describe("Platform Branding Terminology (#1585)", () => {
       const body = new URLSearchParams(init.body as string);
 
       expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-        "Levelled Up by Merqify",
+        "Levelled Up by MerQify",
       );
       expect(body.get("branding_settings[display_name]")).toBe("Aheed Food Centre");
     });
@@ -109,7 +109,7 @@ describe("Platform Branding Terminology (#1585)", () => {
         currency: "GBP",
         vendorId: "v-1",
         vendorName: "Aheed Food Centre",
-        brandingTerminology: "Powered by NextGen Merqify",
+        brandingTerminology: "Powered by NextGen MerQify",
         returnOrigin: "https://test.local",
         confirmationToken: "token-456",
         expiresAt: new Date(Date.now() + 60000),
@@ -119,9 +119,9 @@ describe("Platform Branding Terminology (#1585)", () => {
       const body = new URLSearchParams(init.body as string);
 
       expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-        "Powered by NextGen Merqify",
+        "Powered by NextGen MerQify",
       );
-      expect(body.get("metadata[brandingTerminology]")).toBe("Powered by NextGen Merqify");
+      expect(body.get("metadata[brandingTerminology]")).toBe("Powered by NextGen MerQify");
     });
   });
 
@@ -129,7 +129,7 @@ describe("Platform Branding Terminology (#1585)", () => {
     it("renders custom platform branding terminology in HTML and plain text email footers", () => {
       const brand = {
         ...fallbackBrand("Test Store"),
-        platformBrandingTerminology: "Levelled Up by Merqify",
+        platformBrandingTerminology: "Levelled Up by MerQify",
       };
 
       const result = renderEmail(
@@ -142,9 +142,9 @@ describe("Platform Branding Terminology (#1585)", () => {
       );
 
       expect(result.html).toContain(
-        `<a href="${DEFAULT_PLATFORM_URL}" target="_blank" style="color:#6b7280;text-decoration:underline;">Levelled Up by Merqify</a>`,
+        `<a href="${DEFAULT_PLATFORM_URL}" target="_blank" style="color:#6b7280;text-decoration:underline;">Levelled Up by MerQify</a>`,
       );
-      expect(result.text).toContain(`Levelled Up by Merqify (${DEFAULT_PLATFORM_URL})`);
+      expect(result.text).toContain(`Levelled Up by MerQify (${DEFAULT_PLATFORM_URL})`);
     });
   });
 });

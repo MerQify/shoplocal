@@ -146,8 +146,8 @@ export interface PlaceOrderInput {
   returnOrigin: string;
   fulfilmentMethod: "DELIVERY" | "COLLECTION";
   /**
-   * Optional application / platform context identifier (e.g. "ShopLocal", "Merqify Club",
-   * "Merqify Services", "Merqify Bookings", etc.). Defaults to "ShopLocal".
+   * Optional application / platform context identifier (e.g. "ShopLocal", "MerQify Club",
+   * "MerQify Services", "MerQify Bookings", etc.). Defaults to "ShopLocal".
    */
   applicationContext?: string;
 }

@@ -7,7 +7,7 @@ status: draft
 version: "0.2.0"
 updated: 2026-12-06
 visibility: internal
-summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the Merqify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed account that holds its zone. To be decided when Aheed's deploys move to MerQify/aheedfoodcentre; not a performance fix."
+summary: "Proposed, not decided. Compares keeping the Aheed Food Centre cell in the MerQify account behind Cloudflare for SaaS (ADR-009 Decision 4) with moving it into the Aheed account that holds its zone. To be decided when Aheed's deploys move to MerQify/aheedfoodcentre; not a performance fix."
 tags: [adr, cells, cloudflare, cloudflare-for-saas, accounts, routing, isolation]
 related: [adr-009-dedicated-client-cells, adr-001-hosting, adr-004-multi-tenancy, cloudflare-saas-onboarding-runbook, saas-scaling-cost-and-isolation-architecture]
 ---
@@ -30,9 +30,9 @@ Cloudflare for SaaS") and possibly Decision 2 ("the Cloudflare Workers Paid plan
 
 ADR-009 gives Aheed Food Centre (AFC) a dedicated cell: its own Workers (`afc-store-staging`,
 `afc-store-production`), schedulers, inbound-email Workers, KV namespaces, R2 buckets and Neon projects.
-All of them run in the **Merqify** Cloudflare account. The client's zone, `aheedfoodcentre.co.uk`, lives in
+All of them run in the **MerQify** Cloudflare account. The client's zone, `aheedfoodcentre.co.uk`, lives in
 a separate **Aheed Food Centre** account. Traffic crosses between the two through Cloudflare for SaaS:
-the client zone CNAMEs each hostname to a Merqify origin, and a custom hostname in the `merqify.com` zone
+the client zone CNAMEs each hostname to a MerQify origin, and a custom hostname in the `merqify.com` zone
 maps it to the cell's Worker.
 
 Four facts from 2026-11-10 prompt this record:
@@ -48,7 +48,7 @@ Four facts from 2026-11-10 prompt this record:
    (its health check reports no commit), it uses the older `fallback.merqify.com/*` route, and
    `www.aheedfoodcentre.co.uk` still names the platform production Worker as its origin. The planned
    dedicated origin `afc-origin.merqify.com` does not exist yet.
-3. **The account shares hard limits with the platform.** The Merqify account accepts 12 Cron Triggers,
+3. **The account shares hard limits with the platform.** The MerQify account accepts 12 Cron Triggers,
    and all 12 are in use after `#1491`. Every new cell environment needs more.
 4. **The slowdowns and crashes seen the same day are not caused by routing.** Production recorded 8
    `exceededMemory` invocations (10:00–10:59 UTC), CPU time per request has a median of 57–75 ms, and some
@@ -57,7 +57,7 @@ Four facts from 2026-11-10 prompt this record:
 
 ## 2. Options
 
-### Option A — Stay in the Merqify account behind Cloudflare for SaaS (today's design)
+### Option A — Stay in the MerQify account behind Cloudflare for SaaS (today's design)
 
 - One account, one deploy token, one Workers Paid plan for every cell.
 - ADR-009's single-workflow lockstep deploy stays as it is.
@@ -65,7 +65,7 @@ Four facts from 2026-11-10 prompt this record:
   keeps working with no extra plan.
 - Adding a client is one more custom hostname, the runbook in `cloudflare-saas-onboarding-runbook.md`.
 - Routing needs three settings in two accounts to agree, and nothing checks the dashboard side today.
-- The cell shares the account's limits, bill and blast radius with the platform. A Merqify token leak or
+- The cell shares the account's limits, bill and blast radius with the platform. A MerQify token leak or
   account incident reaches the client.
 
 ### Option B — Move the cell into the Aheed Food Centre account
@@ -85,15 +85,15 @@ Four facts from 2026-11-10 prompt this record:
   (`#104`, `#1343`, `#1392`).
 - Each future dedicated client becomes one more account to run.
 
-### Option C — Move the client's zone into the Merqify account
+### Option C — Move the client's zone into the MerQify account
 
-Rejected. The zone belongs to the client, and moving it would hand Merqify control of the client's DNS
+Rejected. The zone belongs to the client, and moving it would hand MerQify control of the client's DNS
 and email records. The Cloudflare accounts reference already records "connect via Cloudflare for SaaS,
 never move the zone".
 
 ## 3. Comparison
 
-| Concern | A. Merqify + SaaS | B. Aheed account |
+| Concern | A. MerQify + SaaS | B. Aheed account |
 |---|---|---|
 | Places routing can disagree | 3, across two accounts | 1 |
 | Shares limits with the platform | Yes (12 Cron Triggers, all used) | No |
@@ -107,7 +107,7 @@ never move the zone".
 
 Decide before the AFC production promotion, because production routing is being rebuilt then anyway.
 
-- **Choose A** if Merqify will keep running AFC indefinitely and a per-client Workers Paid plan is not
+- **Choose A** if MerQify will keep running AFC indefinitely and a per-client Workers Paid plan is not
   wanted as the standard. Make A safe by adding an automated check that all three routing settings agree,
   for every cell, in the deploy workflow beside `scripts/verify-worker-routes.ts`.
 - **Choose B** if the client should own its runtime, or if isolation from platform incidents and limits
@@ -130,14 +130,14 @@ Written as a separate slice with its own spec. Staging first, then production.
 5. Extend the deploy workflows so the AFC jobs use the Aheed token, keeping one build and migrating
    every database before any deploy (ADR-009 Decision 3; build before migrate stays).
 6. Deploy, then change the client-zone record from the SaaS CNAME to the Worker route.
-7. Remove the custom hostnames and Merqify-side AFC resources only after a clean week.
+7. Remove the custom hostnames and MerQify-side AFC resources only after a clean week.
 
-**Rollback:** point the client-zone record back at the Merqify origin. The Merqify Worker stays deployed
+**Rollback:** point the client-zone record back at the MerQify origin. The MerQify Worker stays deployed
 until step 7.
 
 ## 6. Open questions
 
-- Who owns the Aheed account long term: Merqify on the client's behalf, or the client?
+- Who owns the Aheed account long term: MerQify on the client's behalf, or the client?
 - Is one Workers Paid plan per dedicated client acceptable as the standard?
 - Must lockstep deploy remain a single workflow job across accounts, or may a dedicated cell deploy in its
   own job gated on the same build?

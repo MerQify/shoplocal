@@ -222,7 +222,7 @@ Worker shares one bot. Today that means:
 | Cell | Workers | Bot |
 | --- | --- | --- |
 | Aheed Food Centre (dedicated) | `afc-store-production`, `afc-store-staging` | `@AheedFoodCentre_alerts_bot` |
-| Merqify (shared, multi-store) | `aheed-store-production`, `aheed-store-staging` | `@Merqify_alerts_bot` |
+| MerQify (shared, multi-store) | `aheed-store-production`, `aheed-store-staging` | `@Merqify_alerts_bot` |
 
 A chat ID registered on a store only works if **that cell's** bot is in the chat.
 

@@ -9,7 +9,7 @@
 
 ## 1. Summary of Changes
 
-This slice delivers comprehensive documentation and onboarding parity across all storefront, staff panel, and internal KMS surfaces for Aheed Merqify:
+This slice delivers comprehensive documentation and onboarding parity across all storefront, staff panel, and internal KMS surfaces for Aheed MerQify:
 
 1. **Storefront Help Centre (`components/help/RoleJourneyMaps.tsx`):**
    - Expanded the **Store Admin** user journey from 5 to 8 detailed, actionable operational steps.

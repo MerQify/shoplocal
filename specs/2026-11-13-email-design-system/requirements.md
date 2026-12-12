@@ -19,7 +19,7 @@ R2. **Branding comes from the store's data, never from code** (ADR-004): store n
     a `#rrggbb` value, falls back to `#111827`.
 R3. **Footer**: store name, the store's address when `VendorLocation` exists, a link to the store's
     site when a base URL is known, one line saying why the email was sent, and
-    `Powered by Merqify` linking to `https://merqify.com` (`lib/platform-defaults.ts`). Not
+    `Powered by MerQify` linking to `https://merqify.com` (`lib/platform-defaults.ts`). Not
     `PLATFORM_NAME`: the dedicated AFC cells set that to the store's name. Small, muted, never
     louder than the store's own branding.
 R4. **Plain text for every email.** `OutgoingEmail` gains optional `text`; the Cloudflare and

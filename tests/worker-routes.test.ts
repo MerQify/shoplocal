@@ -132,7 +132,7 @@ describe("renderRoutesBlock", () => {
 });
 
 /**
- * #1323 — the repository's own config, not a fixture: the Workers deploy to the Merqify account
+ * #1323 — the repository's own config, not a fixture: the Workers deploy to the MerQify account
  * under flat merqify.com hosts. A route left on nocaped.com would target a zone the deploy token
  * cannot reach, and Aheed Superstore was retired with this move.
  */
@@ -155,7 +155,7 @@ describe("repository Worker config (#1323)", () => {
     ]);
   });
 
-  it("R1/R2: every Merqify-hosted app Worker route is a custom domain, while external SaaS domains use zone_name routes", () => {
+  it("R1/R2: every MerQify-hosted app Worker route is a custom domain, while external SaaS domains use zone_name routes", () => {
     // 4 vendor hosts + afc-staging-origin.merqify.com and afc-origin.merqify.com (#1482, the AFC
     // cells' SaaS origins).
     expect(customDomainCount(read("wrangler.toml"))).toBe(6);

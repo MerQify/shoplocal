@@ -6,6 +6,21 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: the company name is always "MerQify", never with a limited-company suffix (#1837).**
+  Company registration is still in progress, but the live Terms page on every store named the
+  software provider as a limited company. It now says "provided by Srikanth Gedela, trading as
+  MerQify.", and so does the draft merchant terms (`docs/legal/merchant-platform-terms.md`). Every
+  other spelling of the name in docs, specs, comments, tests, UI text and config now reads `MerQify`
+  (release records under `releases/` keep the spelling they were published with). That
+  includes the platform defaults (`DEFAULT_PLATFORM_NAME`, "Levelled Up by MerQify") and
+  `PLATFORM_NAME` in `wrangler.toml` and the KMS site, so footers, emails and Stripe line-item
+  descriptions change after deploy. Unchanged on purpose: lowercase domains, hostnames, emails and
+  file names (`merqify.com`), applied migration files (checksums), the Telegram handle
+  `@Merqify_alerts_bot` and the Cloudflare account label. A vendor's stored
+  `platformBrandingTerminology` is data, updated separately per cell database.
+  `tests/company-name.test.ts` fails if an old spelling returns.
+  `specs/2026-12-12-merqify-company-name/`.
+
 - **Docs: release notes for the 11 Dec 2026 promotion** (`releases/2026-12-11-7338093.md`, release
   issue #1833). It covers #1832, the #1831 offer-card fix.
 
@@ -25,17 +40,17 @@ every branch merges.
   issue #1828). It covers #1823, #1824, #1826 and #1827: the #1825 script write guards and
   documentation. Nothing a customer, store or staff member sees changes.
 
-- **Fix: script write guards protect the live databases again (#1825).** Since the Merqify move,
+- **Fix: script write guards protect the live databases again (#1825).** Since the MerQify move,
   the "never write to a deployed database" guards read only `secrets/staging.vars` and
   `secrets/production.vars`, which name the retired Neon databases, so live staging, production
-  and Aheed's cell were not refused. `scripts/lib/protected-hosts.ts` now lists the Merqify and
+  and Aheed's cell were not refused. `scripts/lib/protected-hosts.ts` now lists the MerQify and
   AFC env files (including the `AFC_*` keys), the nine `checkDestructiveTarget` callers use its new
   `protectedTargets()` (which refuses when no file is readable), and two dev-only scripts drop their
-  stale `ep-dry-morning` allow-list. `verify-storage-credentials.ts` checks the Merqify buckets.
+  stale `ep-dry-morning` allow-list. `verify-storage-credentials.ts` checks the MerQify buckets.
   Local scripts only; nothing deploys. After the staging merge: roadmap row and a handoff note.
 
-- **Docs: local development moved to Merqify (#1340).** `env-setup.md` → "Dev database" now
-  records what was done: the Merqify Neon dev branch, `shoplocal-images-dev` filled by a
+- **Docs: local development moved to MerQify (#1340).** `env-setup.md` → "Dev database" now
+  records what was done: the MerQify Neon dev branch, `shoplocal-images-dev` filled by a
   server-side copy of the staging bucket, an R2 account token limited to that bucket (never the
   staging deploy token, which reaches the production buckets), local `VendorDomain` hosts instead
   of a re-seed, and the checks, with a "Last run" line. No code change.
@@ -99,7 +114,7 @@ every branch merges.
 
 - **ADR-010 proposed: where a dedicated client cell runs (#1495)**, `specs/decisions/ADR-010-client-cell-account-placement.md`, status `draft` (proposed), nothing decided.
   - **Why.** On 2026-11-10 `staging.aheedfoodcentre.co.uk` returned Cloudflare 524 because the Cloudflare for SaaS origin named the wrong Worker. SaaS routing needs three settings in two accounts to agree. Production's AFC routing is behind staging and has to be rebuilt at promotion anyway.
-  - **What.** Compares keeping the AFC cell in the Merqify account behind SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that holds its zone, rejects moving the client's zone, and outlines a migration and rollback for the move. It states that the same day's memory kills, CPU time and hanging requests are application problems that neither option fixes.
+  - **What.** Compares keeping the AFC cell in the MerQify account behind SaaS (ADR-009 Decision 4) with moving it into the Aheed Food Centre account that holds its zone, rejects moving the client's zone, and outlines a migration and rollback for the move. It states that the same day's memory kills, CPU time and hanging requests are application problems that neither option fixes.
   - **Next.** The owner decides. The AFC production promotion has since happened, so the choice now applies at the switch of Aheed's deploys to `MerQify/aheedfoodcentre`; a 6 Dec 2026 note in the record says so.
 
 - **Production deploys wait for a reviewer's approval.** `deploy-production` has a new
@@ -396,7 +411,7 @@ every branch merges.
   Also updates `env-setup.md`'s nightly-sync `Last run:` line and the handoff. Keeps `sdd:audit` at
   0 gaps.
 
-- **Merqify Image Hub: nightly sync of store images into the hub (#1705, 2026-11-21).**
+- **MerQify Image Hub: nightly sync of store images into the hub (#1705, 2026-11-21).**
   - New `.github/workflows/image-hub-sync.yml` runs `scripts/import-images-to-hub.ts --apply` at
     02:17 UTC for the `afc` and `merqify` production cells. An image created by any path (staff
     upload, generation, `fill-product-images.yml`, the category pipeline, bulk scripts) reaches the
@@ -408,7 +423,7 @@ every branch merges.
     hub and AFC storage secrets to the GitHub `production` environment (`env-setup.md`, "Nightly
     Image Hub sync"). On-the-fly sync is out of scope (owner decision).
 
-- **Merqify Image Hub — phase 2: AI image generation in the gallery for active and inactive products (#1701, 2026-11-20).**
+- **MerQify Image Hub — phase 2: AI image generation in the gallery for active and inactive products (#1701, 2026-11-20).**
   - Interactive photo generator panel in `/staff/image-library` (`ImageAiGeneratorPanel.tsx`) powered by Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`).
   - Supports searching and drafting prompts for **both active and inactive products**, allowing store operators to generate, review, and approve studio photos ahead of product activation.
   - Selecting a product automatically formulates an optimized studio commercial lighting prompt with product and category names.
@@ -481,7 +496,7 @@ every branch merges.
 - **Image Hub phase 1c: import store catalogue images (#1674, 2026-11-20).**
   - Added `importAsset` to `lib/image-hub/client.ts` wrapping the hub's `POST /v1/assets/import` endpoint, supporting full provenance (`source`, `licence`, `attribution`, `sourceSite`, `originalUrl`, `status`).
   - Added `scripts/import-images-to-hub.ts`: an idempotent migration CLI (`--env-file`, `--dry-run`, `--vendor`, `--limit`) that reads existing `ProductImage` and `CategoryAsset` rows, fetches bytes from store S3/R2 storage, imports them into the Image Hub with provenance, and updates `hubAssetId` (and `hubUsageId` for approved usages).
-  - Tested live on staging: successfully imported existing store product images into the Merqify Image Hub.
+  - Tested live on staging: successfully imported existing store product images into the MerQify Image Hub.
 
 - **Client Setup: Dual Listbox Transfer Picker & Inline Edit for Receiving Addresses (#1684, 2026-11-20).**
   - Upgraded forward-to recipient selection in `/staff/platform/client-setup` to a Dual Listbox Transfer Picker (`DualListboxTransferPicker`) featuring native HTML5 drag-and-drop between Available and Selected mailboxes, click-to-transfer buttons (`Add →`, `← Remove`, `Add all →`, `← Clear all`), and direct custom mailbox input.
@@ -503,7 +518,7 @@ every branch merges.
   - `/staff/image-library`'s search ranks by relevance whenever the search box has text.
   - Needs the hub's `sort=relevance` (merqify-image-hub, #1677). An older hub ignores it and answers newest first.
 
-- **Image library: the Merqify Image Hub in the staff panel (#1671, phase 1b of #1669, 2026-11-20).**
+- **Image library: the MerQify Image Hub in the staff panel (#1671, phase 1b of #1669, 2026-11-20).**
   - New `/staff/image-library` (Catalogue). Staff and store admins search, preview and upload. **Store admins only** approve or reject. Staff and admins assign an approved image to a product (main or extra image); store admins assign to a category.
   - Assigning copies the image into the store's own bucket under a store key and records the usage in the hub. Removing or replacing that image releases the usage. A WebP under 2 MB is copied on the server; anything else is converted to WebP in the staff browser first.
   - `lib/config` `getImageHubEnv()`: optional `IMAGE_HUB_URL` + `IMAGE_HUB_API_KEY`, both in `configure-env`'s optional list; unset means the page says it is not set up. Hub credentials never enter the store.
@@ -633,7 +648,7 @@ every branch merges.
 
 ### Fixed
 
-- **AFC mail sent as @aheedfoodcentre.co.uk through a relay Worker (#1627, 2026-11-15).** Production's test email failed with "domain is not owned by the same account". The AFC Workers run in the Merqify Cloudflare account, while `aheedfoodcentre.co.uk` is onboarded for Email Sending in the Aheed Food Centre account.
+- **AFC mail sent as @aheedfoodcentre.co.uk through a relay Worker (#1627, 2026-11-15).** Production's test email failed with "domain is not owned by the same account". The AFC Workers run in the MerQify Cloudflare account, while `aheedfoodcentre.co.uk` is onboarded for Email Sending in the Aheed Food Centre account.
   - **Relay Worker.** The new `workers/mail-relay` (`afc-mail-relay`, deployed in the Aheed account) accepts token-authenticated `POST /send` and sends only from `@aheedfoodcentre.co.uk`.
   - **App routing.** Senders whose domain is in `EMAIL_RELAY_DOMAINS` resolve `via: "relay"` and go out as the store, through the new `lib/email/relay.ts`. A relay failure falls back to `EMAIL_FROM` with Reply-To the store.
   - **Client Setup** shows "(verified, via relay)".
@@ -729,22 +744,22 @@ every branch merges.
 
 - **Storefront footer branding highlight and tagline cleanup (2026-11-14)**
   - Removed trailing vendor/platform tagline (`· Independent Quality Groceries`) from the platform branding attribution line in `StorefrontFooter.tsx`.
-  - Highlighted the platform branding terminology (`Levelled Up by Merqify`) as a prominent pill badge with an emerald status indicator and high-contrast styling.
+  - Highlighted the platform branding terminology (`Levelled Up by MerQify`) as a prominent pill badge with an emerald status indicator and high-contrast styling.
 
 - **Configurable platform branding terminology in Client Setup (#1585, 2026-11-14)**
-  - Platform administrators can dynamically configure the ecosystem branding terminology (defaulting to "Levelled Up by Merqify") from `/staff/platform/client-setup` per store or batch-applied across all client stores in one action.
+  - Platform administrators can dynamically configure the ecosystem branding terminology (defaulting to "Levelled Up by MerQify") from `/staff/platform/client-setup` per store or batch-applied across all client stores in one action.
   - Terminology dynamically propagates to:
     - **Stripe Checkout**: Line-item description uses the configured terminology (or platform default) alongside the dynamic vendor header.
     - **Storefront Footer**: Platform attribution line displays the branding terminology linked to `https://merqify.com`.
     - **Transactional Email Footers**: HTML and plain-text email footers render the branding terminology with its link.
     - **Third-Party Credits & Licences** (`/icon-credits`): Generated icons section renders the branding terminology.
-  - Added nullable `VendorConfig.platformBrandingTerminology` column with fallback to `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify"`. Spec: `specs/2026-11-14-configurable-branding/`.
+  - Added nullable `VendorConfig.platformBrandingTerminology` column with fallback to `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by MerQify"`. Spec: `specs/2026-11-14-configurable-branding/`.
 
-- **Dynamic vendor branding and Merqify ecosystem identity on Stripe Checkout (#1580, 2026-11-14)**
+- **Dynamic vendor branding and MerQify ecosystem identity on Stripe Checkout (#1580, 2026-11-14)**
   - Customers on hosted Stripe Checkout dynamically see the vendor's human business name (e.g. "Aheed Food Centre", "SriMart Electronics") at the top header via `branding_settings.display_name`.
-  - Supporting identity formatted cleanly as "Merqify Ecosystem" on line item description under the order header; redundant custom submit text duplicate occurrences removed to keep the checkout experience focused.
+  - Supporting identity formatted cleanly as "MerQify Ecosystem" on line item description under the order header; redundant custom submit text duplicate occurrences removed to keep the checkout experience focused.
   - Sourced dynamically from database `Vendor` and `VendorBranding` models within `placeOrder`.
-  - Generic Merqify Core infrastructure in `lib/payments.ts` supports all current and future Merqify applications (`ShopLocal`, `Merqify Club`, `Merqify Services`, `Merqify Bookings`, `Merqify Events`, etc.) via `applicationContext`.
+  - Generic MerQify Core infrastructure in `lib/payments.ts` supports all current and future MerQify applications (`ShopLocal`, `MerQify Club`, `MerQify Services`, `MerQify Bookings`, `MerQify Events`, etc.) via `applicationContext`.
   - Zero database migrations, preserving current single-account settlement while maintaining full compatibility with future Stripe Connect. Spec: `specs/2026-11-14-dynamic-vendor-branding/`.
 
 - **Staff stock import: upload, review and apply price lists in the staff panel (#1578, 2026-11-14)**
@@ -791,8 +806,8 @@ every branch merges.
 
 - **Branded email design system, part 1 of 3 (#1564, 2026-11-13)**
   - **Why.** Every customer email was a few bare paragraphs with no layout, logo, preview line or plain-text part. The owner asked for one premium, consistent, trustworthy design across all notifications.
-  - **Layout.** `lib/email/layout/` renders every customer email from structured content: hidden preview line, the store's mark and name, heading, key-facts panel, items and totals, one table-cell button (Outlook-safe), reassurance, sign-off, and a footer with the store's address and site, why the email was sent, and "Powered by Merqify" (https://merqify.com). 600px, mobile-first, inline CSS, dark-mode aware.
-  - **Branding from the store's data** (ADR-004): `senderName`, the PNG mark, `brandGreenDark` (contrast-checked, else neutral) and `brandCream`, `VendorLocation`. Footer attribution is fixed to Merqify because the AFC cells set `PLATFORM_NAME` to the store's name.
+  - **Layout.** `lib/email/layout/` renders every customer email from structured content: hidden preview line, the store's mark and name, heading, key-facts panel, items and totals, one table-cell button (Outlook-safe), reassurance, sign-off, and a footer with the store's address and site, why the email was sent, and "Powered by MerQify" (https://merqify.com). 600px, mobile-first, inline CSS, dark-mode aware.
+  - **Branding from the store's data** (ADR-004): `senderName`, the PNG mark, `brandGreenDark` (contrast-checked, else neutral) and `brandCream`, `VendorLocation`. Footer attribution is fixed to MerQify because the AFC cells set `PLATFORM_NAME` to the store's name.
   - **Plain text everywhere.** `OutgoingEmail.text`; both adapters send it; `send` derives it from the HTML when absent, so outbox retries carry one too.
   - **14 templates** (`lib/email/templates/registry.ts`): seven order events, verify email, reset password, existing account, contact and complaint acknowledgements, staff reply, basket reminder. Rewritten subjects (no store-name suffix; the From name is the store), preview lines, intros, reassurance and sign-offs. Locked: next-step sentences (shared with the order tracker), items, totals, every link, the marketing consent and opt-out lines. Staff replies keep the staff text verbatim and `Re:` threading.
   - **Preview.** `npm run email:preview` renders every template with a store's real branding for sign-off.
@@ -888,11 +903,11 @@ every branch merges.
   - **The fix.** Each deploy job has its own `concurrency` group (`deploy-<env>-platform`, `deploy-<env>-afc`) with `cancel-in-progress: false`, in both deploy workflows. Runs for the same cell queue. The two cells still deploy in parallel (#1505). GitHub keeps one pending run per group, so a burst of merges still ends on the newest commit.
   - **Tests.** `tests/dedicated-cell-topology.test.ts` asserts both groups in each workflow.
 
-- **The AFC cell no longer binds empty image buckets in the Merqify account (#1503, part of #1337)**
-  - **What was wrong.** `[env.afc-staging]` and `[env.afc-production]` bound `IMAGES` to `afc-images-staging` / `afc-images-production` in the **Merqify** account. Both buckets were empty on 2026-11-11, and no code reads `IMAGES`. Aheed's real images are written through the S3 API (`lib/storage`, `S3_*` secrets) to the same-named buckets in **Aheed's own Cloudflare account** and served from `images.aheedfoodcentre.co.uk`. That is where the 25 homepage images checked during the audit were served from.
+- **The AFC cell no longer binds empty image buckets in the MerQify account (#1503, part of #1337)**
+  - **What was wrong.** `[env.afc-staging]` and `[env.afc-production]` bound `IMAGES` to `afc-images-staging` / `afc-images-production` in the **MerQify** account. Both buckets were empty on 2026-11-11, and no code reads `IMAGES`. Aheed's real images are written through the S3 API (`lib/storage`, `S3_*` secrets) to the same-named buckets in **Aheed's own Cloudflare account** and served from `images.aheedfoodcentre.co.uk`. That is where the 25 homepage images checked during the audit were served from.
   - **The fix.** Removed both bindings, with a comment saying why a dedicated cell has none. `tests/dedicated-cell-topology.test.ts` now asserts there is no `r2_buckets` block in either AFC env. The scaling doc explains where each cell's buckets live.
   - **Also.** The unused `UK_LOCATION_REF_DIRECT_URL` Worker secret is deleted from the AFC Workers: the app never reads it, and `configure-env` routes it to GitHub only.
-  - **Owner, later.** Delete the two empty `afc-images-*` buckets in the Merqify account after re-checking they are empty.
+  - **Owner, later.** Delete the two empty `afc-images-*` buckets in the MerQify account after re-checking they are empty.
 
 - **The Aheed Food Centre cell deploys in its own job, independently of ShopLocal (#1505, part of #1337)**
   - **What was wrong.** In `deploy-production.yml` and `deploy-staging.yml`, the AFC cell's migrate, route check and three Worker deploys ran at the end of the platform's `deploy` job. Any platform failure (build, migrate, route check or wrangler) left Aheed undeployed, and every Aheed release waited on ShopLocal's.
@@ -921,7 +936,7 @@ every branch merges.
 
 - **Each cell has its own job-signals KV namespace (#1491, found while enabling the warm-up)**
   - **What was wrong.** `afc-staging`/`afc-production` bound the platform `staging`/`production` `JOB_SIGNALS` namespaces (ids copied in #1331). So one cell emptying its contact or notification outbox deleted the other cell's pending marker, leaving those retries until the 03:00 run, and the two cells would have shared the database warm-up schedule and activity marker. Every job still read its own database, so no data crossed cells.
-  - **Fix.** New namespaces `afc-jobs-staging` (`9b5c84f2…`) and `afc-jobs-production` (`21b5000f…`) in the Merqify account. Both `wrangler.toml` files point the AFC environments at them. `tests/job-signals-namespaces.test.ts` fails if two environments share an id or a scheduler differs from its app Worker. `env-setup.md` lists the four namespaces.
+  - **Fix.** New namespaces `afc-jobs-staging` (`9b5c84f2…`) and `afc-jobs-production` (`21b5000f…`) in the MerQify account. Both `wrangler.toml` files point the AFC environments at them. `tests/job-signals-namespaces.test.ts` fails if two environments share an id or a scheduler differs from its app Worker. `env-setup.md` lists the four namespaces.
   - **On deploy** each AFC cell starts with an empty marker store. That is harmless: the 03:00 ungated run is the designed backstop, and the warm-up publishes on its next save.
 
 ### Added
@@ -1040,20 +1055,20 @@ every branch merges.
   - **Runbook (v1.2.0).** The dedicated-cell warning and troubleshooting row now name the step that actually moved Aheed staging traffic on 2026-11-10: the client zone's proxied `staging` CNAME must target the cell's origin (`afc-staging-origin.merqify.com`), not the platform's.
 
 - **Aheed staging is served by its own Worker again: a dedicated SaaS origin (#1482, #1331)**
-  - **What was broken.** The Cloudflare for SaaS custom hostname `staging.aheedfoodcentre.co.uk` had `aheed-staging.merqify.com` as its origin: the **platform** staging Worker's custom domain. Since 2026-11-10 the platform Worker answered for the Aheed staging host, with the Merqify footer, the platform database and the platform Google client, so Google sign-in failed with `redirect_uri_mismatch`, even though the AFC Worker's route `staging.aheedfoodcentre.co.uk/*` exists. The onboarding runbook told operators to set exactly that origin.
+  - **What was broken.** The Cloudflare for SaaS custom hostname `staging.aheedfoodcentre.co.uk` had `aheed-staging.merqify.com` as its origin: the **platform** staging Worker's custom domain. Since 2026-11-10 the platform Worker answered for the Aheed staging host, with the MerQify footer, the platform database and the platform Google client, so Google sign-in failed with `redirect_uri_mismatch`, even though the AFC Worker's route `staging.aheedfoodcentre.co.uk/*` exists. The onboarding runbook told operators to set exactly that origin.
   - **Fix (code).** `afc-store-staging` owns `afc-staging-origin.merqify.com` as a custom domain. `scripts/verify-worker-routes.ts` gains `SAAS_ORIGIN_HOSTS` (`fallback.merqify.com`, `afc-staging-origin.merqify.com`, `afc-origin.merqify.com`), which the vendor comparison skips. `tests/worker-routes.test.ts` checks that the route exists, is a custom domain, and is claimed by no other environment.
   - **Fix (owner, after deploy).** Set the custom hostname's Origin server and SNI to `afc-staging-origin.merqify.com`. The runbook (`docs/platform-admin-guide/cloudflare-saas-onboarding-runbook.md` v1.1.0) now carries a dedicated-cell warning, the order of steps, the per-cell Google client, and a troubleshooting row.
   - **Also done (2026-11-10, not code).** The `afc-staging` Worker's `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` held the platform client. They were replaced with the Aheed client from `secrets/afc-staging.vars`.
 
 - **Aheed dedicated cell deploys: Cloudflare for SaaS routes (#1331 follow-up, split from PR #1485)**
-  - **What was broken.** `deploy-staging` run 42804393058 failed at "Deploy AFC Dedicated Worker" with `Could not find zone for staging.aheedfoodcentre.co.uk`. The `aheedfoodcentre.co.uk` zone lives in the client's Cloudflare account, so a `custom_domain` route cannot be created from the Merqify account. The script still published, leaving the AFC staging Worker on new code while its scheduler and inbound Worker were skipped.
+  - **What was broken.** `deploy-staging` run 42804393058 failed at "Deploy AFC Dedicated Worker" with `Could not find zone for staging.aheedfoodcentre.co.uk`. The `aheedfoodcentre.co.uk` zone lives in the client's Cloudflare account, so a `custom_domain` route cannot be created from the MerQify account. The script still published, leaving the AFC staging Worker on new code while its scheduler and inbound Worker were skipped.
   - **Fix.** `afc-staging`/`afc-production` use `zone_name = "merqify.com"` routes (`host/*`), plus `fallback.merqify.com/*` on production: the Cloudflare for SaaS fallback origin. `scripts/verify-worker-routes.ts` compares `host/*` as the bare host and ignores the fallback host. `tests/worker-routes.test.ts` now expects 4 custom domains.
   - **CSP.** `img-src` adds `https://*.aheedfoodcentre.co.uk`.
   - **Not included.** `scripts/migrate-aheed-to-dedicated-cell.ts` stays on PR #1485 pending the owner's decision on copying AFC production data into staging.
 
 - **Enquiry tables reach the same shape on every database (#1482 R30a)**
-  - **What was broken.** The original text of `20261109225000_vendor_enquiries` had been applied by hand on 2026-11-09 to AFC staging, AFC production and Merqify production, before that migration was edited in place on 2026-11-10. `prisma migrate deploy` never re-checks an applied migration's checksum, so those three kept the old shape: text `source`/`status`, the reply columns, and no `VendorEnquiryReply`. The new code fails against that shape; all three held 0 rows when checked.
-  - **Fix.** The new hand-authored migration `20261110120000_vendor_enquiries_reshape` is one guarded `DO` block. On the old shape it creates the enums if missing, converts `source`/`status`, creates `VendorEnquiryReply`, copies any recorded reply into it, and drops the three reply columns. On the new shape (dev, Merqify staging) it does nothing.
+  - **What was broken.** The original text of `20261109225000_vendor_enquiries` had been applied by hand on 2026-11-09 to AFC staging, AFC production and MerQify production, before that migration was edited in place on 2026-11-10. `prisma migrate deploy` never re-checks an applied migration's checksum, so those three kept the old shape: text `source`/`status`, the reply columns, and no `VendorEnquiryReply`. The new code fails against that shape; all three held 0 rows when checked.
+  - **Fix.** The new hand-authored migration `20261110120000_vendor_enquiries_reshape` is one guarded `DO` block. On the old shape it creates the enums if missing, converts `source`/`status`, creates `VendorEnquiryReply`, copies any recorded reply into it, and drops the three reply columns. On the new shape (dev, MerQify staging) it does nothing.
   - **Proven.** `scripts/verify-enquiry-reshape.ts` tests it against dev in throwaway schemas: the old shape converts with replies kept, the FK cascades, the status default holds, a second run is a no-op, and the new shape is untouched. `tests/migration-enquiry-reshape.test.ts` guards the file's structure.
 
 - **`deploy-staging` unblocked: the route guard knows about dedicated cells (#1482 R34a, #1331)**
@@ -1202,7 +1217,7 @@ every branch merges.
 
 - **Excel Product Importer Encoding & Brand Dictionary Fixes**
   - **Windows-1252 & Currency Encoding Robustness.** Configured SheetJS parser in `StockFileImporter` with Windows-1252 codepage decoding (`codepage: 1252`) and updated `parsePricePence` in `price.ts` to cleanly strip currency replacement characters (`\uFFFD`, `\xA3`, `\u00A3`, currency symbols, and pence suffixes). Eliminates `BAD_PRICE` rejections on Excel files generated on UK Windows EPOS systems.
-  - **Curated Grocery Brands Registry & Automated Backfill.** Added `CURATED_COMMON_BRANDS` to `lib/catalogue-import/brand.ts` featuring common South Asian and UK grocery brands (TRS, Natco, Shan, Laila, Regal, Aytac, Niru, Laziza, Tropical Sun, etc.). Implemented automated backfill (`scripts/backfill-brands-and-net-content.ts`), brand consolidation (`scripts/consolidate-brands.ts`), and staging import runner (`scripts/run-staging-import.ts`) supporting `--env-file` targets. Successfully created and enriched 83 brands across 3,799 live products on the Merqify Staging cell (`aheed-staging.merqify.com`).
+  - **Curated Grocery Brands Registry & Automated Backfill.** Added `CURATED_COMMON_BRANDS` to `lib/catalogue-import/brand.ts` featuring common South Asian and UK grocery brands (TRS, Natco, Shan, Laila, Regal, Aytac, Niru, Laziza, Tropical Sun, etc.). Implemented automated backfill (`scripts/backfill-brands-and-net-content.ts`), brand consolidation (`scripts/consolidate-brands.ts`), and staging import runner (`scripts/run-staging-import.ts`) supporting `--env-file` targets. Successfully created and enriched 83 brands across 3,799 live products on the MerQify Staging cell (`aheed-staging.merqify.com`).
 
 - **Excel Product Import & Data Validation Enhancements**
   - **High-confidence Brand & Label Information auto-population.** Deterministically parses Brands from explicit columns, delimited product title prefixes (e.g. `Brand - Product`), and known vendor brands dictionary matching. Auto-populates Net Content, weights, sizes, and multipack configurations (e.g. `6 x 330ml`, `4 x 400g`, `2 x 1.5L`) into standardized base units.
@@ -1424,9 +1439,9 @@ every branch merges.
   - **Grouped list:** a store's receiving addresses are grouped by the mailbox they forward to (`lib/client-setup/inbound-groups.ts`), with the platform default's group labelled. Several addresses forwarding to one mailbox is pinned by a test.
   - Docs: `env-setup.md` (Keys table, the platform inbox convention shared with `INBOUND_FALLBACK_FORWARD`) and the platform admin guide. Also corrects `env-setup.md`'s Email Routing state on `merqify.com` (enabled 2026-11-02; demo forwarding `#1369` was never set up). No schema change.
 
-- **Merqify KMS architecture redesign, knowledge governance, link integrity, and platform rebrand** (spec `specs/2026-11-02-merqify-kms-architecture-governance/`).
+- **MerQify KMS architecture redesign, knowledge governance, link integrity, and platform rebrand** (spec `specs/2026-11-02-merqify-kms-architecture-governance/`).
   - **Nextra 4 `_meta.ts` Navigation & Categorization:** Migrated legacy `_meta.json` files to TypeScript `_meta.ts` across `kms/site-internal/content/`, resolving Nextra 4's loader behavior where `.json` meta files were silently ignored, causing the left sidebar to display raw folder names (`Dev`, `Staff`, `Adr`, `Doc`, etc.). Restructured left sidebar navigation with purpose-driven section separators and clear category titles (`Store Management & Operations`, `Store Operations & Client Help`, `Store Configuration & Setup`, `Fulfilment & Daily Operations`, `Administration & Specifications`, `Platform & Engineering`, `Platform Architecture & Engineering`, `Architecture & Decisions`, `Engineering & Operations`, `Specifications & Roadmaps`), with direct drill-down links to portal overview (`/`). Updated `kms/scripts/assemble.ts` `RESERVED` set to protect `_meta.ts` from clean cycles during doc assembly.
-  - **Platform & KMS Rebrand:** Replaced legacy "Aheed KMS" and "Aheed platform" strings in `kms/site-internal` layout, navbar, metadata, and core architecture/strategy documentation with **Merqify** and **Merqify Knowledge Centre**, while preserving client tenant identity for **Aheed Food Centre** (`aheed.merqify.com`).
+  - **Platform & KMS Rebrand:** Replaced legacy "Aheed KMS" and "Aheed platform" strings in `kms/site-internal` layout, navbar, metadata, and core architecture/strategy documentation with **MerQify** and **MerQify Knowledge Centre**, while preserving client tenant identity for **Aheed Food Centre** (`aheed.merqify.com`).
   - **Knowledge Architecture & Taxonomy:** Reorganised documentation across 10 top-level purpose-driven categories (Getting Started, Platform & Architecture, Development & Engineering, Platform Administration, Store Management, Operations & Fulfilment, Help & Learning, Planning & Delivery, Design & Brand, Quality & Insights), retiring the legacy Dev/Staff dichotomy and introducing orthogonal audience filtering.
   - **Automated Link-Integrity Quality Gate:** Authored `tests/kms-link-integrity.test.ts` enforcing zero hardcoded `file:///` URLs and 100% relative link resolution across all registered KMS documents. Repaired 11 pre-existing broken links in `docs/` and `specs/`.
   - **Index & Baseline Ratchet:** Regenerated `ARTIFACT_INDEX.md` and `app/(admin)/staff/runbook/docs.ts` via `npm run kms:build-index` (306 registered artifacts); verified baseline ratchet compliance (`npm run kms:coverage`).
@@ -1458,11 +1473,11 @@ every branch merges.
 
 - **The Feature Catalogue is for platform admins only** (issue `#1379`, spec `specs/2026-10-31-feature-catalogue-platform-only/`). `/staff/feature-catalogue` now refuses store admins and staff ("Platform admin only"); its menu entry moves to the Platform menu, and its guide section to `platform-admin-guide.md`. The URL is unchanged.
 
-- **The platform is named Merqify by default, and "Icon credits" becomes "Third-party credits"** (issue `#1371`). The footer reads "Powered by Merqify · Your Merchandise, Digitised Quickly" in every environment: `PLATFORM_NAME` and a new `PLATFORM_TAGLINE` fall back to those values when unset (unset used to hide the line), and both `wrangler.toml` environments set them explicitly. The credits page heading and title are now "Third-Party Credits & Licences"; its `/icon-credits` URL is unchanged.
+- **The platform is named MerQify by default, and "Icon credits" becomes "Third-party credits"** (issue `#1371`). The footer reads "Powered by MerQify · Your Merchandise, Digitised Quickly" in every environment: `PLATFORM_NAME` and a new `PLATFORM_TAGLINE` fall back to those values when unset (unset used to hide the line), and both `wrangler.toml` environments set them explicitly. The credits page heading and title are now "Third-Party Credits & Licences"; its `/icon-credits` URL is unchanged.
 
-- **Scheduler gating is switched on, and production moves to Merqify** (issues `#1325` and `#1341`, spec `specs/2026-10-31-production-cutover/`). The `JOB_SIGNALS` KV namespaces `aheed-jobs-staging` and `aheed-jobs-production` now exist in the Merqify account and are bound in both `wrangler.toml` files, so an idle 15-minute tick no longer wakes the database (`ran=none`). The production cut-over (new database filled from old staging, secrets, promotion) follows the runbook, `env-setup.md`, "Production cut-over".
+- **Scheduler gating is switched on, and production moves to MerQify** (issues `#1325` and `#1341`, spec `specs/2026-10-31-production-cutover/`). The `JOB_SIGNALS` KV namespaces `aheed-jobs-staging` and `aheed-jobs-production` now exist in the MerQify account and are bound in both `wrangler.toml` files, so an idle 15-minute tick no longer wakes the database (`ran=none`). The production cut-over (new database filled from old staging, secrets, promotion) follows the runbook, `env-setup.md`, "Production cut-over".
 
-  **Promoted to production (PR #1366, `ff1c13b`):** `aheed.merqify.com` and `srimart.merqify.com` now serve from the Merqify account and the new Neon database, with health, sign-in and gated ticks verified. The runbook gains a production sanity check, the image-copy resume (`--verify-only --copy-images`) and the IPv4-first workaround for this machine's network.
+  **Promoted to production (PR #1366, `ff1c13b`):** `aheed.merqify.com` and `srimart.merqify.com` now serve from the MerQify account and the new Neon database, with health, sign-in and gated ticks verified. The runbook gains a production sanity check, the image-copy resume (`--verify-only --copy-images`) and the IPv4-first workaround for this machine's network.
 
 - **A failed `migrate-to-new-neon --apply` now rolls back** (issue `#1333`, spec `specs/2026-10-31-atomic-neon-copy/`). The seeded-vendor delete and every insert run inside one transaction (`scripts/lib/neon-migration-apply.ts`), so the target is left exactly as `migrate deploy` made it and the same command can be re-run. This makes the copy safe against the real production database in `#1341`, which cannot be reset from a parent branch. `--simulate-failure` (only with `--apply`) proves the rollback on a disposable target. The image copy still runs after the commit and is not rolled back.
 
@@ -1477,7 +1492,7 @@ every branch merges.
 
   Merged to staging (PR #1357) and deployed: both staging hosts serve `a9685fa`. It merged without an independent Validate pass.
 
-- **The Merqify image buckets are named after the ShopLocal platform cell** (`#1339`, amendment 7 to `specs/2026-10-29-merqify-platform-move/`). `wrangler.toml` binds `shoplocal-images-staging` and `shoplocal-images-production`, the buckets the owner created, instead of `aheed-images-*`, which do not exist in the Merqify account and would have failed the first deploy. The dev bucket is `shoplocal-images-dev`. The runbook and `.env.example`/`.dev.vars.example` follow; `.dev.vars.example` also pointed local dev at the production image host, which has a hotlink rule. Store hosts are unchanged (`aheed[-staging].merqify.com`, `srimart[-staging].merqify.com`).
+- **The MerQify image buckets are named after the ShopLocal platform cell** (`#1339`, amendment 7 to `specs/2026-10-29-merqify-platform-move/`). `wrangler.toml` binds `shoplocal-images-staging` and `shoplocal-images-production`, the buckets the owner created, instead of `aheed-images-*`, which do not exist in the MerQify account and would have failed the first deploy. The dev bucket is `shoplocal-images-dev`. The runbook and `.env.example`/`.dev.vars.example` follow; `.dev.vars.example` also pointed local dev at the production image host, which has a hotlink rule. Store hosts are unchanged (`aheed[-staging].merqify.com`, `srimart[-staging].merqify.com`).
 
 ### Added
 
@@ -1486,12 +1501,12 @@ every branch merges.
   - **`--post`**, after the deploy: signed-out requests to `/` and a deep link must redirect to `*.cloudflareaccess.com`. A normal page fails the job at once and names the custom domain to remove.
   - **The docs host is now `docs-shoplocal.merqify.com`** (owner, 2026-10-30). The runbook, architecture and route test follow.
 
-  Until the staging environment's Cloudflare secrets name the Merqify account and its Access application exists (`#1339`), the docs deploy stays red: that is the guard refusing, not a new failure.
+  Until the staging environment's Cloudflare secrets name the MerQify account and its Access application exists (`#1339`), the docs deploy stays red: that is the guard refusing, not a new failure.
   Merged to staging (PR #1353); the first `deploy-docs-internal` run refused at `--pre` as designed, and nothing was deployed.
 
-- **Roadmap phase P12 — Platform move, Aheed launch & Nocaped decommission** (`specs/roadmap.md` 1.187.0). One milestone and board Phase for the Merqify move, the Aheed Food Centre launch at `aheedfoodcentre.co.uk` and freeing the Nocaped account, with three workstream parent issues (`#1336`, `#1337`, `#1338`) holding every related issue as a sub-issue and the order recorded as GitHub dependencies. Twelve new issues cover work that was tracked only in the runbook or nowhere (`#1339`–`#1350`). Planning only; no code change.
+- **Roadmap phase P12 — Platform move, Aheed launch & Nocaped decommission** (`specs/roadmap.md` 1.187.0). One milestone and board Phase for the MerQify move, the Aheed Food Centre launch at `aheedfoodcentre.co.uk` and freeing the Nocaped account, with three workstream parent issues (`#1336`, `#1337`, `#1338`) holding every related issue as a sub-issue and the order recorded as GitHub dependencies. Twelve new issues cover work that was tracked only in the runbook or nowhere (`#1339`–`#1350`). Planning only; no code change.
 
-- **Hosting moves to the Merqify Cloudflare account and a new Neon account** (issue `#1323`, spec `specs/2026-10-29-merqify-platform-move/`). The Nocaped account dropped to the Workers Free plan and can no longer deploy.
+- **Hosting moves to the MerQify Cloudflare account and a new Neon account** (issue `#1323`, spec `specs/2026-10-29-merqify-platform-move/`). The Nocaped account dropped to the Workers Free plan and can no longer deploy.
   - **New hosts on `merqify.com`**: `aheed-staging`, `srimart-staging` and `images-staging` for staging; `aheed`, `srimart` and `images` for production; `docs` for the internal docs behind Access. The scheduler and the image security policy follow.
   - **`scripts/migrate-to-new-neon.ts`** fills a new, freshly migrated database from the old staging one. It defaults to a dry run. It copies the two stores, real users and **10% of the products** (245 for Aheed, plus SriMart's 3). It leaves behind test orders, carts, payments, logs and every `@example.com` account. It keeps the original ids, copies the images and re-counts everything at the end.
   - **A migrated database is never empty**, so the copy accepts a target holding only the vendor every migration inserts (`aheed-food-centre`), replaces it with the copied one at `--apply`, and refuses if that vendor already owns any rows or any other store exists. A failed `--apply` leaves a partial target: reset it, do not re-run. Found by the first validation run; the original "target holds no store" refusal could never pass.
@@ -1500,9 +1515,9 @@ every branch merges.
   - **The UK location reference database and the dev database move too.** Reference data is rebuilt in the new Neon account from the public datasets with the existing sync script. Its direct URL must name the primary, which also fixes the replica problem in `#1123`. Dev is migrated and seeded.
   - **`configure-env` now runs wrangler against the account named in the file being pushed**, not the machine's login, and prints that account first. It also pushes the two reference database URLs and, for production, the image storage keys the daily image job reads from GitHub. Dev's images bucket moves too.
   - **"Freeing Nocaped" checklist**: every old Worker, bucket, token, Neon project and external registration, each removed only after both environments are proven and with owner approval.
-  - **Runbook**: `docs/developer-portal/env-setup.md`, "Merqify account": what the owner creates (the Access application for the docs site first), the `secrets/merqify-*.vars` files, the staging cut-over steps, production order and rollback.
+  - **Runbook**: `docs/developer-portal/env-setup.md`, "MerQify account": what the owner creates (the Access application for the docs site first), the `secrets/merqify-*.vars` files, the staging cut-over steps, production order and rollback.
 
-  Nothing changes until the owner's Merqify and Neon setup exists and the secrets move. No schema change.
+  Nothing changes until the owner's MerQify and Neon setup exists and the secrets move. No schema change.
   Merged to staging (PR #1334) but not deployed: `deploy-staging`'s route guard refuses until staging's
   `VendorDomain` rows name the `merqify.com` hosts, so staging stays on its last build until the cut-over.
 

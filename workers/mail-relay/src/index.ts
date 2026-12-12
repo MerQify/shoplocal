@@ -2,7 +2,7 @@
  * The AFC mail relay Worker (#1627).
  *
  * WHY IT EXISTS. Cloudflare only lets a Worker's `send_email` binding send from a domain onboarded
- * for Email Sending in the SAME account. The AFC application Workers run in the Merqify account;
+ * for Email Sending in the SAME account. The AFC application Workers run in the MerQify account;
  * `aheedfoodcentre.co.uk` is onboarded in the Aheed Food Centre account, where its zone lives. So
  * this Worker runs in the Aheed account, and the application asks it to send store mail
  * (`lib/email/relay.ts`). If it is unreachable the application falls back to its own platform

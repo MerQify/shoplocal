@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Image library" };
 const STATUSES: readonly HubStatus[] = ["PENDING_REVIEW", "APPROVED", "REJECTED"];
 
 /**
- * #1671 — the store's view of the Merqify Image Hub: search, preview, upload, review and assign.
+ * #1671 — the store's view of the MerQify Image Hub: search, preview, upload, review and assign.
  *
  * Staff and store admins may open it (R6). Approve, reject and assign-to-category are store-admin
  * only (owner decision, 2026-11-20); the page hides those controls from staff and the service

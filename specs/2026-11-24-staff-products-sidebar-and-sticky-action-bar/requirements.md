@@ -61,6 +61,6 @@ The staff products management dashboard (`/staff/products`) previously placed se
 - Primary CTA `+ New product` prominently anchored at the top right.
 
 ### 6. Design System & Performance Preservation
-- Retain Merqify design tokens (`text-primary`, `bg-action`, `rounded-2xl`, `rounded-full`).
+- Retain MerQify design tokens (`text-primary`, `bg-action`, `rounded-2xl`, `rounded-full`).
 - Retain Cloudflare KV facet caching (`metadata:v1:facets:<vendorId>`) with zero-failure database fallback.
 - Preserve 100% of existing functionality with zero lost features.

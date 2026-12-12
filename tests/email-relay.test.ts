@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe("R3 — resolveSender with relay domains", () => {
-  const base = { sender: STORE, platformFrom: "no-reply@merqify.test", platformName: "Merqify" };
+  const base = { sender: STORE, platformFrom: "no-reply@merqify.test", platformName: "MerQify" };
 
   it("sends as the store via the relay when the domain is a relay domain", () => {
     expect(

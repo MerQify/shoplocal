@@ -142,7 +142,7 @@ describe("Icon Credits & Cart Tooltip Polish (#1257)", () => {
     // Platform branding badge exists
     const poweredBadge = screen.getByTestId("platform-powered-badge");
     expect(poweredBadge).toBeTruthy();
-    expect(poweredBadge.textContent).toMatch(/Levelled Up by Merqify|Powered by/);
+    expect(poweredBadge.textContent).toMatch(/Levelled Up by MerQify|Powered by/);
 
     // Raw licences link
     const rawLicencesLink = container.querySelector('a[href="/third-party-icon-licenses.txt"]');

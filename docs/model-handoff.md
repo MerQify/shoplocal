@@ -87,7 +87,7 @@ reconciliation. If overall project state did not materially change, leave this f
     - `afc-store-production` runs Aheed Food Centre's own Stripe account in live mode: a restricted
       key (Checkout Sessions: Write) and a live webhook at `www.aheedfoodcentre.co.uk/api/webhooks/stripe`.
     - Proven by owner order `AHE-20261120-SLUAJ9`: webhook 200, email received, refunded.
-    - Merqify's account and AFC staging (test keys) are unchanged. Detail is on `#113`.
+    - MerQify's account and AFC staging (test keys) are unchanged. Detail is on `#113`.
   - **Image Hub on production:** both production stores have `IMAGE_HUB_URL`/`IMAGE_HUB_API_KEY`.
     The library and picker work on production (browser pass done 2026-11-20).
   - **`#1689` is PARKED by the owner:** intermittent 500 "promise created by a request that has
@@ -146,7 +146,7 @@ reconciliation. If overall project state did not materially change, leave this f
     unverified. Sanity check: `env-setup.md`, "Sanity check: verified mailboxes and suggested
     sender".
     - **Owner prerequisite for the live dropdown:** add **Email Routing Addresses: Read** to the
-      staging and production Merqify tokens (same token values, no redeploy). On 2026-11-03 the
+      staging and production MerQify tokens (same token values, no redeploy). On 2026-11-03 the
       staging and production tokens both answered **403** (error 10000), so staging and production show the text-field
       fallback, as designed. Re-run sanity steps 3-8 once it is added.
     - `#1392` stays open for routing-rule and sending-domain state.
@@ -174,7 +174,7 @@ reconciliation. If overall project state did not materially change, leave this f
     **catch-all** to `info-merqifyhub@googlegroups.com` and one rule, `info@merqify.com` to
     `info-merqify@googlegroups.com`. There are **no Worker rules**, so the inbound Worker is unused
     and all inbound store mail lands in the hub. (The `#1409` contact form does use the Client
-    Setup forward-to, as its send recipient.) Neither Merqify token
+    Setup forward-to, as its send recipient.) Neither MerQify token
     can read routing rules (error 10000), so this is visible only in the dashboard.
   - **`#1408`:** CI `docs-gates` does not compile the docs site as MDX, so a bare `<tag>` in
     `docs/` or `specs/` passes CI and then fails `deploy-docs-internal` after the merge. It happened
@@ -188,7 +188,7 @@ reconciliation. If overall project state did not materially change, leave this f
     - `info-afc@googlegroups.com`: Aheed's forward-to;
     - `info-srimart@googlegroups.com`: SriMart's;
     - `info-merqifyhub@googlegroups.com`: the platform default (`#1399`) and the fallback;
-    - `info-merqify@googlegroups.com`: Merqify itself.
+    - `info-merqify@googlegroups.com`: MerQify itself.
 
     Test from a non-owner mailbox: a group owner's own post shows only in Sent.
   - **Staging inbound secrets are SET** (owner ran the script, 2026-11-02): `INBOUND_EMAIL_TOKEN`
@@ -233,7 +233,7 @@ reconciliation. If overall project state did not materially change, leave this f
   - **This machine's TLS fails on any POST to Cloudflare hosts**, so POST checks against staging must
     run from elsewhere.
 
-- **2026-10-31 (`#1341` + `#1325`): PRODUCTION IS ON MERQIFY.** Promotion PR #1366, merge
+- **2026-10-31 (`#1341` + `#1325`): PRODUCTION IS ON MerQify.** Promotion PR #1366, merge
   `ff1c13b`. `main` and `staging` are level again.
   - **Hosts.** `aheed.merqify.com` and `srimart.merqify.com` report `ff1c13b`, `db.ok`, and the
     reference database reachable. The database is Neon `ep-dry-mouse`, filled from old staging.
@@ -253,13 +253,13 @@ reconciliation. If overall project state did not materially change, leave this f
     `NODE_OPTIONS=--dns-result-order=ipv4first`; see `env-setup.md`.
   - **Sanity check:** `env-setup.md`, "Sanity check: production after the cut-over".
 
-- **2026-10-31 (`#1356` Document): STAGING IS LIVE ON MERQIFY, and the docs guard passes.**
+- **2026-10-31 (`#1356` Document): STAGING IS LIVE ON MerQify, and the docs guard passes.**
   - **Staging serves `a9685fa`** on `aheed-staging.merqify.com` and `srimart-staging.merqify.com`
     (`/api/health` ok, `db.ok: true`, images on `images-staging.merqify.com`, reference reachable, no
     drift). `deploy-staging` and `deploy-docs-internal` both succeeded on `0ca03fd` and `a9685fa`
     (runs 41179895144, 41179895152). The staging half of the cut-over is done; production is `#1341`.
   - **`docs-shoplocal.merqify.com` is behind Access:** signed out, `/` returns 302 to
-    `*.cloudflareaccess.com`, so `#1328`'s `--pre` and `--post` both pass in the Merqify account.
+    `*.cloudflareaccess.com`, so `#1328`'s `--pre` and `--post` both pass in the MerQify account.
   - **`#1356` is MERGED TO STAGING (PR #1357), board `In Review`, without an independent Validate.**
     The demo logins are `demo-*@merqify.com` (roster `scripts/lib/demo-roster.ts`); new staging's six
     accounts were renamed in place. Email Routing (R15/R16) is deferred by the owner.
@@ -274,16 +274,16 @@ reconciliation. If overall project state did not materially change, leave this f
     create an empty database on `Shoplocal Staging` → `scratch` and put its URL in
     `secrets/validate-1333.vars`. `scratch`'s "Reset from parent" now copies filled staging, so it
     is no longer a clean target for the copy. Detail: `specs/2026-10-31-atomic-neon-copy/build-notes.md`.
-  - **The Merqify reference DB is no longer empty:** staging health shows `os-open-names` synced
+  - **The MerQify reference DB is no longer empty:** staging health shows `os-open-names` synced
     2026-10-30 23:34 (23,551 rows). Still confirm the 2026-11-03 `sync-reference-data` run (`#1123`).
 
 - **2026-10-30 (`#1328` Document): P12 exists, the reference secret moved, and the docs guard is
   MERGED TO STAGING (PR #1353, `ba42b79`), board `In Review`.**
-  - **P12 tracks the Merqify move, the Aheed launch and freeing Nocaped** (`specs/roadmap.md`
+  - **P12 tracks the MerQify move, the Aheed launch and freeing Nocaped** (`specs/roadmap.md`
     1.187.0, PR #1351, `3df7a57`): milestone 25, board Phase `P12`, parents `#1336` (A), `#1337` (B),
     `#1338` (C) with sub-issues and GitHub "blocked by" links. Read the parent issues for the order.
     The board now has six P12 `High` items (`#1336`, `#1339`, `#1328`, `#1123`, `#1323`, `#1341`).
-  - **GitHub `UK_LOCATION_REF_DIRECT_URL` (staging and production) now names the Merqify reference
+  - **GitHub `UK_LOCATION_REF_DIRECT_URL` (staging and production) now names the MerQify reference
     primary** (`ep-late-mud-zalcsvmm`, eu-west-2), set 2026-10-30 from `secrets/merqify-*.vars`.
     It is the primary (`pg_is_in_recovery()` false) but **empty (0 tables)**; the 2026-11-03
     `sync-reference-data` run on `main` runs `ref:migrate` first, so it should build it rather than
@@ -302,9 +302,9 @@ reconciliation. If overall project state did not materially change, leave this f
     guard working; it turns green after `#1339`. `deploy-staging` (run 41122451690) still fails at
     `verify-worker-routes` (3 vendor hosts unrouted), unchanged since `#1323`. (Superseded 2026-10-31:
     both now deploy; see above.)
-  - **Validated in-session, not independent.** Live: R13 (real Merqify API, refused), R14, R10.
+  - **Validated in-session, not independent.** Live: R13 (real MerQify API, refused), R14, R10.
     **Unverified:** R15 (owner-gated, `#1339`) and R18's local `kms/site-internal` build (stopped
-    for low memory; CI `docs-gates` passed). Measured 2026-10-30: the Merqify staging token already
+    for low memory; CI `docs-gates` passed). Measured 2026-10-30: the MerQify staging token already
     gets HTTP 200 from the Access list (so it has the read permission), and **both accounts list 0
     Access applications**, so whether the list returns `policies` inline is still unknown. If not,
     `--pre` fails closed on a correct setup and needs a per-app policies call. Check it when the
@@ -317,17 +317,17 @@ reconciliation. If overall project state did not materially change, leave this f
   Staging deploys were already failing since 2026-10-28 (Nocaped on Free, `code 100328`), so
   restoring the old routes would not help. **Owner decision: leave staging as is until the cut-over.**
   Staging serves `9a32058`; no `/api/health` was read. Spec and build notes:
-  `specs/2026-10-29-merqify-platform-move/`; runbook `docs/developer-portal/env-setup.md`, "Merqify
+  `specs/2026-10-29-merqify-platform-move/`; runbook `docs/developer-portal/env-setup.md`, "MerQify
   account". `#1323` stays `In Progress`.
   - **Validated in-session (not independent).** Verified live on a scratch Neon branch. **Unverified:**
     R8(iii) protected-host refusal, R13 production-target run (reset scratch first), R18 images,
-    R24–R27 (after the owner's Merqify setup and a staging deploy), R28 live reference DB.
+    R24–R27 (after the owner's MerQify setup and a staging deploy), R28 live reference DB.
   - **Pending owner action:** rotate the R2 token whose secret key was printed into the validation
     transcript. The scratch Neon branch is filled and needs a "Reset from parent" before another apply.
   - **Cut-over order:** move staging data to the new Neon (`migrate-to-new-neon.ts`), update
     `VendorDomain` to the `merqify.com` hosts, then deploy and read `/api/health`.
   - **Owner direction:**
-    - **Merqify is the new Cloudflare account** (it holds `merqify.com` and no Workers yet), and
+    - **MerQify is the new Cloudflare account** (it holds `merqify.com` and no Workers yet), and
       **Neon is a fresh account**.
     - The new databases are **filled from old staging**: 10% of products and no test orders. The
       copy skips demo users because their roles are stale, and **demo logins are re-added with
@@ -339,7 +339,7 @@ reconciliation. If overall project state did not materially change, leave this f
     - **Old production (`#1289`) is never read.** The new Neon account makes `#1289` moot for
       deploys.
     - **Amendment (spec `51b8842`): EVERYTHING moves and Nocaped is freed.**
-      - The `uk-location-reference` database is rebuilt from public data in the Merqify Neon
+      - The `uk-location-reference` database is rebuilt from public data in the MerQify Neon
         account; its new primary also fixes `#1123`. The dev database moves too.
       - **`configure-env` now targets the account named in the file**, not the machine's
         `wrangler login`.
@@ -361,20 +361,20 @@ reconciliation. If overall project state did not materially change, leave this f
       refuses to send without them. Nothing new is registered with Resend.
   - **Four Cloudflare accounts:**
     - **Nocaped:** old; Free plan, cannot deploy.
-    - **Merqify:** the target.
+    - **MerQify:** the target.
     - **Aheed Food Centre:** `aheedfoodcentre.co.uk` with no DNS records. It is under the Nocaped
-      login **temporarily** and moves under the Merqify login after Cloudflare's 7-day wait.
+      login **temporarily** and moves under the MerQify login after Cloudflare's 7-day wait.
     - **Cobrasmash:** what this machine's `wrangler login` points at. It is **not this project's**,
       so run `npx wrangler whoami` before any manual wrangler command.
   - **Security findings:**
     - **The shared `CLOUDFLARE_API_TOKEN`** in `.dev.vars` and `secrets/*.vars` can read the Nocaped
-      **and** Aheed accounts. It is replaced by per-environment tokens scoped to the Merqify account.
+      **and** Aheed accounts. It is replaced by per-environment tokens scoped to the MerQify account.
     - **On old staging, `demo-admin` is still a platform ADMIN**, because `#1319`'s demotion never
       reached it.
     - **Every role on old staging belongs to an `@example.com` account**, so the new databases need
       `scripts/grant-role.ts` for a first admin.
   - **Neon state, seen in the owner's console on 2026-10-29.**
-    - The Merqify organization holds `Shoplocal`, `Shoplocal Staging`, `uk-location-reference`,
+    - The MerQify organization holds `Shoplocal`, `Shoplocal Staging`, `uk-location-reference`,
       `Aheed Food Centre` and `Aheed Food Centre Staging`, all in London.
     - `Shoplocal Staging`'s default branch is named **`staging`**, with children **`dev`** and
       **`scratch`**.
@@ -396,12 +396,12 @@ reconciliation. If overall project state did not materially change, leave this f
     `Vendor` cascade), and `--apply` deletes it before inserting the copied vendors. Spec commit
     `8fe054b8`, implementation in the next commit. **Spec and Build both ran on Sonnet 5.5 at the
     owner's request, not Opus 5.**
-  - **Next:** the owner's Merqify setup, then the cut-over (order above). Before any further
+  - **Next:** the owner's MerQify setup, then the cut-over (order above). Before any further
     `--apply` the owner resets `scratch` ("Reset from parent", then
     `env -u DIRECT_URL -u DATABASE_URL DIRECT_URL=<scratch direct> DATABASE_URL=<scratch direct> npx prisma migrate deploy`);
     auto mode blocks migrations and protected-host script runs, so hand over a `! <command>`.
     `--apply` ran once against `scratch` and passed.
-    The live rows R24–R28 wait for the owner's Merqify setup: Workers Paid; **the Access
+    The live rows R24–R28 wait for the owner's MerQify setup: Workers Paid; **the Access
        application for `docs-shoplocal.merqify.com` before any secret is pushed** (`#1328`); the three image
        buckets with the hotlink rule on staging and production only; scoped tokens; the filled
        `merqify-*.vars` files. Report them **unverified** until then.
@@ -763,7 +763,7 @@ reconciliation. If overall project state did not materially change, leave this f
     now requires checking **one variable at a time** and never branching on `printenv`'s exit code.
     The guard shipped in `#490` (`scripts/lib/protected-hosts.ts`) refuses this host by name before
     any client is constructed, and was verified doing so against this exact exported value — so
-    bulk-write scripts are now covered even when the human check is misread. (After the Merqify
+    bulk-write scripts are now covered even when the human check is misread. (After the MerQify
     move it read only the old env files, so the live databases were unprotected until `#1825`,
     10 Dec 2026; it now reads every deployed environment's `secrets/*.vars`.)
     **The production Neon password was disclosed in the 2026-10-20 session transcript** by a
@@ -1315,15 +1315,15 @@ this exposed. `docs/developer-portal/env-setup.md` now carries both halves (move
 `#783` — staging and production still share one Cloudflare API token, which was `#219` step 3 and
 became untracked when that issue closed.
 
-## The Merqify Image Hub is a separate service the store consumes (`#1669`; phase 1a in production 2026-11-20)
+## The MerQify Image Hub is a separate service the store consumes (`#1669`; phase 1a in production 2026-11-20)
 
 - **It is not part of this repo.** `MerQify/image-hub` is its own repository, Cloudflare
-  account (**Merqify Image Hub**, `ba15695d24d8a84ea3a833270432d97a`), Neon project
+  account (**MerQify Image Hub**, `ba15695d24d8a84ea3a833270432d97a`), Neon project
   (`merqify-image-hub`) and Worker. It holds a central image library with licence, attribution,
   review status and usage records, behind a `/v1` API (`openapi.yaml` in that repo).
 - **The store is a consumer and holds exactly two values:** `IMAGE_HUB_URL` and
   `IMAGE_HUB_API_KEY` (`lib/config.ts` `getImageHubEnv()`). Keys are issued per Worker by the hub
-  operator with `npm run keys` in the hub repo. All four (Merqify and AFC cells, staging and
+  operator with `npm run keys` in the hub repo. All four (MerQify and AFC cells, staging and
   production) were issued 2026-11-20 under application `shoplocal`, so Aheed has one library
   across both cells.
 - **Hub credentials never enter the store.** `secrets/image-hub-{staging,production}.vars` in this
@@ -1332,7 +1332,7 @@ became untracked when that issue closed.
 - **Where it stands (2026-11-20):** 1b is merged to `staging` (PR #1676) and validated there.
   Both staging store Workers carry `IMAGE_HUB_URL` / `IMAGE_HUB_API_KEY`. **The production store
   Workers do not.** Promotion needs those two secrets set on `aheed-store-production` and
-  `afc-store-production` (owner command; method in env-setup, "Merqify Image Hub consumer keys").
+  `afc-store-production` (owner command; method in env-setup, "MerQify Image Hub consumer keys").
 - **Phases:**
   - 1a: hub service, in hub production.
   - 1b `#1671`: store gallery client, `/staff/image-library`, `specs/2026-11-20-image-hub-gallery/`.

@@ -1,4 +1,4 @@
-# Move hosting to Merqify's Cloudflare account and data to a new Neon account (build notes)
+# Move hosting to MerQify's Cloudflare account and data to a new Neon account (build notes)
 
 Written at the end of Build, **before** the Clear. Spec committed `418235b`; implementation
 `2c16f31` on `feature/merqify-platform-move`. That branch was cut from `docs/carry-forward-1324`, so
@@ -52,7 +52,7 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
   writes one `VendorRoleAuditLog` row in one transaction with `actorId: null`. It refuses a missing
   user and an `@example.com` address unless `--allow-demo` is passed.
 - **Docs.**
-  - `env-setup.md` 1.23.0 has a new "Merqify account" section (R21): the account-check guard, the
+  - `env-setup.md` 1.23.0 has a new "MerQify account" section (R21): the account-check guard, the
     owner checklist, the files and command, the eight staging cut-over steps, the production order,
     and rollback.
   - `architecture.md` 1.44.0 has a "Where it runs" paragraph (R22).
@@ -71,7 +71,7 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
     and `CLOUDFLARE_API_TOKEN` from the file being pushed.** It prints
     `Cloudflare target: account …<last 6>` in both the dry run and the real run.
   - **Why this matters:** before the change it ran wrangler under the machine's stored login, which
-    on this machine is the unrelated Cobrasmash account, so Merqify's Worker secrets would have been
+    on this machine is the unrelated Cobrasmash account, so MerQify's Worker secrets would have been
     written there. The dry run was checked with dummy files, with and without the reference keys.
 - **`scripts/migrate-to-new-neon.ts` (R31).** The plan prints "WARNING: copied values still naming
   nocaped". Against old staging that is `VendorConfig.senderEmail: 2`. The third sender address and
@@ -80,7 +80,7 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
   `orders@aheed.merqify.com` and `orders@srimart.merqify.com`, and the example host is
   `example-grocer.merqify.com`. The invalid fixture and the test's replace regex follow.
   `secrets/example.vars` explains `RESEND_FROM_EMAIL` and the two optional reference keys.
-- **Runbook (R28, R33, R34).** `env-setup.md` "Merqify account" gains:
+- **Runbook (R28, R33, R34).** `env-setup.md` "MerQify account" gains:
   - four Neon projects in the owner list;
   - the account-override rule for `configure-env` and for hand-set secrets;
   - a "Reference database (rebuilt, not copied)" section: `ref:migrate` with **both** reference
@@ -92,7 +92,7 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
   - the "Freeing Nocaped" table: every resource, each removed only after both environments are
     validated and with owner approval. It also notes that `protected-hosts.ts` reads exactly
     `secrets/staging.vars` and `secrets/production.vars`, so those files should eventually hold the
-    Merqify values.
+    MerQify values.
 
 ### Amendment 2 (from the environment-variable audit): gaps 1–3
 
@@ -105,13 +105,13 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
     none.
 - **Gap 2 (R33, R34).** Dev also used Nocaped R2: bucket `aheed-images-dev` behind
   `images.dev.aheedfoodcentre.nocaped.com`. The runbook now:
-  - creates a Merqify `aheed-images-dev` bucket at `images-dev.merqify.com`;
+  - creates a MerQify `aheed-images-dev` bucket at `images-dev.merqify.com`;
   - lists the new dev keys for `.env`/`.dev.vars`;
   - puts the old dev bucket in "Freeing Nocaped".
 
   While editing, the runbook's Development section showed a pairing nobody had carried over:
   **staging and production image hosts have a hotlink (referer) rule, and the dev host has none** so
-  images load under `localhost`. The owner list now asks for the same pairing on the Merqify hosts,
+  images load under `localhost`. The owner list now asks for the same pairing on the MerQify hosts,
   and the Development table shows old and new hosts side by side.
 - **Gap 3.** Corrected the false "`secrets/staging.vars` lacks the S3 keys" in `plan.md`, this file
   and the runbook. All five are present (bucket `aheed-images-staging`).
@@ -132,13 +132,13 @@ it also carries `#1324`'s Document commit (`237bd37`: roadmap row 1.186.0, hando
 
 ### Amendment 4: platform cell plus dedicated client cells (owner, 2026-10-29)
 
-- **Owner's Neon organization "Merqify"** (from a screenshot; the plan is probably Free; I have no
+- **Owner's Neon organization "MerQify"** (from a screenshot; the plan is probably Free; I have no
   Neon access) holds five empty London projects: `uk-location-reference`, `Shoplocal`,
   `Shoplocal Staging`, `Aheed Food Centre` and `Aheed Food Centre Staging`.
 - **Owner model:**
   - ShopLocal is the subscription multi-vendor platform;
   - Aheed Food Centre (`aheedfoodcentre.co.uk`) is an independent business with its own database,
-    managed through Merqify.
+    managed through MerQify.
 - **Decisions (AskUserQuestion):**
   - the platform database holds SriMart plus an **Aheed demo copy**;
   - **this slice moves the platform cell only**, and the Aheed cell is `#1331`;
@@ -324,7 +324,7 @@ Spec commit `8fe054b8`. Implementation is the commit after it.
     restored.
 - **The image `contentType` comes from the key's extension.** The source's own `content-type` header
   is not carried over.
-- **`R24`–`R27` (live staging) cannot run until the owner's setup exists**: the Merqify account on
+- **`R24`–`R27` (live staging) cannot run until the owner's setup exists**: the MerQify account on
   Workers Paid, buckets, scoped tokens, the Access application, and the new Neon projects. Report
   them unverified until then.
 - **The docs site's public exposure.** If the staging environment's Cloudflare secrets are repointed
@@ -335,7 +335,7 @@ Spec commit `8fe054b8`. Implementation is the commit after it.
   (`code 100328`). The docs deploy dropping its old `docs.internal…nocaped.com` route may tear down
   the old docs custom domain, or fail on a zone it cannot see. Either way nothing reaches a merqify
   host. Prefer moving the secrets (runbook steps 1–5) before merging.
-- **`wrangler secret put` against a Worker that does not exist yet in the Merqify account** may
+- **`wrangler secret put` against a Worker that does not exist yet in the MerQify account** may
   prompt to create it, or fail, because `configure-env` pipes the value through stdin. If it
   reports no such Worker, run `deploy-staging` once (it creates the Worker; the app will error
   without its secrets, which is harmless on a new host), then re-run `configure-env`. Untested.

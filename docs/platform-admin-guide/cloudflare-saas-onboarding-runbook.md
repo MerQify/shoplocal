@@ -136,7 +136,7 @@ Before beginning, gather the following parameters:
    > `afc-store-production`) must use **its own cell's origin**, or its traffic reaches the platform
    > Worker, with the platform database and the platform Google client, whenever its routes do not
    > intercept it. That happened to `staging.aheedfoodcentre.co.uk` on 2026-11-10 (#1482): Google
-   > sign-in failed with `redirect_uri_mismatch`, and the footer said "Merqify".
+   > sign-in failed with `redirect_uri_mismatch`, and the footer said "MerQify".
    >
    > - Give the cell's Worker an origin custom domain in `wrangler.toml`, e.g.
    >   `afc-staging-origin.merqify.com` with `custom_domain = true` under `[env.afc-staging]`, and list
@@ -302,7 +302,7 @@ access-control-allow-origin: *
 | **HTTP 522 Connection Timed Out** | No Worker Route listening on `fallback.merqify.com/*`. | In Cloudflare Workers, add Route `fallback.merqify.com/*` bound to the platform production Worker (`aheed-store-production`), never to a cell. |
 | **HTTP 307 Temporary Redirect to `/coming-soon`** | Hostname missing from Neon `VendorDomain` table. | Insert row into `VendorDomain` matching `www.<client-domain>` with `isCanonical: true`. |
 | **Staging loads Production content** | Custom hostname CNAME points to `fallback.merqify.com` instead of staging origin, or wildcard `*/*` route exists on prod Worker. | 1. Remove `*/*` route from prod Worker.<br/>2. Point `staging` custom hostname to `aheed-staging.merqify.com`. |
-| **Dedicated-cell staging shows the platform (footer says Merqify, Google `redirect_uri_mismatch`)** | The client zone's proxied `staging` CNAME targets a **platform** Worker host (`aheed-staging.merqify.com`), and/or the custom hostname's origin does. | 1. In the client account's DNS, set the `staging` CNAME target to the cell's origin (`afc-staging-origin.merqify.com`), proxied. This is the fix that moved traffic on 2026-11-10.<br/>2. Point the custom hostname's Origin server and SNI at the same host. See the Stage 2 warning for dedicated cells (#1482). |
+| **Dedicated-cell staging shows the platform (footer says MerQify, Google `redirect_uri_mismatch`)** | The client zone's proxied `staging` CNAME targets a **platform** Worker host (`aheed-staging.merqify.com`), and/or the custom hostname's origin does. | 1. In the client account's DNS, set the `staging` CNAME target to the cell's origin (`afc-staging-origin.merqify.com`), proxied. This is the fix that moved traffic on 2026-11-10.<br/>2. Point the custom hostname's Origin server and SNI at the same host. See the Stage 2 warning for dedicated cells (#1482). |
 | **Store loads but Logo/Icons show broken image (HTTP 403)** | Cloudflare WAF Custom Rule on `merqify.com` blocking cross-domain referrers. | In `merqify.com` Security > Custom Rules, disable referrer block or whitelist `<client-domain>`. |
 | **`DNS_PROBE_FINISHED_NXDOMAIN` in browser** | Local ISP / Wi-Fi router cached stale DNS records before nameserver update completed. | Enable Chrome Secure DNS (DoH using Cloudflare 1.1.1.1) or flush local DNS (`ipconfig /flushdns`). |
 

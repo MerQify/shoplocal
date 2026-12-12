@@ -83,8 +83,8 @@ const TARGETS: Target[] = [
   // the file that WINS under `npm run preview`. A rotation that updated `.env` and forgot this one
   // passed cleanly while local preview stayed broken.
   { label: "dev.vars", path: ".dev.vars" },
-  // #1825 — the Merqify files. `secrets/staging.vars`/`production.vars` hold the old Nocaped
-  // buckets and reported a false REJECTED after the Merqify move. Worker names are unchanged.
+  // #1825 — the MerQify files. `secrets/staging.vars`/`production.vars` hold the old Nocaped
+  // buckets and reported a false REJECTED after the MerQify move. Worker names are unchanged.
   { label: "staging", path: "secrets/merqify-staging.vars", worker: "aheed-store-staging" },
   {
     label: "production",

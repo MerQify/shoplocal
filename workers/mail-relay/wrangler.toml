@@ -1,7 +1,7 @@
 #:schema ../../node_modules/wrangler/config-schema.json
 #
 # The AFC mail relay Worker (#1627). Runs in the **Aheed Food Centre** Cloudflare account — NOT the
-# Merqify account every other Worker here uses — because Cloudflare only lets a `send_email` binding
+# MerQify account every other Worker here uses — because Cloudflare only lets a `send_email` binding
 # send from a domain onboarded for Email Sending in its own account, and `aheedfoodcentre.co.uk` is
 # onboarded there. See workers/mail-relay/src/index.ts.
 #

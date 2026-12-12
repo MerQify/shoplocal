@@ -87,7 +87,7 @@ automatic abandoned-cart email.
 Every customer email is rendered by one layout (`lib/email/layout/render.ts`) from structured
 content, so they share one design: the store's mark and name at the top, a heading, the key facts
 (order number, slot) in a panel, one button, a reassurance line, and a footer with the store's
-address and site, why the email was sent, and "Powered by Merqify".
+address and site, why the email was sent, and "Powered by MerQify".
 
 - **Branding is the store's own data**: name, square mark (PNG), dark brand colour for the button
   and accent, cream for the background, `VendorLocation` for the address. A colour white text
@@ -107,7 +107,7 @@ address and site, why the email was sent, and "Powered by Merqify".
   fails; queued retries keep what was rendered.
 - **Preview:** `npm run email:preview -- --vars <secrets file> --vendor <slug> --out <file>` renders
   every template with the store's real branding into one page. Nothing is sent.
-- "Powered by" is always Merqify, never `PLATFORM_NAME`: the dedicated cells set that to the
+- "Powered by" is always MerQify, never `PLATFORM_NAME`: the dedicated cells set that to the
   store's own name.
 
 ## Code map
@@ -128,7 +128,7 @@ address and site, why the email was sent, and "Powered by Merqify".
 ## Sanity check after a change (`#1552`, `#1554`, `#1558`, `#1564`)
 
 Run on staging first, from an address on `EMAIL_ALLOWED_RECIPIENTS`, while tailing the app Worker
-(`npx wrangler tail afc-store-staging`, with `CLOUDFLARE_ACCOUNT_ID` set to the Merqify account).
+(`npx wrangler tail afc-store-staging`, with `CLOUDFLARE_ACCOUNT_ID` set to the MerQify account).
 
 | Step | Expected |
 | --- | --- |
@@ -138,7 +138,7 @@ Run on staging first, from an address on `EMAIL_ALLOWED_RECIPIENTS`, while taili
 | 4. On an eligible row, press **Send reminder** | The row changes to "Sent … by `<you>`"; the log shows `event=ABANDONED_CHECKOUT_REMINDER status=sent`; pressing it again is impossible. |
 | 5. With `PLATFORM_ALERT_TELEGRAM_CHAT_ID` set, wait for an error-rate breach | One "Error rate alert" in that chat, then nothing more for an hour. |
 | 6. Register again with an allowlisted address that already has an account (`#1558`) | The screen says "Check your email"; the inbox gets "`[STAGING] You already have an account with <store>`"; no account is created and no "New account" alert fires. |
-| 7. As a store admin open `/staff/email-templates`, edit a field of **Order confirmed**, press **Send test**, then **Reset to default** twice (`#1564`) | The preview updates as you type; the inbox gets "`[STAGING] [Test] …`" in the store's design with "Powered by Merqify" and a plain-text part; the list shows "Edited", then "Default" after the reset. |
+| 7. As a store admin open `/staff/email-templates`, edit a field of **Order confirmed**, press **Send test**, then **Reset to default** twice (`#1564`) | The preview updates as you type; the inbox gets "`[STAGING] [Test] …`" in the store's design with "Powered by MerQify" and a plain-text part; the list shows "Edited", then "Default" after the reset. |
 
 **Last run:** 2026-11-14, production (`#1564`). Step 7: the owner checked the templates page on AFC
 staging and approved; after promotion (`5d2bee9c`) the `email_template_override` migration applied
