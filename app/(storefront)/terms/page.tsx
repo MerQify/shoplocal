@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentVendorProfile } from "@/lib/vendor-service";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { PLATFORM_LEGAL_PROVIDER } from "@/lib/platform-defaults";
 
 export const dynamic = "force-dynamic";
 
@@ -99,8 +100,7 @@ export default async function TermsPage() {
           <h2 className="text-lg font-semibold text-primary">5. Who You Are Buying From</h2>
           <p className="text-sm text-primary-muted leading-relaxed">
             You are buying from {vendorName}, which is responsible for the products, prices and your
-            order. This website runs on ordering software provided by Srikanth Gedela, trading as
-            MerQify.
+            order. This website runs on ordering software provided by {PLATFORM_LEGAL_PROVIDER}.
           </p>
         </section>
 
