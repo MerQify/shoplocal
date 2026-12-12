@@ -39,6 +39,16 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
+- **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
+  `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
+  "MerQify", and the Terms page names "Srikanth Gedela, trading as MerQify" while registration is
+  pending; `tests/company-name.test.ts` guards it, and the rule is in `CLAUDE.md`, `AGENTS.md` and
+  `GEMINI.md` (#1842). `/api/health` `0448d36` ok on all three production hosts. Earlier releases:
+  10 Dec `3883144` (#1830, `#1825` script guards) and 11 Dec `f601939` (#1835, `#1831` offer
+  cards). Same day, outside a slice: "£0.00" unit labels blanked in the AFC production and staging
+  data; the loader and staff-form fix is `#1836` (Backlog). The other MerQify repos (website,
+  image-hub, video-studio, cobrasmash, standards) got the name rule the same day.
+
 - **2026-12-09: gate 5 is in production (`#1806`; promotion PR #1818, `7f1aa68`).** Every
   `staging -> main` promotion fails `docs-gates` unless it carries a finished `releases/*.md`
   (from `npm run release:notes`, indexed by `kms:build-index`, merged to `staging` by a docs PR
