@@ -89,7 +89,7 @@ R11. The header comment of `scripts/migrate-to-new-neon.ts` no longer contains `
     states that a failed `--apply` rolls back and can be re-run, and documents
     `--simulate-failure`, with a usage line.
 
-R12. In `docs/developer-portal/env-setup.md`, "Merqify account" step 3 no longer contains
+R12. In `docs/developer-portal/env-setup.md`, "MerQify account" step 3 no longer contains
     `Reset it, do not re-run it`. Its replacement states two things:
     - a failed `--apply` rolls back, and the same command can be re-run;
     - a failure in the image copy after `committed:` leaves the rows in place, so a re-run refuses

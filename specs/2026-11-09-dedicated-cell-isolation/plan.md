@@ -26,8 +26,8 @@ Per `specs/architecture.md` ("Cells") and ADR-004:
 - The Next.js application runs on Cloudflare Workers (`@opennextjs/cloudflare`) with `@prisma/adapter-neon`.
 - Each Worker isolate maintains a single active database connection pool. Switching database connection targets dynamically per HTTP request was evaluated and rejected: it exhausts isolate socket limits, breaches connection bounds, and requires rewriting the entire repository and auth boundary.
 - **ShopLocal (Platform Cell)**: Multi-tenant deployment on `merqify.com` (`aheed-staging`, `srimart-staging`, `aheed`, `srimart`), backed by the `Shoplocal` and `Shoplocal Staging` Neon databases. Tenants are isolated by tenant ID (`vendorId`).
-- **Aheed Food Centre (Dedicated Client Cell)**: An independent business operating at `aheedfoodcentre.co.uk` (and `staging.aheedfoodcentre.co.uk`). It requires **physical database isolation** (its own Neon projects: `Aheed Food Centre` and `Aheed Food Centre Staging`, already created in the Merqify Neon organisation, currently empty).
-- The dedicated cell shares the codebase, the Merqify Workers Paid plan, and the read-only `uk-location-reference` database, but has its own Workers, Neon database, R2 image bucket, secrets, and custom domain ingress.
+- **Aheed Food Centre (Dedicated Client Cell)**: An independent business operating at `aheedfoodcentre.co.uk` (and `staging.aheedfoodcentre.co.uk`). It requires **physical database isolation** (its own Neon projects: `Aheed Food Centre` and `Aheed Food Centre Staging`, already created in the MerQify Neon organisation, currently empty).
+- The dedicated cell shares the codebase, the MerQify Workers Paid plan, and the read-only `uk-location-reference` database, but has its own Workers, Neon database, R2 image bucket, secrets, and custom domain ingress.
 
 ---
 

@@ -1,5 +1,5 @@
 export default {
-  index: "Welcome to Merqify KMS",
+  index: "Welcome to MerQify KMS",
   "--- store": {
     type: "separator",
     title: "Store Management & Operations",

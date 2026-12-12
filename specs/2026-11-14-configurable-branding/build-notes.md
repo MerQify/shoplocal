@@ -5,7 +5,7 @@ Branch `feature/1585-configurable-branding`, issue #1585.
 ## What changed and why
 
 1. **`lib/platform-defaults.ts`**:
-   - Added `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify"`.
+   - Added `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by MerQify"`.
 2. **`prisma/schema.prisma` & Migration**:
    - Added `platformBrandingTerminology String?` to `VendorConfig`.
    - Hand-authored migration adding the nullable column.

@@ -188,7 +188,7 @@ describe("Stripe adapter — session payload", () => {
   });
 });
 
-describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identity", () => {
+describe("Stripe adapter — dynamic vendor branding & MerQify ecosystem identity", () => {
   function mockStripeOk() {
     const fetchMock = vi.fn(async () =>
       Response.json({ id: "cs_test_1", url: "https://checkout.stripe.com/pay/cs_test_1" }),
@@ -202,7 +202,7 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
     return new URLSearchParams(init.body as string);
   }
 
-  it("sets dynamic vendor display name and Merqify ecosystem description when vendorName is provided", async () => {
+  it("sets dynamic vendor display name and MerQify ecosystem description when vendorName is provided", async () => {
     const fetchMock = mockStripeOk();
     await createStripePaymentService("sk_test_123").createPayment({
       ...INPUT,
@@ -219,7 +219,7 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
       `Order ${INPUT.orderNumber} · Aheed Food Centre`,
     );
     expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-      "Levelled Up by Merqify",
+      "Levelled Up by MerQify",
     );
 
     // Duplicate custom_text occurrences removed to avoid repetitive checkout copy
@@ -236,15 +236,15 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
     await createStripePaymentService("sk_test_123").createPayment({
       ...INPUT,
       vendorName: "Aheed Food Centre",
-      brandingTerminology: "Part of the Merqify Ecosystem",
+      brandingTerminology: "Part of the MerQify Ecosystem",
       applicationContext: "ShopLocal",
     });
     const body = bodyOf(fetchMock);
 
     expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-      "Part of the Merqify Ecosystem",
+      "Part of the MerQify Ecosystem",
     );
-    expect(body.get("metadata[brandingTerminology]")).toBe("Part of the Merqify Ecosystem");
+    expect(body.get("metadata[brandingTerminology]")).toBe("Part of the MerQify Ecosystem");
   });
 
   it("dynamically adjusts to any independent vendor without leakage (e.g. SriMart)", async () => {
@@ -253,7 +253,7 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
       ...INPUT,
       vendorId: "v-srimart",
       vendorName: "SriMart Electronics",
-      applicationContext: "Merqify Services",
+      applicationContext: "MerQify Services",
     });
     const body = bodyOf(fetchMock);
 
@@ -262,12 +262,12 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
       `Order ${INPUT.orderNumber} · SriMart Electronics`,
     );
     expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-      "Levelled Up by Merqify",
+      "Levelled Up by MerQify",
     );
     expect(body.get("custom_text[submit][message]")).toBeNull();
     expect(body.get("metadata[vendorId]")).toBe("v-srimart");
     expect(body.get("metadata[vendorName]")).toBe("SriMart Electronics");
-    expect(body.get("metadata[applicationContext]")).toBe("Merqify Services");
+    expect(body.get("metadata[applicationContext]")).toBe("MerQify Services");
   });
 
   it("gracefully falls back when vendorName is omitted", async () => {
@@ -281,23 +281,23 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
       `Order ${INPUT.orderNumber}`,
     );
     expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-      "Levelled Up by Merqify",
+      "Levelled Up by MerQify",
     );
     expect(body.get("custom_text[submit][message]")).toBeNull();
     expect(body.get("custom_text[after_submit][message]")).toBeNull();
     expect(body.get("metadata[vendorName]")).toBeNull();
   });
 
-  it("supports future Merqify applications (e.g. Merqify Club, Merqify Bookings)", async () => {
+  it("supports future MerQify applications (e.g. MerQify Club, MerQify Bookings)", async () => {
     const apps = [
       "ShopLocal",
-      "Merqify Club",
-      "Merqify Services",
-      "Merqify Bookings",
-      "Merqify Charity",
-      "Merqify Learn",
-      "Merqify Events",
-      "Merqify Property",
+      "MerQify Club",
+      "MerQify Services",
+      "MerQify Bookings",
+      "MerQify Charity",
+      "MerQify Learn",
+      "MerQify Events",
+      "MerQify Property",
     ];
 
     for (const app of apps) {
@@ -311,7 +311,7 @@ describe("Stripe adapter — dynamic vendor branding & Merqify ecosystem identit
       expect(body.get("metadata[applicationContext]")).toBe(app);
       expect(body.get("branding_settings[display_name]")).toBe("Community Hub");
       expect(body.get("line_items[0][price_data][product_data][description]")).toBe(
-        "Levelled Up by Merqify",
+        "Levelled Up by MerQify",
       );
       expect(body.get("custom_text[submit][message]")).toBeNull();
     }

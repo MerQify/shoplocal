@@ -39,6 +39,6 @@ R9. `scripts/verify-storage-credentials.ts`'s staging and production targets rea
 
 R10. No comment in a changed file still says the protected hosts are "staging.vars and
      production.vars" only. `scripts/migrate-to-new-neon.ts`'s header says its target guard now
-     refuses the live Merqify databases too.
+     refuses the live MerQify databases too.
 R11. `npm run lint`, `npm run typecheck`, `npm run format:check` and
      `npx vitest run --maxWorkers=4` exit 0.

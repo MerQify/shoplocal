@@ -1,4 +1,4 @@
-# Dynamic vendor branding and Merqify ecosystem identity on Stripe Checkout (build notes)
+# Dynamic vendor branding and MerQify ecosystem identity on Stripe Checkout (build notes)
 
 Branch `feature/1580-dynamic-vendor-branding`, built from `origin/staging` `c205dd08`. Issue #1580.
 
@@ -8,7 +8,7 @@ Branch `feature/1580-dynamic-vendor-branding`, built from `origin/staging` `c205
   - Extended `CreatePaymentInput` with `vendorName?: string` and `applicationContext?: string`.
   - Pinned `Stripe-Version: 2025-09-30.clover` on session create and session retrieve.
   - Implemented `branding_settings[display_name]` for dynamic vendor display name at the top of hosted Stripe Checkout.
-  - Added `line_items[0][price_data][product_data][description] = "Merqify Ecosystem"` and formatted line item product name with the vendor name.
+  - Added `line_items[0][price_data][product_data][description] = "MerQify Ecosystem"` and formatted line item product name with the vendor name.
   - Removed duplicate `custom_text` occurrences to eliminate redundant checkout copy.
   - Preserved Stripe's native `"Powered by Stripe"` footer attribution.
 - **`lib/repositories/orders.ts`:**

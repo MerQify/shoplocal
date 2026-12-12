@@ -201,7 +201,7 @@ const DEMO_ROSTER = new Set([...DEMO_EMAILS, ...LEGACY_DEMO_EMAILS]);
 /**
  * Demo and test accounts. Never copied: their roles on old staging are stale; the roster is re-created with `demo:accounts add` (R14).
  * #1356 — the roster is matched by its exact addresses (new `@merqify.com` and legacy `@example.com`), never by the
- * `merqify.com` domain, so a real Merqify person is copied and can be granted a role. Any other `@example.com`
+ * `merqify.com` domain, so a real MerQify person is copied and can be granted a role. Any other `@example.com`
  * address is still a test account.
  */
 export function isDemoEmail(email: string): boolean {

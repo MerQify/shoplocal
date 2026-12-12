@@ -53,7 +53,7 @@ describe("image-hub-sync.yml job (R2, R4)", () => {
     }
   });
 
-  it("never falls back from an AFC secret to a Merqify one", () => {
+  it("never falls back from an AFC secret to a MerQify one", () => {
     expect(WORKFLOW).not.toMatch(/secrets\.AFC_[A-Z_]+\s*\|\|/);
   });
 

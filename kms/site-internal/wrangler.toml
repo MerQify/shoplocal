@@ -11,8 +11,8 @@ compatibility_flags = ["nodejs_compat"]
 workers_dev = false
 
 [vars]
-PLATFORM_NAME = "Merqify"
-NEXT_PUBLIC_PLATFORM_NAME = "Merqify"
+PLATFORM_NAME = "MerQify"
+NEXT_PUBLIC_PLATFORM_NAME = "MerQify"
 
 [assets]
 directory = ".open-next/assets"
@@ -22,8 +22,8 @@ binding = "ASSETS"
 # Was LIVE at docs.internal.aheedfoodcentre.nocaped.com from 2026-08-08, gated by a Cloudflare
 # Access self-hosted application (One-time PIN, allow-list) created BEFORE the route deployed.
 #
-# #1323/#1328 — served at docs-shoplocal.merqify.com in the Merqify account. The Access application
-# for this hostname MUST exist in the Merqify account BEFORE the staging GitHub environment's
+# #1323/#1328 — served at docs-shoplocal.merqify.com in the MerQify account. The Access application
+# for this hostname MUST exist in the MerQify account BEFORE the staging GitHub environment's
 # CLOUDFLARE_* secrets are repointed there: deploy-docs-internal.yml deploys this route on every
 # push to staging or main with those secrets, and a route with no Access policy serves internal
 # docs (ADRs, CLAUDE.md) to the public internet. scripts/verify-docs-access.ts enforces this: it

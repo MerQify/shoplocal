@@ -19,7 +19,7 @@ export interface EmailBrand {
   siteUrl: string | null;
   platformName: string;
   platformUrl: string;
-  /** #1585 — platform branding terminology ("Levelled Up by Merqify"). */
+  /** #1585 — platform branding terminology ("Levelled Up by MerQify"). */
   platformBrandingTerminology?: string;
 }
 
@@ -74,7 +74,7 @@ export function emailBrandFrom(input: {
   siteUrl: string | null;
   platformName: string;
   platformUrl: string;
-  /** #1585 — platform branding terminology ("Levelled Up by Merqify"). */
+  /** #1585 — platform branding terminology ("Levelled Up by MerQify"). */
   platformBrandingTerminology?: string;
 }): EmailBrand {
   const loc = input.location;

@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 3: licensed search & discovery (validation)
+# MerQify Image Hub — phase 3: licensed search & discovery (validation)
 
 > **Testing Strategy**
 > Discovery providers are tested via unit tests with mock HTTP responses to verify parsing, licence filtering, and error handling.

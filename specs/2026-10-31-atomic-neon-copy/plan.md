@@ -32,7 +32,7 @@ apply" under "Deliberately not done". Today `--apply` makes these writes as sepa
 
 A failure after step 1 leaves a target with no seeded vendor and some copied rows. A re-run then
 either refuses because a copied vendor now makes the target `occupied`, or half-succeeds. The
-header comment and the runbook (`env-setup.md`, "Merqify account", step 3) say "reset, do not
+header comment and the runbook (`env-setup.md`, "MerQify account", step 3) say "reset, do not
 re-run".
 
 ## Scope (this slice)

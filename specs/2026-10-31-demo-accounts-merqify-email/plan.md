@@ -62,7 +62,7 @@ can forward each demo address to a real inbox. `merqify.com` had **no MX or TXT 
 - **`isDemoEmail` (`scripts/lib/neon-migration-plan.ts`)** returns true for any roster address,
   new or legacy, and for any other `@example.com` address, which keeps today's behaviour for old
   staging's test users.
-  - It is **false for every other `@merqify.com` address**: a real Merqify person must never be
+  - It is **false for every other `@merqify.com` address**: a real MerQify person must never be
     left out of a production copy or refused by `grant-role`.
   - Both callers (`migrate-to-new-neon.ts`'s `User` filter and `grant-role.ts`'s refusal) use the
     function unchanged.
@@ -73,7 +73,7 @@ can forward each demo address to a real inbox. `merqify.com` had **no MX or TXT 
   - `docs/platform-admin-guide/platform-admin-guide.md`: the demo platform admin;
   - the comment in `scripts/verify-mobile-layout.ts`.
 - **Live, on new staging:** run `demo:accounts add` once, so staging's six accounts are renamed.
-- **Owner, in the Merqify Cloudflare dashboard:**
+- **Owner, in the MerQify Cloudflare dashboard:**
   - enable Email Routing on `merqify.com` (it adds the MX and SPF records);
   - add the forwarding inbox as a destination and verify it;
   - add one rule per roster address. A catch-all is acceptable, at the owner's choice.

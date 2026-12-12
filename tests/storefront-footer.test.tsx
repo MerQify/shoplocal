@@ -98,14 +98,14 @@ describe("StorefrontFooter (#1055)", () => {
     render(
       <StorefrontFooter
         profile={BARE as unknown as VendorProfile}
-        platformName="Merqify"
+        platformName="MerQify"
         platformTagline="Your Merchandise, Digitised Quickly"
         assistantAvailable={false}
         ownDomain={false}
       />,
     );
     expect(screen.getByRole("contentinfo").textContent).toContain(
-      "Powered by Merqify · Your Merchandise, Digitised Quickly",
+      "Powered by MerQify · Your Merchandise, Digitised Quickly",
     );
   });
 
@@ -113,17 +113,17 @@ describe("StorefrontFooter (#1055)", () => {
     render(
       <StorefrontFooter
         profile={BARE as unknown as VendorProfile}
-        platformName="Merqify"
-        platformBrandingTerminology="Levelled Up by Merqify"
+        platformName="MerQify"
+        platformBrandingTerminology="Levelled Up by MerQify"
         platformTagline="Your Merchandise, Digitised Quickly"
         assistantAvailable={false}
         ownDomain={false}
       />,
     );
     const content = screen.getByRole("contentinfo");
-    expect(content.textContent).toContain("Levelled Up by Merqify");
+    expect(content.textContent).toContain("Levelled Up by MerQify");
     expect(content.textContent).not.toContain("Your Merchandise, Digitised Quickly");
-    const link = within(content).getByRole("link", { name: "Levelled Up by Merqify" });
+    const link = within(content).getByRole("link", { name: "Levelled Up by MerQify" });
     expect(link.getAttribute("href")).toBe("https://merqify.com");
   });
 

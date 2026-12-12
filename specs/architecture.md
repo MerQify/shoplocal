@@ -1,6 +1,6 @@
 ---
 id: architecture
-title: System Architecture — Merqify Platform
+title: System Architecture — MerQify Platform
 audience: [dev]
 type: doc
 status: approved
@@ -12,7 +12,7 @@ tags: [architecture, cloudflare, neon, clean-architecture, multi-tenancy]
 related: [adr-001-hosting, adr-002-auth-library, adr-003-storage-abstraction, adr-004-multi-tenancy, adr-007-storefront-scope-restrictions-stock-states, multitenancy-slice1-vendor-schema]
 ---
 
-# System Architecture — Merqify Platform
+# System Architecture — MerQify Platform
 
 **Status:** Approved architecture baseline. Supersedes the GCP-origin design in the original
 ADR-001. This document is the technical source of truth for infrastructure and layering; it is
@@ -48,7 +48,7 @@ environment-configured seam so the platform can move clouds without a rewrite.
 **Where it runs (#1323, 2026-10-29).**
 - **Cloudflare:** the Workers (the app, `workers/scheduler`, `workers/inbound-email` and the internal
   docs site) and the R2 image
-  buckets run in the **Merqify Cloudflare account**, under flat `merqify.com` hosts. Staging is
+  buckets run in the **MerQify Cloudflare account**, under flat `merqify.com` hosts. Staging is
   `aheed-staging.merqify.com`, `srimart-staging.merqify.com` and `images-staging.merqify.com`;
   production is `aheed.merqify.com`, `srimart.merqify.com` and `images.merqify.com`; the docs are
   `docs-shoplocal.merqify.com`, behind Access, and `deploy-docs-internal` refuses to deploy them
@@ -69,12 +69,12 @@ environment-configured seam so the platform can move clouds without a rewrite.
     (`deploy` for the platform, `deploy-afc` for the dedicated cell), needing only `quality`, with its own
     build → migrate → route check → deploy, so one cell's failure never blocks another's release.
   - A cell can later move into the client's own Cloudflare and Neon accounts as a unit.
-  - **Shared by every cell:** the codebase, the Merqify Workers Paid plan, and the read-only
+  - **Shared by every cell:** the codebase, the MerQify Workers Paid plan, and the read-only
     `uk-location-reference` database (public data, no client data).
   - A dedicated-cell store does not appear in the ShopLocal marketplace by itself. Listing it needs
     a feed into the platform cell, which is not designed yet.
 - **The old setup:** the Nocaped account and the old Neon projects are no longer deploy targets.
-  Runbook: `docs/developer-portal/env-setup.md`, "Merqify account".
+  Runbook: `docs/developer-portal/env-setup.md`, "MerQify account".
 - **Clients' domains:** a client's own domain reaches these Workers through Cloudflare for SaaS
   custom hostnames (`staging.aheedfoodcentre.co.uk`, `www.aheedfoodcentre.co.uk`), while the client keeps its own zone. Runbook: `docs/platform-admin-guide/cloudflare-saas-onboarding-runbook.md`.
 
@@ -560,7 +560,7 @@ be the first cron trigger in `wrangler.toml`).
 Because the key is relative and the base URL is env-resolved, moving buckets or CDNs is a config
 change, not a data migration of DB rows (see §4.2).
 
-**Images from the Merqify Image Hub are copied, never served from the hub (`#1671`, 2026-11-20).**
+**Images from the MerQify Image Hub are copied, never served from the hub (`#1671`, 2026-11-20).**
 The hub (`MerQify/image-hub`, its own Cloudflare account and Neon project) is a shared,
 reviewed image library that stores consume over its `/v1` API. Its client is `lib/image-hub/` and
 its only request-scoped caller is `lib/image-hub-service.ts`. The store holds only

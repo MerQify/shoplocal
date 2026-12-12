@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 2: AI image generation in the gallery (build notes)
+# MerQify Image Hub — phase 2: AI image generation in the gallery (build notes)
 
 Branch `feature/1701-ai-image-generation`. Built for #1701 (part of #1669).
 
@@ -11,7 +11,7 @@ Branch `feature/1701-ai-image-generation`. Built for #1701 (part of #1669).
     - Checks daily AI meter allowance via `getVendorAiMeter(auth.vendorId, "PRODUCT_IMAGE")` with `budget.allowed`. Refuses gracefully with `describeAiBudgetRefusal` when budget is depleted.
     - Calls `getImageGenerationService().generateImage(prompt)` targeting `@cf/black-forest-labs/flux-1-schnell`.
     - Debits daily AI meter via `meter.recordImage({ model: IMAGE_GENERATION_MODEL })`.
-    - Imports generated asset to the Merqify Image Hub via `importAsset` with `source: "AI_GENERATED"`, `licence: "AI_GENERATED"`, `status: "PENDING_REVIEW"`, `rightsConfirmed: true`.
+    - Imports generated asset to the MerQify Image Hub via `importAsset` with `source: "AI_GENERATED"`, `licence: "AI_GENERATED"`, `status: "PENDING_REVIEW"`, `rightsConfirmed: true`.
   - Added unit test coverage in `lib/image-hub-service.test.ts` for RBAC enforcement, empty prompt rejection, AI budget refusal, and successful generation & hub import with provenance.
 
 - **Server Actions (`features/admin/image-library.ts`):**

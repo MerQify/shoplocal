@@ -14,7 +14,7 @@ the visibility rules; a staging check confirms the served pages.
 | R5  | Unit | Same file — anonymous: no "Store Staff"/"Store Admin"/"Platform Admin"; platform-admin render shows all four. |
 | R6  | Unit | Same file — `document.getElementById("delivery")` is not null. |
 | R7  | Unit | `npx vitest run tests/terms-page.test.tsx` — `#refunds` text matches report/original payment method/14 days/deteriorate. |
-| R8  | Unit | Same file — no "Tax Responsibility"; contains "Merqify Ltd" and the vendor name. |
+| R8  | Unit | Same file — no "Tax Responsibility"; contains "MerQify" and the vendor name. |
 | R9  | Unit | Same file — "Last updated: November 18, 2026". |
 | R10 | Unit | Existing vendor-copy guard tests stay green (`npx vitest run --maxWorkers=4`). |
 | R11 | Review | `git diff origin/staging -- CHANGELOG.md` shows a `#1652` entry. |

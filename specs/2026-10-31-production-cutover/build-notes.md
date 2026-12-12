@@ -1,4 +1,4 @@
-# Production cut-over to Merqify, with gated scheduler ticks (build notes)
+# Production cut-over to MerQify, with gated scheduler ticks (build notes)
 
 Spec commit `afda0b7`, branch `feature/1341-production-cutover` (from `staging` at `0abbb67`).
 Issues `#1341` and `#1325`. Validation runs in this same session (owner preference), so it is not
@@ -7,7 +7,7 @@ independent.
 ## What changed and why
 
 - **KV namespaces created (R2).** With the owner's go-ahead ("you create them", 2026-10-31), the
-  assistant ran `wrangler kv namespace create` using the Merqify token from
+  assistant ran `wrangler kv namespace create` using the MerQify token from
   `secrets/merqify-staging.vars`. `wrangler whoami` showed account
   `Merqifyhub@gmail.com's Account` (`3ce00b75…`), which had no namespaces before.
   - `aheed-jobs-staging` = `20aab8dee7f342809679d36f1d96fc6c`.
@@ -23,7 +23,7 @@ independent.
 ## Decisions taken during the build
 
 - **The assistant created the namespaces** instead of the owner, on the owner's explicit
-  instruction. Both are in the Merqify account; the staging token had KV write permission.
+  instruction. Both are in the MerQify account; the staging token had KV write permission.
 
 ## Deviations from the spec
 
@@ -46,7 +46,7 @@ were owner-run from host-guarded scratch scripts, which refused unless the file 
 Output was pasted back.
 
 - **R1–R3 pass.** Ids are bound in both files, and `wrangler deploy --dry-run` shows
-  `env.JOB_SIGNALS (<id>)`. Both namespaces are listed in the Merqify account. "Gated ticks" is
+  `env.JOB_SIGNALS (<id>)`. Both namespaces are listed in the MerQify account. "Gated ticks" is
   updated.
 - **R4 passes.** Staging logged `scheduler tick cron=*/15 * * * * ran=none skipped=…` at 13:30:51
   UTC. The first `wrangler tail` died with `fetch failed`, on the local network; the retry worked.

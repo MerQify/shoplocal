@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 3: licensed search & discovery (build notes)
+# MerQify Image Hub — phase 3: licensed search & discovery (build notes)
 
 Branch `feature/1697-licensed-image-discovery`. Built for #1697 (part of #1669).
 

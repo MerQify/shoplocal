@@ -33,7 +33,7 @@ import { parseEnvFile } from "./env-file";
 /**
  * The files whose database hosts are off limits.
  *
- * #1825 — until 9 Dec 2026 this listed only `staging.vars` and `production.vars`. Since the Merqify
+ * #1825 — until 9 Dec 2026 this listed only `staging.vars` and `production.vars`. Since the MerQify
  * move (#1341) those name the OLD Neon databases, so every guard here protected retired hosts while
  * live staging, production and Aheed's cell were open. The live files come first; the old two stay
  * while they exist (a missing file is skipped). Add a deployed environment's file here, nowhere else.
@@ -137,7 +137,7 @@ export function assertNotDeployedDatabase(connectionString: string | undefined):
  * files and keys as `assertNotDeployedDatabase` (#1825).
  *
  * The verify scripts used to write their own list naming `secrets/staging.vars` and
- * `secrets/production.vars`, which went stale at the Merqify move. They also failed open: with no
+ * `secrets/production.vars`, which went stale at the MerQify move. They also failed open: with no
  * file readable every URL was `undefined` and the target was allowed. This throws instead.
  */
 export function protectedTargets(): { label: string; url: string }[] {

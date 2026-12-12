@@ -1,4 +1,4 @@
-# Production cut-over to Merqify, with gated scheduler ticks (validation)
+# Production cut-over to MerQify, with gated scheduler ticks (validation)
 
 Risk profile: production infrastructure and a promotion. Unit tests barely apply; the live rows
 are the validation.

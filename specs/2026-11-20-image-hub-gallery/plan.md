@@ -7,14 +7,14 @@ status: draft
 version: "1.0.0"
 updated: 2026-11-20
 visibility: internal
-summary: "Phase 1b of the Merqify Image Hub (#1671): a /staff image library that searches, previews, uploads, reviews and assigns hub images to products and categories, copying the bytes into the store's own bucket."
+summary: "Phase 1b of the MerQify Image Hub (#1671): a /staff image library that searches, previews, uploads, reviews and assigns hub images to products and categories, copying the bytes into the store's own bucket."
 tags: [image-hub, images, staff, storage, p10]
 related: [architecture, roadmap]
 ---
 
 # Image Hub phase 1b — store gallery client (plan)
 
-**Goal:** a store's staff can use the shared Merqify Image Hub from the store's own admin panel.
+**Goal:** a store's staff can use the shared MerQify Image Hub from the store's own admin panel.
 They can search it, preview, upload, review (admins only), and assign an approved image to a
 product or a category. An assigned image becomes an ordinary store image in the store's own
 bucket, with the hub keeping a record of where it is used. Shipping this proves the consumer

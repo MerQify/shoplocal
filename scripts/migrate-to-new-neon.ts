@@ -27,7 +27,7 @@ import {
 
 /**
  * #1323 — fill a NEW Neon database from the old staging one.
- * Spec: specs/2026-10-29-merqify-platform-move/ (R7-R18). Runbook: env-setup.md, "Merqify account".
+ * Spec: specs/2026-10-29-merqify-platform-move/ (R7-R18). Runbook: env-setup.md, "MerQify account".
  *
  *   npx tsx scripts/migrate-to-new-neon.ts --from secrets/staging.vars \
  *       --to secrets/merqify-staging.vars --target staging            # DRY RUN (the default)
@@ -47,7 +47,7 @@ import {
  * with no password before anything is read. It refuses before any write when the two hosts are the
  * same, when the target already has a store other than the one every migration seeds (R8a-R8b),
  * or when the target is a protected host (scripts/lib/protected-hosts.ts). Since #1825 that list
- * includes the live Merqify and AFC databases as well as the OLD ones this reads, so a re-run into a
+ * includes the live MerQify and AFC databases as well as the OLD ones this reads, so a re-run into a
  * live database is refused; the one-off copy (#1341) is finished.
  *
  * THE TARGET IS A FRESHLY MIGRATED DATABASE, not an empty one: `prisma migrate deploy` inserts the

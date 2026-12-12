@@ -3171,7 +3171,7 @@ export async function updateProductForVendor(
  * an accessibility defect rather than a tidy default.
  */
 /**
- * #1671 — where an image came from when it was copied from the Merqify Image Hub. Absent for a
+ * #1671 — where an image came from when it was copied from the MerQify Image Hub. Absent for a
  * staff upload, which keeps `source: "STAFF_UPLOAD"` and no hub reference.
  */
 export interface ProductImageOrigin {

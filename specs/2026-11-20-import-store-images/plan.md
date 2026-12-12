@@ -1,6 +1,6 @@
 ---
 id: import-store-images
-title: "Merqify Image Hub — phase 1c: import store catalogue images (plan)"
+title: "MerQify Image Hub — phase 1c: import store catalogue images (plan)"
 audience: [dev]
 type: spec
 status: draft
@@ -12,13 +12,13 @@ tags: [image-hub, script, provenance, p10]
 related: ["#1669", "#1671", "#1674"]
 ---
 
-# Merqify Image Hub — phase 1c: import store catalogue images (plan)
+# MerQify Image Hub — phase 1c: import store catalogue images (plan)
 
-**Goal:** a node script imports all existing store catalogue images (product photography, AI illustrations, Open Food Facts images, category assets) into the central Merqify Image Hub with full provenance, updating the store's `hubAssetId` columns so every store image is linked to the hub library.
+**Goal:** a node script imports all existing store catalogue images (product photography, AI illustrations, Open Food Facts images, category assets) into the central MerQify Image Hub with full provenance, updating the store's `hubAssetId` columns so every store image is linked to the hub library.
 
 ## Why this slice exists
 
-Phase 1a created the standalone Merqify Image Hub service, and Phase 1b gave store staff the `/staff/image-library` client. Part 1 of #1674 added the `POST /v1/assets/import` endpoint with `import` scope.
+Phase 1a created the standalone MerQify Image Hub service, and Phase 1b gave store staff the `/staff/image-library` client. Part 1 of #1674 added the `POST /v1/assets/import` endpoint with `import` scope.
 
 Existing store catalogues contain hundreds of images:
 1. `AI_GENERATED` product and category images from Workers AI pipelines.

@@ -5,7 +5,7 @@ import { getPageMap } from "nextra/page-map";
 import "nextra-theme-docs/style.css";
 
 const platformName =
-  process.env.NEXT_PUBLIC_PLATFORM_NAME || process.env.PLATFORM_NAME || "Merqify";
+  process.env.NEXT_PUBLIC_PLATFORM_NAME || process.env.PLATFORM_NAME || "MerQify";
 
 export const metadata = {
   title: {

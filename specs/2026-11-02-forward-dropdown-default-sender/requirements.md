@@ -184,7 +184,7 @@ R16. All copy added by this slice is vendor-neutral: no vendor name and no produ
 ## Docs
 
 R17. `docs/developer-portal/env-setup.md`, "Email: sending and receiving", states:
-    - that `CLOUDFLARE_API_TOKEN` (each environment's Merqify token) needs **Email Routing
+    - that `CLOUDFLARE_API_TOKEN` (each environment's MerQify token) needs **Email Routing
       Addresses: Read** for the dropdown;
     - what Client Setup shows without it;
     - the suggested-sender rule.

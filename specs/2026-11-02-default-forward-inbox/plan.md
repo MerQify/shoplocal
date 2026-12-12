@@ -27,7 +27,7 @@ On 2026-11-02 the owner set up four Google Groups:
 | `info-afc@googlegroups.com` | Aheed's forward-to |
 | `info-srimart@googlegroups.com` | SriMart's forward-to |
 | `info-merqifyhub@googlegroups.com` | The platform default, and the inbound Worker's `INBOUND_FALLBACK_FORWARD` |
-| `info-merqify@googlegroups.com` | Merqify's own `info@merqify.com`, a direct Cloudflare rule with no Worker |
+| `info-merqify@googlegroups.com` | MerQify's own `info@merqify.com`, a direct Cloudflare rule with no Worker |
 
 The owner asked for two things: `info-merqifyhub@` as the default for receiving addresses, and
 many receiving addresses able to forward to one group.

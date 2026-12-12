@@ -21,7 +21,7 @@ Issue #1564. Part 1 built 2026-11-13 in the worktree `E:\GitRepositories\aheed-w
 
 ## Decisions found while building
 
-- **"Powered by" is fixed to Merqify, not `PLATFORM_NAME`.** `wrangler.toml` sets `PLATFORM_NAME =
+- **"Powered by" is fixed to MerQify, not `PLATFORM_NAME`.** `wrangler.toml` sets `PLATFORM_NAME =
   "Aheed Food Centre"` for both AFC cells (`tests/config-platform-branding.test.ts` pins it), so
   reading it would have produced "Powered by Aheed Food Centre". The planned `PLATFORM_URL` config
   key was dropped for the same reason.

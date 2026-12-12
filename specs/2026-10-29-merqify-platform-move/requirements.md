@@ -1,6 +1,6 @@
-# Move hosting to Merqify's Cloudflare account and data to a new Neon account (requirements / acceptance criteria)
+# Move hosting to MerQify's Cloudflare account and data to a new Neon account (requirements / acceptance criteria)
 
-This closes `#1323`. Deploys move from the Free-plan Nocaped Cloudflare account to the new Merqify
+This closes `#1323`. Deploys move from the Free-plan Nocaped Cloudflare account to the new MerQify
 account under flat `merqify.com` hosts. A dry-run-first script fills a new Neon account from the old
 **staging** database with a 10% product sample. It copies no test orders and no demo logins; amendment 5 re-adds a fresh demo roster in every environment, production included, until go-live. This applies in
 production. A grant tool gives the owner an admin login in a database that would otherwise have
@@ -69,7 +69,7 @@ R8c. With `--apply` on a `seeded-only` target, the script deletes the seeded ven
      inserting any copied row**, then inserts as before. A dry run and `--verify-only` delete
      nothing. After `--apply`, the target holds each copied vendor once: the seeded row is replaced
      by the source's `aheed-food-centre`, not duplicated alongside it.
-R8d. The "Merqify account" section of `docs/developer-portal/env-setup.md` says that a target is a
+R8d. The "MerQify account" section of `docs/developer-portal/env-setup.md` says that a target is a
      **freshly migrated** database holding only the migration-seeded vendor, never a hand-emptied
      one, and that a failed `--apply` leaves a partial target that is **reset** (Neon "Reset from
      parent" on `scratch`, then `migrate deploy`), not re-run.
@@ -146,7 +146,7 @@ R20. With `--apply`:
 
 ## Documentation
 
-R21. `docs/developer-portal/env-setup.md` has a section headed "Merqify account" that lists:
+R21. `docs/developer-portal/env-setup.md` has a section headed "MerQify account" that lists:
      - the owner's resources: Workers Paid, two R2 buckets with S3 keys and custom domains,
        per-environment scoped tokens, two Neon projects in `eu-west-2`, a fresh
        `BETTER_AUTH_SECRET` per environment, a Cloudflare Access application for
@@ -156,7 +156,7 @@ R21. `docs/developer-portal/env-setup.md` has a section headed "Merqify account"
      - the `npx wrangler whoami` check before any manual wrangler command;
      - the ordered staging and production cut-over steps;
      - rollback.
-R22. `specs/architecture.md` states that the Workers run in the Merqify Cloudflare account under
+R22. `specs/architecture.md` states that the Workers run in the MerQify Cloudflare account under
      `merqify.com` hosts, and that the Neon databases are new projects in the new Neon account.
 R23. `secrets/example.vars` names every key that `scripts/configure-env.mjs` pushes, plus
      `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_REGION`.
@@ -173,14 +173,14 @@ R25. `https://srimart-staging.merqify.com/` serves SriMart's storefront, and
 R26. The new staging database holds 245 `aheed-food-centre` products and zero `Order` rows.
 R27. One product image URL under `https://images-staging.merqify.com/` returns HTTP 200.
 
-## Amendment (owner, 2026-10-29): everything moves to Merqify, Nocaped is freed
+## Amendment (owner, 2026-10-29): everything moves to MerQify, Nocaped is freed
 
 The aim is that nothing the platform uses remains in the Nocaped Cloudflare account or the old Neon
 account, including the `uk-location-reference` database and the dev database.
 
-R28. The "Merqify account" section of `docs/developer-portal/env-setup.md` covers the reference
+R28. The "MerQify account" section of `docs/developer-portal/env-setup.md` covers the reference
      database:
-     - it is **rebuilt** in a new reference project in the Merqify Neon account (`eu-west-2`), one
+     - it is **rebuilt** in a new reference project in the MerQify Neon account (`eu-west-2`), one
        project shared by staging and production as today;
      - the steps are `npm run ref:migrate` against its direct URL, then
        `scripts/sync-reference-data.ts --source code-point-open` and `--source os-open-names`;
@@ -211,11 +211,11 @@ R32. `prisma/seed.ts` and `prisma/manifests/example.json` contain no `nocaped`.
      `RESEND_*` values are copied unchanged as a stopgap, that nothing new is registered with
      Resend, and that `#1217` replaces both keys. Resend is in the "Freeing Nocaped" table, to be
      removed after `#1217` is live.
-R33. The runbook has a "Dev database" step: a new dev database in the Merqify Neon account (a `dev`
+R33. The runbook has a "Dev database" step: a new dev database in the MerQify Neon account (a `dev`
      branch of Shoplocal Staging, per R34a),
      `prisma migrate deploy` then `npm run db:seed` against it, and `.env` and `.dev.vars` both
      pointed at it. (Amendment 2) The step also replaces the dev images bucket: an
-     `aheed-images-dev` bucket in the Merqify account with `CDN_BASE_URL`
+     `aheed-images-dev` bucket in the MerQify account with `CDN_BASE_URL`
      `https://images-dev.merqify.com`, and its `S3_*` values in both files.
 R34. The runbook has a "Freeing Nocaped" checklist. It names every resource in the Nocaped
      Cloudflare account and the old Neon account the platform used:
@@ -228,7 +228,7 @@ R34. The runbook has a "Freeing Nocaped" checklist. It names every resource in t
      - the Resend domain;
      - the `nocaped.com` zone.
 
-     It states that each is removed only after both environments are validated on Merqify, and
+     It states that each is removed only after both environments are validated on MerQify, and
      only with the owner's approval.
 
 ## Amendment 4 (owner, 2026-10-29): a platform cell and dedicated client cells
@@ -268,9 +268,9 @@ which no database that has had `prisma migrate deploy` ever is. R8, R8a–R8d, R
 the change. Nothing else in the migration changes: `VENDOR_SLUGS`, the copy order, R12–R12a, R14,
 R15, R17 and R18 are as written.
 
-## Amendment 7 (owner, 2026-10-30, `#1339`): Merqify buckets carry the platform cell's name
+## Amendment 7 (owner, 2026-10-30, `#1339`): MerQify buckets carry the platform cell's name
 
-The owner created the Merqify buckets as `shoplocal-images-staging` and
+The owner created the MerQify buckets as `shoplocal-images-staging` and
 `shoplocal-images-production`, after the ShopLocal platform cell (Amendment 4), and chose to keep
 them. R33's dev bucket is likewise `shoplocal-images-dev`. `wrangler.toml`'s `IMAGES` bindings,
 the runbook and the env examples use these names. The store hosts stay flat on `merqify.com`

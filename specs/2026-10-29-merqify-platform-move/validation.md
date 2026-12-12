@@ -1,4 +1,4 @@
-# Move hosting to Merqify's Cloudflare account and data to a new Neon account (validation)
+# Move hosting to MerQify's Cloudflare account and data to a new Neon account (validation)
 
 > **Testing Strategy (Lean 80/20 Model)**
 > Provide enough testing to give confidence without creating unnecessary or duplicate tests. Avoid testing the same behaviour multiple times at different levels unless doing so provides additional confidence.
@@ -13,7 +13,7 @@
 Unit tests cover the pure parts: the model classification and the product selection. The migration
 and grant scripts are integration-tested against **real** databases, never a mock. Old staging is
 the source, and a **disposable** target is the destination: a throwaway Neon branch or a fresh
-project the owner provides. The live rows (R24–R27) run only after the owner's Merqify and Neon
+project the owner provides. The live rows (R24–R27) run only after the owner's MerQify and Neon
 setup exists. Until then they are reported **unverified, with the reason**, never counted as passing.
 
 ## Setup
@@ -29,7 +29,7 @@ setup exists. Until then they are reported **unverified, with the reason**, neve
   datasource host first; it must be the scratch host. **To re-create** the target between runs, use
   Neon "Reset from parent" on the `scratch` branch, then `migrate deploy` again. The owner runs both
   (auto mode blocks them), so a row that needs a fresh target is reported unverified until they have.
-- **Manual wrangler commands:** run `npx wrangler whoami` first. It must name the Merqify account,
+- **Manual wrangler commands:** run `npx wrangler whoami` first. It must name the MerQify account,
   not "Cobrasmashbc@gmail.com's Account".
 
 ## Validation Steps
@@ -48,7 +48,7 @@ setup exists. Until then they are reported **unverified, with the reason**, neve
 | R8a | Unit | `npx vitest run tests/neon-migration-plan.test.ts --maxWorkers=4` passes with `classifyTargetVendors` cases: `[]` gives `empty`; the seeded id and slug together give `seeded-only`; the seeded id with another slug, another id with the seeded slug, one unrelated vendor, and two vendors (the seeded one plus another) each give `occupied`. Mutate to prove the guard bites: change the `slug` comparison to `true` in a scratch run, print `git diff --numstat` to show the edit landed, and confirm the "seeded id with another slug" case fails. Restore with `git checkout`. |
 | R8b | Unit + Integration | Unit, same test file: the model list from `parseForeignKeys` includes `Product`, `Category`, `VendorConfig` and `VendorDomain`, excludes `Vendor` and `Session`, and equals the set of models whose schema text has a `@relation` to `Vendor`. Integration, on a freshly migrated scratch target: insert one `Category` row referencing the seeded vendor, run `--apply`, expect non-zero exit naming `Category` and unchanged `Vendor` and `Category` counts, then delete that row. Needs a write to scratch, so owner-run if auto mode blocks it. |
 | R8c | Integration | On a freshly migrated scratch target, `--apply` (R17's run) exits 0, then `SELECT slug, count(*) FROM "Vendor" GROUP BY slug` returns `aheed-food-centre 1` and `srimart 1`. A dry run and a `--verify-only` run on a freshly migrated target both leave the single seeded row in place. |
-| R8d | Unit | `rg -n "freshly migrated\|Reset from parent" docs/developer-portal/env-setup.md` finds both inside the "Merqify account" section, and the sentence says a failed `--apply` is reset, not re-run. |
+| R8d | Unit | `rg -n "freshly migrated\|Reset from parent" docs/developer-portal/env-setup.md` finds both inside the "MerQify account" section, and the sentence says a failed `--apply` is reset, not re-run. |
 | R9 | Unit | `npx vitest run tests/neon-migration-plan.test.ts --maxWorkers=4` passes. Then temporarily delete one model's entry from the table: the test fails naming that model. Restore it. |
 | R10 | Unit | The same test asserts each model listed in R10 is classified `skip`. Every `*Attempt` model is matched by name from the schema, not hand-listed. |
 | R11 | Unit | The same test file's `selectProducts` cases pass: a non-`gen-` slug kept; `gen-0-apples` and `gen-10-rice` kept; `gen-11-rice` dropped; `gen-abc-rice` dropped. |
@@ -62,23 +62,23 @@ setup exists. Until then they are reported **unverified, with the reason**, neve
 | R18 | Integration | (`secrets/staging.vars` already holds the source bucket's `S3_*` keys.) With a scratch bucket the owner provides: `--copy-images` exits 0. For one copied `ProductImage.key`, a GET of `<scratch CDN base>/<key>` returns 200. A key deliberately absent from the source, of the `products/*/main.svg` form, ends up holding the placeholder bytes, and the output names it. **Unverified, stating why**, if no scratch bucket or source S3 keys are available. |
 | R19 | Integration | Against the scratch target: `scripts/grant-role.ts --env-file secrets/scratch-target.vars --email <a copied non-demo user> --platform-admin` without `--apply` prints the change and leaves `User.role` unchanged. `--email nobody@nowhere.invalid` exits non-zero. `--email demo-admin@example.com --platform-admin` exits non-zero without `--allow-demo`. |
 | R20 | Integration | With `--apply`, `SELECT role FROM "User" WHERE email = '<that user>'` returns `ADMIN`. A store grant (`--vendor srimart --role STAFF --apply`) creates the membership and exactly one new `VendorRoleAuditLog` row. |
-| R21 | Unit | `rg -n "^## Merqify account\|^### Merqify account" docs/developer-portal/env-setup.md` finds the heading. The section names `secrets/merqify-staging.vars`, `secrets/merqify-production.vars`, `configure-env`, `wrangler whoami`, `eu-west-2`, `BETTER_AUTH_SECRET` and `docs.merqify.com`, and has a rollback paragraph. |
-| R22 | Unit | `rg -n "merqify" specs/architecture.md` shows the hosting statement naming the Merqify Cloudflare account and the new Neon projects. |
+| R21 | Unit | `rg -n "^## MerQify account\|^### MerQify account" docs/developer-portal/env-setup.md` finds the heading. The section names `secrets/merqify-staging.vars`, `secrets/merqify-production.vars`, `configure-env`, `wrangler whoami`, `eu-west-2`, `BETTER_AUTH_SECRET` and `docs.merqify.com`, and has a rollback paragraph. |
+| R22 | Unit | `rg -n "merqify" specs/architecture.md` shows the hosting statement naming the MerQify Cloudflare account and the new Neon projects. |
 | R23 | Unit | For each `"KEY"` literal in `scripts/configure-env.mjs`, `rg -n "^KEY=" secrets/example.vars` finds it; the same for the five `S3_*` keys. |
 | R24 | E2E | After the staging merge's `deploy-staging` run completes: `curl -s https://aheed-staging.merqify.com/api/health` shows `commit` equal to `git rev-parse --short origin/staging`, `db.ok: true`, `reference.reachable: true` and a non-empty `reference.sources`. **Unverified, stating why**, if the owner setup is not done. |
 | R25 | E2E | `curl -s https://srimart-staging.merqify.com/` contains SriMart's store name, and `curl -s https://aheed-staging.merqify.com/` contains Aheed Food Centre's (prefix with `MSYS_NO_PATHCONV=1`). |
 | R26 | E2E | Against the new staging database (env file `secrets/merqify-staging.vars`, host printed first): `SELECT count(*) FROM "Product" p JOIN "Vendor" v ON v.id = p."vendorId" WHERE v.slug = 'aheed-food-centre'` returns `245`, and `SELECT count(*) FROM "Order"` returns `0`. |
 | R27 | E2E | Take one `ProductImage.key` from the new staging database. `curl -s -o NUL -w "%{http_code}" https://images-staging.merqify.com/<key>`, run in PowerShell (not Git Bash), prints `200`. |
-| R28 | Integration | `rg -n "ref:migrate\|code-point-open\|os-open-names\|pg_is_in_recovery" docs/developer-portal/env-setup.md` finds all four inside the "Merqify account" section. Live, once the owner has created the project: `npx tsx scripts/verify-reference-coverage.ts --env-file secrets/merqify-staging.vars` exits 0 with `missing=[]`, and `SELECT pg_is_in_recovery()` over the new `UK_LOCATION_REF_DIRECT_URL` returns `false`. **Unverified, stating why**, if the project does not exist yet. |
+| R28 | Integration | `rg -n "ref:migrate\|code-point-open\|os-open-names\|pg_is_in_recovery" docs/developer-portal/env-setup.md` finds all four inside the "MerQify account" section. Live, once the owner has created the project: `npx tsx scripts/verify-reference-coverage.ts --env-file secrets/merqify-staging.vars` exits 0 with `missing=[]`, and `SELECT pg_is_in_recovery()` over the new `UK_LOCATION_REF_DIRECT_URL` returns `false`. **Unverified, stating why**, if the project does not exist yet. |
 | R29 | Integration | With a scratch copy of `secrets/example.vars` filled with dummy values plus both `UK_LOCATION_REF_*` keys: `node scripts/configure-env.mjs staging --file <scratch> --dry-run` lists `UK_LOCATION_REF_DIRECT_URL → github env secret` and `UK_LOCATION_REF_DATABASE_URL → cloudflare worker secret`. Without those two keys it still exits 0. |
 | R30 | Integration | The same dry run prints `account …<last 6 of the file's CLOUDFLARE_ACCOUNT_ID>`. `rg -n "CLOUDFLARE_ACCOUNT_ID\|CLOUDFLARE_API_TOKEN" scripts/configure-env.mjs` shows both passed in the environment of the `wrangler` spawns, taken from the parsed file values. |
 | R30a | Integration | With the dummy file: `node scripts/configure-env.mjs production --file <scratch> --dry-run` lists the five `S3_*` keys and `CDN_BASE_URL` as `→ github env secret (production)`. The same dry run with `staging` lists none of them as a GitHub secret. |
 | R31 | Integration | The R7 dry run (`--from secrets/staging.vars`) prints a warning naming `VendorConfig.senderEmail` and `VendorConfig.contactEmail` with their counts. A target row's value equals the source's. |
-| R32 | Unit | `rg -n nocaped prisma/seed.ts prisma/manifests/example.json` prints nothing. `rg -n "STOPGAP" -A4 secrets/example.vars` shows the stopgap note naming `#1217`. In `env-setup.md`'s "Merqify account" section, `rg -n "Resend"` finds only the stopgap line, step 9's stopgap mention and the "Freeing Nocaped" row, and none says to verify a domain in Resend. |
+| R32 | Unit | `rg -n nocaped prisma/seed.ts prisma/manifests/example.json` prints nothing. `rg -n "STOPGAP" -A4 secrets/example.vars` shows the stopgap note naming `#1217`. In `env-setup.md`'s "MerQify account" section, `rg -n "Resend"` finds only the stopgap line, step 9's stopgap mention and the "Freeing Nocaped" row, and none says to verify a domain in Resend. |
 | R33 | Unit | `rg -n "Dev database" docs/developer-portal/env-setup.md` finds the step. It names `db:seed`, `.env`, `.dev.vars` and `images-dev.merqify.com`. |
 | R34 | Unit | `rg -n "Freeing Nocaped" docs/developer-portal/env-setup.md` finds the checklist. It names each of the five Workers, all three buckets (`aheed-images-dev`, `-staging` and `-production`), the Access application, the token, the four Neon projects, Stripe, Google, Resend and the zone, and states the "after both environments are validated, owner approval" condition. |
-| R34a | Unit | In `env-setup.md`'s "Merqify account" section, `rg -n "Shoplocal Staging\|uk-location-reference\|Aheed Food Centre Staging\|scratch\|\`dev\` branch"` finds the project names, the two branches, and the note that the Aheed projects are not used here. |
+| R34a | Unit | In `env-setup.md`'s "MerQify account" section, `rg -n "Shoplocal Staging\|uk-location-reference\|Aheed Food Centre Staging\|scratch\|\`dev\` branch"` finds the project names, the two branches, and the note that the Aheed projects are not used here. |
 | R34b | Unit | `rg -n "cell" specs/architecture.md` shows the platform-cell and dedicated-client-cell statement in "Where it runs". |
-| R34c | Unit | In `env-setup.md`'s "Merqify account" section, `rg -n "demo:accounts"` finds `add` in both the staging step and the production cut-over, plus the go-live `remove` note naming `#1332`. No line there says production gets no demo login. |
+| R34c | Unit | In `env-setup.md`'s "MerQify account" section, `rg -n "demo:accounts"` finds `add` in both the staging step and the production cut-over, plus the go-live `remove` note naming `#1332`. No line there says production gets no demo login. |
 | R35 | Gate | `git diff origin/staging -- CHANGELOG.md` shows a new `[Unreleased]` entry for `#1323`, mentioning the reference database. |
 | R36 | Gate | `npm run lint`, `npx tsc --noEmit`, `npm run format:check` and `npx vitest run --maxWorkers=4` (run alone) all exit 0. |

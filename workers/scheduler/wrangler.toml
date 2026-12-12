@@ -42,7 +42,7 @@ name = "aheed-scheduler-staging"
 [env.staging.triggers]
 crons = ["*/15 * * * *", "0 3 * * *", "*/4 * * * *"]
 
-# #1324/#1325 — JOB_SIGNALS for staging: KV namespace `aheed-jobs-staging` in the Merqify account
+# #1324/#1325 — JOB_SIGNALS for staging: KV namespace `aheed-jobs-staging` in the MerQify account
 # (created 2026-10-31). The SAME id is in both this file and the other wrangler.toml.
 [[env.staging.kv_namespaces]]
 binding = "JOB_SIGNALS"
@@ -58,7 +58,7 @@ name = "aheed-scheduler-production"
 [env.production.triggers]
 crons = ["*/15 * * * *", "0 3 * * *", "*/4 * * * *"]
 
-# #1324/#1325 — JOB_SIGNALS for production: KV namespace `aheed-jobs-production` in the Merqify account
+# #1324/#1325 — JOB_SIGNALS for production: KV namespace `aheed-jobs-production` in the MerQify account
 # (created 2026-10-31). The SAME id is in both this file and the other wrangler.toml.
 [[env.production.kv_namespaces]]
 binding = "JOB_SIGNALS"

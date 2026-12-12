@@ -1,7 +1,7 @@
-# Merqify KMS — Knowledge Architecture, Governance and Validation (requirements)
+# MerQify KMS — Knowledge Architecture, Governance and Validation (requirements)
 
 ## Context & Objectives
-Review, redesign, and reorganise the existing Knowledge Management System (KMS) to establish Merqify KMS as the central, authoritative source of truth for the entire Merqify ecosystem (Platform: Merqify; Clients: Aheed Food Centre and SRIMART).
+Review, redesign, and reorganise the existing Knowledge Management System (KMS) to establish MerQify KMS as the central, authoritative source of truth for the entire MerQify ecosystem (Platform: MerQify; Clients: Aheed Food Centre and SRIMART).
 
 ## Part A — Assessment & Information Architecture
 R1. Complete inventory and categorization of all 305 registered KMS documents across 13 canonical knowledge domains.
@@ -13,7 +13,7 @@ R4. Clear RBAC matrix defining document permissions across 9 ecosystem roles: Cu
 R5. Strict enforcement of visibility boundaries: public vs authenticated vs internal (Cloudflare Access / staff session).
 
 ## Part C — Navigation & Portal Architecture
-R6. Portal homepage (`kms/site-internal/content/index.mdx`) and developer hub (`dev/index.mdx`) redesigned to present Merqify KMS and provide dual navigation gateways (`/staff` and `/dev`).
+R6. Portal homepage (`kms/site-internal/content/index.mdx`) and developer hub (`dev/index.mdx`) redesigned to present MerQify KMS and provide dual navigation gateways (`/staff` and `/dev`).
 R7. All portal index links verified against live assembled routes.
 
 ## Part D — Governance & Link Integrity

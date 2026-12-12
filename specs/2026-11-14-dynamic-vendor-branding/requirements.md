@@ -1,14 +1,14 @@
-# Dynamic vendor branding and Merqify ecosystem identity on Stripe Checkout (requirements / acceptance criteria)
+# Dynamic vendor branding and MerQify ecosystem identity on Stripe Checkout (requirements / acceptance criteria)
 
 ## Requirements
 
 R1. **Dynamic Vendor Display Name**
     When creating a Stripe Checkout Session via `PaymentService.createPayment`, if `vendorName` is provided, the request payload sets `branding_settings[display_name] = input.vendorName`. When `vendorName` is omitted or empty, `branding_settings[display_name]` is not sent, falling back gracefully to the account default.
 
-R2. **Merqify Ecosystem Messaging**
-    - `line_items[0][price_data][product_data][description]` is set to `"Merqify Ecosystem"`.
+R2. **MerQify Ecosystem Messaging**
+    - `line_items[0][price_data][product_data][description]` is set to `"MerQify Ecosystem"`.
     - Duplicate occurrences in `custom_text[submit][message]` and `custom_text[after_submit][message]` are omitted to avoid repetitive checkout copy and keep the customer experience focused and concise.
-    - At no point does copy claim or imply that Merqify is the payment processor.
+    - At no point does copy claim or imply that MerQify is the payment processor.
 
 R3. **Order & Vendor Line Item Identity**
     - `line_items[0][price_data][product_data][name]` is set to `Order ${input.orderNumber} · ${input.vendorName}` when `vendorName` is provided, and `Order ${input.orderNumber}` when omitted.

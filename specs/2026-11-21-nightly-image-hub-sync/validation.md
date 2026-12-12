@@ -54,7 +54,7 @@ Record each step's result in the `#1705` issue and in the env-setup sanity-check
 
 1. The owner adds the secrets in `plan.md`'s "Owner prerequisites" table to the GitHub
    `production` environment.
-2. Confirm the existing `S3_BUCKET` is Merqify's: `gh secret list --env production` shows names
+2. Confirm the existing `S3_BUCKET` is MerQify's: `gh secret list --env production` shows names
    only. Run `npx tsx scripts/import-images-to-hub.ts --env-file secrets/merqify-production.vars --limit 1`
    from the owner's machine, which is a dry run. The owner confirms that the GitHub value matches
    the file's `S3_BUCKET` (`shoplocal-images-production`).
@@ -93,7 +93,7 @@ Record each step's result in the `#1705` issue and in the env-setup sanity-check
 | R6 | Pass (read). Nothing masks the exit code. A failed env-file step skips the sync step by default. |
 | R7 | Pass. Unit tests pass. With `merqify-staging.vars` and `S3_SECRET_KEY="invalid"`, an apply with `--limit 3` gave 3 lines of `[FAILED] … storage read <key>: HTTP 403`, `Failed: 3`, `exit=1`. Before this slice, those reads counted as missing and the run exited 0. The 404 path was seen for real on AFC staging: two fixture rows logged `[WARN] Storage object missing or empty` with exit 0. |
 | R8 | Pass. With `IMAGE_HUB_API_KEY="mih_stg_invalid"`, an apply with `--limit 1` gave `[FAILED] … unauthorized - Missing or invalid API key`, `Failed: 1`, `exit=1`. A later dry run with the real file still listed the same rows, so nothing was written by either failure run. `recordUsage`'s failure branch was checked by reading the diff: both loops increment the count, log `[FAILED] usage …`, and skip the `hubUsageId` update. |
-| R9 | Pass. Unit tests pass. Merqify staging, with `--limit 2 --apply`:<br>- First attempt: 1 `[IMPORTED]` and 1 `[FAILED] … storage read …: fetch failed`, so `Failed: 1`, `exit=1`. That was a transient network error: the same image imported on the next run.<br>- Two further runs with `--limit 3`: 6 `[IMPORTED]`, `Failed: 0`, `exit=0`.<br>- AFC staging (`AFC_DIRECT_URL`), `--limit 2 --apply`: `Failed: 0`, `exit=0`.<br>- **Tenant scope:** a SriMart-only apply on Merqify staging (`--vendor srimart --limit 2`) imported 2 images with `exit=0`, so the staging key covers both stores. The production keys are untested. |
+| R9 | Pass. Unit tests pass. MerQify staging, with `--limit 2 --apply`:<br>- First attempt: 1 `[IMPORTED]` and 1 `[FAILED] … storage read …: fetch failed`, so `Failed: 1`, `exit=1`. That was a transient network error: the same image imported on the next run.<br>- Two further runs with `--limit 3`: 6 `[IMPORTED]`, `Failed: 0`, `exit=0`.<br>- AFC staging (`AFC_DIRECT_URL`), `--limit 2 --apply`: `Failed: 0`, `exit=0`.<br>- **Tenant scope:** a SriMart-only apply on MerQify staging (`--vendor srimart --limit 2`) imported 2 images with `exit=0`, so the staging key covers both stores. The production keys are untested. |
 | R10 | Pass. The dry run printed `DRY RUN (no mutations)` and `[DRY-RUN]` rows with `exit=0`. `mapProductImageProvenance` is unchanged in the diff, and every hub or Prisma write sits after the dry-run `continue`. |
 | R11 | Pass. 15 tests pass across both new files. |
 | R12 | Pass. |

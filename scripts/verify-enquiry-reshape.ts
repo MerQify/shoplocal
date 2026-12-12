@@ -5,7 +5,7 @@ import { Pool } from "@neondatabase/serverless";
 
 /**
  * #1482 R30a — proves `20261110120000_vendor_enquiries_reshape` against REAL Postgres before CI
- * applies it to AFC staging, AFC production and Merqify production (the three databases that hold
+ * applies it to AFC staging, AFC production and MerQify production (the three databases that hold
  * the ORIGINAL `20261109225000_vendor_enquiries` shape).
  *
  * Usage: `npx tsx scripts/verify-enquiry-reshape.ts`

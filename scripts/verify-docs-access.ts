@@ -273,7 +273,7 @@ async function runPre(hosts: string[], envFile: string | undefined): Promise<boo
   console.error(
     "\nRefusing to deploy: the internal docs have no authentication of their own, so publishing them " +
       "without Access puts them on the open internet. Create or fix the self-hosted Access application " +
-      'for the host(s) above (docs/developer-portal/env-setup.md, "Merqify account").',
+      'for the host(s) above (docs/developer-portal/env-setup.md, "MerQify account").',
   );
   return false;
 }

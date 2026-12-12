@@ -14,7 +14,7 @@ related: [store-admin-tabs-guide, staff-tabs-guide, shopping-guide]
 
 # Order & Fulfilment Operations
 
-This document establishes the canonical rules and procedures for how orders move through the Merqify platform, how fulfilment slots are allocated, and how cancellations and payment exceptions are handled. 
+This document establishes the canonical rules and procedures for how orders move through the MerQify platform, how fulfilment slots are allocated, and how cancellations and payment exceptions are handled. 
 
 ## 1. Fulfilment Slots & Capacity
 
@@ -57,7 +57,7 @@ Transitioning an order triggers automatic email notifications to the customer (e
 
 ## 3. Cancellations vs. Refunds
 
-Cancellation and refunding are **distinct, decoupled actions** in the Merqify platform. 
+Cancellation and refunding are **distinct, decoupled actions** in the MerQify platform. 
 
 ### Staff Cancellations
 Staff and Store Admins can cancel a paid order only if the goods are still physically on the premises (i.e., status is `CONFIRMED` or `READY_FOR_COLLECTION`).
@@ -88,7 +88,7 @@ Because order amendment and financial refunds are currently outside the platform
 
 ## 4. Payment Exceptions & Recovery
 
-Occasionally, a customer's payment may complete with the provider (e.g., Stripe) but fail to reach the Merqify platform (due to a webhook failure or network timeout). These orders get stuck in `PENDING_PAYMENT` and quietly hold stock.
+Occasionally, a customer's payment may complete with the provider (e.g., Stripe) but fail to reach the MerQify platform (due to a webhook failure or network timeout). These orders get stuck in `PENDING_PAYMENT` and quietly hold stock.
 
 **Store Admin Recovery Workflow:**
 1. Navigate to `/staff/payments`.

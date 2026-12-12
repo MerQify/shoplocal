@@ -1,6 +1,6 @@
 ---
 id: ai-image-generation
-title: "Merqify Image Hub — phase 2: AI image generation in the gallery (plan)"
+title: "MerQify Image Hub — phase 2: AI image generation in the gallery (plan)"
 audience: [dev]
 type: spec
 status: draft
@@ -12,13 +12,13 @@ tags: [image-hub, workers-ai, ai-meter, p10]
 related: ["#1669", "#1671", "#1674", "#1697", "#1701"]
 ---
 
-# Merqify Image Hub — phase 2: AI image generation in the gallery (plan)
+# MerQify Image Hub — phase 2: AI image generation in the gallery (plan)
 
 **Goal:** Staff and store admins can generate commercial studio product photography directly from `/staff/image-library` and via a batch CLI tool for products without real photos. This includes **both active and inactive products**, allowing store operators to generate, review, and approve photos in advance so products are immediately ready to sell once activated.
 
 ## Why this slice exists
 
-Merqify Image Hub (#1669) creates a unified central image gallery for store catalogues. Phase 1a created the hub service, Phase 1b built the `/staff/image-library` client, Phase 1c (#1674) imported existing store photos, and Phase 3 (#1697) integrated licensed open search (Openverse, Wikimedia Commons, Open Food Facts).
+MerQify Image Hub (#1669) creates a unified central image gallery for store catalogues. Phase 1a created the hub service, Phase 1b built the `/staff/image-library` client, Phase 1c (#1674) imported existing store photos, and Phase 3 (#1697) integrated licensed open search (Openverse, Wikimedia Commons, Open Food Facts).
 
 However, many store items—such as custom fresh halal butcher cuts, deli items, or unbranded produce—do not exist in open food databases or stock photography repositories (#1521). Furthermore, stores frequently onboard products in an inactive state before photography is available. Phase 2 introduces on-demand and batch AI image generation using Cloudflare Workers AI (`@cf/black-forest-labs/flux-1-schnell`), metered against the vendor's daily budget, preserving full provenance, and requiring admin approval before assignment.
 

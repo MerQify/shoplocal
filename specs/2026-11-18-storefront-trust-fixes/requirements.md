@@ -18,7 +18,7 @@ R7. `/terms` section `#refunds` states: how to report a damaged, missing or wron
     refunds go to the original payment method and an indicative timescale; the 14-day cancellation
     right; and its exemption for goods liable to deteriorate or expire rapidly.
 R8. `/terms` no longer contains "Tax Responsibility" or the VAT-liability allocation; it names the
-    vendor as the seller and Merqify Ltd as the software provider.
+    vendor as the seller and MerQify as the software provider.
 R9. `/terms` shows "Last updated: November 18, 2026".
 R10. Neither page introduces a vendor name, trade or grocery example into copy (vendor name comes
      only from the profile).

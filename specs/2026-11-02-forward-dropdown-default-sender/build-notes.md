@@ -85,12 +85,12 @@ None. One note on R2's "a fetch that only settles when aborted": the test advanc
 - **The live `ok` state has not been exercised against Cloudflare.** The API shape (`result[]`,
   `email`, a `verified` timestamp or null, and `success`) comes from Cloudflare's docs, read during
   the `#1392` proposal. It is pinned only by the stubbed test. Validation's staging rows R5, R6, R10
-  and R11 need the owner to add **Email Routing Addresses: Read** to the staging Merqify token. Until
+  and R11 need the owner to add **Email Routing Addresses: Read** to the staging MerQify token. Until
   then, staging should show "Unavailable: token lacks Email Routing Addresses Read". **That
   assumes the API answers a missing permission with 401/403.** If it returns 200 with
   `success:false`, it shows "Cloudflare could not be reached" instead, which is still a fallback but
   the wrong reason. Check which one happens.
-- **Dev's `CLOUDFLARE_*` belong to a different account (`…077cd`) from Merqify's.** So local
+- **Dev's `CLOUDFLARE_*` belong to a different account (`…077cd`) from MerQify's.** So local
   preview's state depends on that token's permissions. Treat it as a fallback check, not proof of
   `ok`.
 - **The per-request page cost:** Client Setup now waits on up to 4 Cloudflare calls per render

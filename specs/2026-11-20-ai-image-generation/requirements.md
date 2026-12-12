@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 2: AI image generation in the gallery (requirements)
+# MerQify Image Hub — phase 2: AI image generation in the gallery (requirements)
 
 Built for #1701 (part of #1669).
 

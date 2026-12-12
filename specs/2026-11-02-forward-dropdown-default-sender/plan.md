@@ -22,7 +22,7 @@ showed up in live use on 2026-11-02.
    Email Routing → Destination addresses. A typo, or a mailbox nobody verified, saves without
    complaint, and then mail to that receiving address silently goes nowhere. The guide's "Verify
    the forward-to mailbox" step can only say "Check in Cloudflare".
-2. **Store senders still name `nocaped` addresses** (`#1403`). The Merqify cut-over copied each
+2. **Store senders still name `nocaped` addresses** (`#1403`). The MerQify cut-over copied each
    store's `VendorConfig.senderEmail` (`orders@aheedfoodcentre.nocaped.com`,
    `orders@srimart.nocaped.com`). An unverified sender domain means mail goes out from `EMAIL_FROM`
    with **Reply-To set to that dead address**, so customer replies are lost. Nothing suggests the
@@ -111,6 +111,6 @@ subdomain would need its own Email Sending onboarding. It is a suggestion, so th
 another address.
 
 **Open items carried forward:**
-- The owner adds **Email Routing Addresses: Read** to the staging and production Merqify tokens.
+- The owner adds **Email Routing Addresses: Read** to the staging and production MerQify tokens.
   Until then the dropdown falls back, as designed. The live dropdown check waits on it.
 - Outgoing mail needs `merqify.com` onboarded in Email Sending (owner, R39 of `#1217`).

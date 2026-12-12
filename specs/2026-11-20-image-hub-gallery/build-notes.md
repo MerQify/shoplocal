@@ -80,7 +80,7 @@ worktree with `git worktree remove` only after checking that.
 - **Script.** `scripts/verify-image-hub.ts`.
 - **Docs.**
   - model-handoff gets an Image Hub section.
-  - env-setup gets "Merqify Image Hub consumer keys".
+  - env-setup gets "MerQify Image Hub consumer keys".
   - local-dev-playbook gets two bullets: curl error 43, and that a migrate command is never a
     status check.
   - architecture §3.3 gets the copy-never-serve decision.
@@ -149,7 +149,7 @@ worktree with `git worktree remove` only after checking that.
 - **The content route streams `upstream.body` straight through** a Worker `Response`. This is
   unit-tested with a Node `Response` only, not on workerd.
 - **AFC cell:** keys exist for `afc-staging`/`afc-production`, but the validation steps use the
-  Merqify cell. The AFC Worker's `Vendor.slug` is assumed to be `aheed-food-centre` (it is a copy
+  MerQify cell. The AFC Worker's `Vendor.slug` is assumed to be `aheed-food-centre` (it is a copy
   of the same data); this has not been checked on the AFC database.
 - **The upload route reads `request.formData()`** on workerd for files up to 2 MB. The body limit
   is not expected to bite, but it is unverified.

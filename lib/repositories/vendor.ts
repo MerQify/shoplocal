@@ -178,7 +178,7 @@ export interface VendorProfile {
   /** #1023's gate, reused by the footer's Rewards link. */
   loyaltyEnabled: boolean;
   /**
-   * #1585 — platform branding terminology ("Levelled Up by Merqify"), set from Client Setup.
+   * #1585 — platform branding terminology ("Levelled Up by MerQify"), set from Client Setup.
    * Defaults to DEFAULT_PLATFORM_BRANDING_TERMINOLOGY when unset or null in database.
    */
   platformBrandingTerminology: string;
@@ -1043,7 +1043,7 @@ export async function setLowStockDefault(
 }
 
 /**
- * #1585 — the vendor's platform branding terminology ("Levelled Up by Merqify"), set from the
+ * #1585 — the vendor's platform branding terminology ("Levelled Up by MerQify"), set from the
  * platform admin's Client Setup dashboard. Nullable; null falls back to the default platform branding.
  */
 export async function updateVendorPlatformBranding(

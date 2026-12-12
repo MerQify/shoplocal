@@ -21,7 +21,7 @@ const brand = emailBrandFrom({
   location: { addressLine1: "1 High St", addressLine2: null, city: "Town", postcode: "AB1 2CD" },
   cdnBaseUrl: "https://cdn.example/",
   siteUrl: "https://shop.example/",
-  platformName: "Merqify",
+  platformName: "MerQify",
   platformUrl: "https://merqify.com",
 });
 
@@ -83,7 +83,7 @@ function baseInput() {
     location: null,
     cdnBaseUrl: "https://cdn.example",
     siteUrl: null,
-    platformName: "Merqify",
+    platformName: "MerQify",
     platformUrl: "https://merqify.com",
   };
 }
@@ -114,12 +114,12 @@ describe("renderEmail (R1, R3)", () => {
   it("renders configurable platform branding terminology when provided (#1585)", () => {
     const branded = renderEmail(content, {
       ...brand,
-      platformBrandingTerminology: "Levelled Up by Merqify",
+      platformBrandingTerminology: "Levelled Up by MerQify",
     });
     expect(branded.html).toContain(
-      '<a href="https://merqify.com" target="_blank" style="color:#6b7280;text-decoration:underline;">Levelled Up by Merqify</a>',
+      '<a href="https://merqify.com" target="_blank" style="color:#6b7280;text-decoration:underline;">Levelled Up by MerQify</a>',
     );
-    expect(branded.text).toContain("Levelled Up by Merqify (https://merqify.com)");
+    expect(branded.text).toContain("Levelled Up by MerQify (https://merqify.com)");
   });
 
   it("bold markup only becomes <strong> after escaping", () => {
@@ -143,7 +143,7 @@ describe("renderEmail (R1, R3)", () => {
     expect(text).toContain("Order number: AB-1");
     expect(text).toContain("1 × Thing  £1.00\n  Note: Gift wrap");
     expect(text).toContain("View your order: https://shop.example/account/orders/AB-1");
-    expect(text).toContain("Powered by Merqify (https://merqify.com)");
+    expect(text).toContain("Powered by MerQify (https://merqify.com)");
     expect(text).not.toMatch(/<[a-z]/i);
     expect(text).not.toContain("**");
   });

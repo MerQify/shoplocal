@@ -36,14 +36,16 @@ describe("/terms (#1652)", () => {
     expect(text).toMatch(/deteriorate or expire rapidly/i);
   });
 
-  it("names the vendor as seller and Merqify as software provider, without the VAT clause", async () => {
+  it("names the vendor as seller and MerQify as software provider, without the VAT clause", async () => {
     await renderTerms();
 
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/Tax Responsibility/i);
     expect(text).not.toMatch(/HMRC/);
     expect(text).toMatch(/You are buying from Test Store/);
-    expect(text).toMatch(/Merqify Ltd/);
+    expect(text).toMatch(/ordering software provided by Srikanth Gedela, trading as\s+MerQify\./);
+    // #1837 — company registration is pending, so the provider is never named as a limited company.
+    expect(text).not.toMatch(/MerQify\s+(Ltd|Limited)/i);
   });
 
   it("is dated for this revision", async () => {

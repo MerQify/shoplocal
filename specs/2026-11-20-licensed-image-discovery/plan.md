@@ -1,6 +1,6 @@
 ---
 id: licensed-image-discovery
-title: "Merqify Image Hub — phase 3: licensed search & discovery (plan)"
+title: "MerQify Image Hub — phase 3: licensed search & discovery (plan)"
 audience: [dev]
 type: spec
 status: draft
@@ -12,13 +12,13 @@ tags: [image-hub, openverse, wikimedia, open-food-facts, discovery, p10]
 related: ["#1669", "#1671", "#1674", "#1697"]
 ---
 
-# Merqify Image Hub — phase 3: licensed search & discovery (plan)
+# MerQify Image Hub — phase 3: licensed search & discovery (plan)
 
-**Goal:** Staff and store admins can search open-licensed image repositories (Openverse, Wikimedia Commons, and Open Food Facts) directly from `/staff/image-library`, preview results with verified licences and attributions, and import candidates into the central Merqify Image Hub with a single click. A CLI tool also allows batch discovery for unphotographed products (#1521).
+**Goal:** Staff and store admins can search open-licensed image repositories (Openverse, Wikimedia Commons, and Open Food Facts) directly from `/staff/image-library`, preview results with verified licences and attributions, and import candidates into the central MerQify Image Hub with a single click. A CLI tool also allows batch discovery for unphotographed products (#1521).
 
 ## Why this slice exists
 
-Merqify Image Hub (#1669) creates a central multi-store image gallery. Phase 1a established the standalone hub service, Phase 1b built the `/staff/image-library` client, and Phase 1c (#1674) added the import endpoint and migrated existing store catalogue images.
+MerQify Image Hub (#1669) creates a central multi-store image gallery. Phase 1a established the standalone hub service, Phase 1b built the `/staff/image-library` client, and Phase 1c (#1674) added the import endpoint and migrated existing store catalogue images.
 
 However, many store products lack photography—for example, 86 of Aheed Food Centre's 98 live products lack real photos (#1521). Scraping arbitrary commercial websites is illegal and violates copyright. Phase 3 provides a compliant, automated solution by searching open repositories that offer machine-readable open licences (CC0, Public Domain, CC-BY, CC-BY-SA, ODbL).
 

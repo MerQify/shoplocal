@@ -1,17 +1,17 @@
 ---
 id: merchant-platform-terms
-title: "Merqify Platform Terms of Service — Merchant Schedule & Tax Disclaimer"
+title: "MerQify Platform Terms of Service — Merchant Schedule & Tax Disclaimer"
 audience: [admin, platform-admin]
 type: doc
 status: review
 version: "1.0.0"
 updated: 2026-11-06
 visibility: internal
-summary: Contractual terms governing Merqify Ltd (Platform Provider) and merchants (Vendors), defining responsibilities for catalogue, pricing, and HMRC VAT compliance.
+summary: Contractual terms governing MerQify (Platform Provider) and merchants (Vendors), defining responsibilities for catalogue, pricing, and HMRC VAT compliance.
 tags: [legal, merchant, vat, terms, compliance]
 ---
 
-# Merqify Platform Terms — Merchant Services Schedule
+# MerQify Platform Terms — Merchant Services Schedule
 
 > **IMPORTANT NOTICE:**  
 > This draft schedule must undergo formal legal review by qualified UK commercial solicitors prior to merchant execution and publication.
@@ -20,7 +20,7 @@ tags: [legal, merchant, vat, terms, compliance]
 
 ## 1. Nature of Platform Services
 
-1.1 **Software Provider Only.** Merqify Ltd ("the Company", "Platform Provider") provides cloud-based e-commerce software, catalogue management interfaces, inventory synchronization, order management tools, and online storefront hosting ("the Services") to independent retailers and grocery merchants ("the Merchant").
+1.1 **Software Provider Only.** Srikanth Gedela, trading as MerQify ("the Company", "Platform Provider") provides cloud-based e-commerce software, catalogue management interfaces, inventory synchronization, order management tools, and online storefront hosting ("the Services") to independent retailers and grocery merchants ("the Merchant").
 
 1.2 **Independent Merchant Status.** The Merchant acts as an independent principal and seller of goods. The Merchant contracts directly with shoppers and consumers. Nothing in this Agreement or through the provision of the Services creates a partnership, joint venture, principal-agent, employer-employee, or fiduciary relationship between the Company and the Merchant.
 

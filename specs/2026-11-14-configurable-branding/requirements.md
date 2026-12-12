@@ -3,7 +3,7 @@
 ## Requirements
 
 R1. **Default Branding Terminology Constant**
-    - `lib/platform-defaults.ts` exports `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify"`.
+    - `lib/platform-defaults.ts` exports `DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by MerQify"`.
 
 R2. **Data Model & Additive Schema**
     - `VendorConfig` gains a nullable field `platformBrandingTerminology String?`.
@@ -28,7 +28,7 @@ R5. **Storefront Footer Attribution**
     - Renders the branding terminology linked to `https://merqify.com`.
 
 R6. **Email Footer Attribution**
-    - `lib/email/layout/render.ts` renders the configured branding terminology (defaulting to `"Levelled Up by Merqify"`) in the email footer link.
+    - `lib/email/layout/render.ts` renders the configured branding terminology (defaulting to `"Levelled Up by MerQify"`) in the email footer link.
 
 R7. **Third-Party Credits & Terms Attribution**
     - `/icon-credits` attributes generated icons using the branding terminology.
