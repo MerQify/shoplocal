@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: close out the 10, 11 and 12 Dec 2026 releases.** The three release files now name their
+  promotion PRs (#1830, #1835, #1841) and release issues, and `specs/roadmap.md` has the missing
+  staging-merge and promotion rows, including the 12 Dec production check. `sdd:audit` is clean.
+
 - **Docs: the MerQify name rule is in the AI guardrails (#1837).** `CLAUDE.md`, `AGENTS.md` and
   `GEMINI.md` now say the company name is always "MerQify", and "Srikanth Gedela, trading as
   MerQify" where a legal entity is needed. The slice's R3 now matches the shipped Terms wording, and
