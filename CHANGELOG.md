@@ -6,6 +6,34 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the second 12 Dec 2026 promotion** (`releases/2026-12-12-872be86.md`,
+  release issue #1847). It covers #1846 (the #1844 privacy policy), #1842 and #1843, and cites its
+  own release-notes commit (#1848) so Gate 5 passes.
+
+- **Fix: the privacy policy now says who is responsible for your data and how to complain
+  (#1844).** `/privacy` was missing items UK GDPR requires.
+  - Section 1 names the store as the data controller, with its company number, registered office
+    (or else its store address) and contact email. These come from Client Setup, and an unset field
+    hides its sentence.
+  - Section 3 gives the lawful basis for each use.
+  - Section 6 adds the rights to restriction, objection and portability, how to make a request, the
+    one-month reply, and the right to complain to the ICO.
+  - A new section 7 lists who receives data (Stripe, Cloudflare, Neon, the staff messaging service
+    and the platform provider) and covers transfers outside the UK.
+  - "Last updated" is 12 December 2026.
+  - The platform's legal name is one constant (`PLATFORM_LEGAL_PROVIDER`), shared with the Terms
+    page.
+  - `tests/privacy-disclosures.test.tsx`. Spec: `specs/2026-12-12-privacy-policy-disclosures/`.
+
+- **Docs: close out the 10, 11 and 12 Dec 2026 releases.** The three release files now name their
+  promotion PRs (#1830, #1835, #1841) and release issues, and `specs/roadmap.md` has the missing
+  staging-merge and promotion rows, including the 12 Dec production check. `sdd:audit` is clean.
+
+- **Docs: the MerQify name rule is in the AI guardrails (#1837).** `CLAUDE.md`, `AGENTS.md` and
+  `GEMINI.md` now say the company name is always "MerQify", and "Srikanth Gedela, trading as
+  MerQify" where a legal entity is needed. The slice's R3 now matches the shipped Terms wording, and
+  `validation.md` records the staging and production checks.
+
 - **Docs: release notes for the 12 Dec 2026 promotion** (`releases/2026-12-12-025f28d.md`, release
   issue #1839). It covers #1838, the #1837 company-name change.
 

@@ -63,7 +63,9 @@ function offendingLines(pattern: RegExp): string[] {
   return offences;
 }
 
-describe("company name (#1837)", () => {
+// It reads every tracked file, which takes 7-20 s on a loaded machine (#1844 saw the 5 s default
+// time out under the full suite), so it gets the same 30 s allowance as the other real-process scans.
+describe("company name (#1837)", { timeout: 30000 }, () => {
   it('spells the company "MerQify", never "Merqify" or "MERQIFY"', () => {
     expect(offendingLines(/Merqify|MERQIFY/)).toEqual([]);
   });
