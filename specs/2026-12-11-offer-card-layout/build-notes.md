@@ -57,3 +57,10 @@ box widths include the skew, so a 160px card measures about 172px.
 - `/bundles/[slug]` renders one `BundleCard` alone; without `h-full` it is its content height,
   which is what a single card should be.
 - Validated in the same session that built it. Not independent.
+
+## Validation record (added at close-out, 12 Dec 2026)
+
+- Promoted by PR #1835 (`f601939`, 11 Dec 2026; run 48735427898 approved with `#1833` linked).
+- Live measurements matched staging: every card in a row 431px tall; the Buy this offer button
+  130 × 44px on one line and inside its card. `#1831` and `#1833` closed and Done.
+- Validated in the same session that built it. Not independent.
