@@ -130,7 +130,7 @@ export async function createCategoryAsset(
     storageKey: string;
     style: string;
     isSelected?: boolean;
-    /** #1671 — the Merqify Image Hub asset these bytes were copied from. */
+    /** #1671 — the MerQify Image Hub asset these bytes were copied from. */
     hubAssetId?: string | null;
   },
 ): Promise<CategoryAssetSummary> {

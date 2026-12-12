@@ -99,7 +99,8 @@ export default async function TermsPage() {
           <h2 className="text-lg font-semibold text-primary">5. Who You Are Buying From</h2>
           <p className="text-sm text-primary-muted leading-relaxed">
             You are buying from {vendorName}, which is responsible for the products, prices and your
-            order. This website runs on ordering software provided by Merqify Ltd.
+            order. This website runs on ordering software provided by Srikanth Gedela, trading as
+            MerQify.
           </p>
         </section>
 

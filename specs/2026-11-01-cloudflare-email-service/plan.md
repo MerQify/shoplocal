@@ -24,7 +24,7 @@ on Resend, but Resend stays **one config value away** if Cloudflare has to be ab
 
 ## Owner decisions this spec encodes
 
-- 2026-10-29: Resend is retired as the provider; Cloudflare Email Service in the Merqify account
+- 2026-10-29: Resend is retired as the provider; Cloudflare Email Service in the MerQify account
   replaces it.
 - 2026-11-01 (`/propose`):
   - outgoing and incoming email ship as **one slice**, WhatsApp as another (`#1390`);
@@ -245,7 +245,7 @@ bind.
 ## Open items carried forward (owner, no code)
 
 1. Set up the sending domain `merqify.com` (and SriMart's sender domain, if different) in the
-   Merqify account, in Email Sending. `aheedfoodcentre.co.uk` waits for `#1342` (around
+   MerQify account, in Email Sending. `aheedfoodcentre.co.uk` waits for `#1342` (around
    2026-11-05).
 2. Verify each `forwardTo` mailbox and the `INBOUND_FALLBACK_FORWARD` mailbox as Email Routing
    destination addresses.

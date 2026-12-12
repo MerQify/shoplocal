@@ -1,21 +1,21 @@
 ---
 id: merqify-platform-move-plan
-title: "Move hosting to Merqify's Cloudflare account and data to a new Neon account (plan)"
+title: "Move hosting to MerQify's Cloudflare account and data to a new Neon account (plan)"
 audience: [dev]
 type: spec
 status: draft
 version: "1.1.0"
 updated: 2026-10-29
 visibility: internal
-summary: "#1323: deploys move from the Free-plan Nocaped Cloudflare account to Merqify's new account under flat merqify.com hosts, and a dry-run-first script fills a new Neon account from old staging with 10% of the products and no test orders or demo logins."
+summary: "#1323: deploys move from the Free-plan Nocaped Cloudflare account to MerQify's new account under flat merqify.com hosts, and a dry-run-first script fills a new Neon account from old staging with 10% of the products and no test orders or demo logins."
 tags: [spec, hosting, cloudflare, neon, migration, merqify, security, ops]
 related: [env-setup, architecture, event-gated-jobs-plan]
 ---
 
-# Move hosting to Merqify's Cloudflare account and data to a new Neon account (plan)
+# Move hosting to MerQify's Cloudflare account and data to a new Neon account (plan)
 
 **Goal:** get the platform deploying again (`#1323`: the Nocaped account dropped to Free and every
-deploy fails with `code 100328`). Do it by moving to the **new Merqify Cloudflare account** and a
+deploy fails with `code 100328`). Do it by moving to the **new MerQify Cloudflare account** and a
 **new Neon account**, filled from the old staging database with a 10% product sample. This also
 removes the production database blocker: `#1289`'s quota belongs to the old Neon project, which this
 slice stops using.
@@ -24,17 +24,17 @@ slice stops using.
 
 - **Four Cloudflare accounts are involved.**
   - **Nocaped:** today's Workers and the `nocaped.com` zone. On the Free plan, cannot deploy.
-  - **Merqify:** new, holds `merqify.com`, no Workers yet.
+  - **MerQify:** new, holds `merqify.com`, no Workers yet.
   - **Aheed Food Centre:** a new account holding `aheedfoodcentre.co.uk`. It was created under the
-    **same login as Nocaped**, **temporarily**. It moves under the Merqify login once that login may
+    **same login as Nocaped**, **temporarily**. It moves under the MerQify login once that login may
     create accounts, after Cloudflare's 7-day wait (owner, 2026-10-29). It stays a separate account,
     which Cloudflare for SaaS requires. Untouched here.
   - **Cobrasmash:** where this machine's `wrangler login` points. It belongs to another project, so
     any manual wrangler command needs a `whoami` check first.
 - **The shared `CLOUDFLARE_API_TOKEN` in `.dev.vars` and `secrets/*.vars` can read both the Nocaped
   and Aheed accounts**, because it is a token on the login that belongs to both. The new account
-  gets one token per environment, **scoped to the Merqify account only**. This matters doubly
-  because Aheed's account will also sit under the Merqify login, so a login-wide token would reach
+  gets one token per environment, **scoped to the MerQify account only**. This matters doubly
+  because Aheed's account will also sit under the MerQify login, so a login-wide token would reach
   the client's account again.
 - **Old staging** (`ep-empty-scene`, London, 80 migrations, 17 MB):
   - stores `aheed-food-centre` (2,045 products, of which 2,000 are the generated `gen-*` scale set),
@@ -77,10 +77,10 @@ slice stops using.
 
 ## Amendment (owner, 2026-10-29, after Build)
 
-"Even `uk-location-reference` should be from the Merqify Neon account. The aim is to move
-everything to Merqify and free up Nocaped." So:
+"Even `uk-location-reference` should be from the MerQify Neon account. The aim is to move
+everything to MerQify and free up Nocaped." So:
 
-- **The reference database is rebuilt** from the public datasets in a new project in the Merqify
+- **The reference database is rebuilt** from the public datasets in a new project in the MerQify
   Neon account, rather than copied. The repo's sync script is the documented bootstrap, and a fresh
   primary also ends `#1123` (the old "direct" URL names a read replica).
 - **The dev database moves** too, seeded the normal way.
@@ -88,7 +88,7 @@ everything to Merqify and free up Nocaped." So:
   addresses on old staging. Inventing replacement email addresses is not ours to do.
 - **`configure-env` pushes the two reference URLs, and runs wrangler against the file's own
   account.** Before this, it ran wrangler under the machine's login, which on this machine is an
-  unrelated account (Cobrasmash): Worker secrets meant for Merqify would have landed there.
+  unrelated account (Cobrasmash): Worker secrets meant for MerQify would have landed there.
 - **A "Freeing Nocaped" checklist** lists what can be deleted once both environments are proven,
   each item with owner approval. Requirements R28–R34; the gates are renumbered R35–R36.
 
@@ -97,7 +97,7 @@ everything to Merqify and free up Nocaped." So:
 The owner's model:
 - **ShopLocal** (`shoplocal.merqify.com`) is a subscription multi-vendor platform.
 - **Aheed Food Centre** at `aheedfoodcentre.co.uk` runs as an independent business, "with a
-  separate database and client data, managed through Merqify". For now it is hosted in the Merqify
+  separate database and client data, managed through MerQify". For now it is hosted in the MerQify
   account, and could later move into the client's own.
 
 The app holds one database connection per Worker, so a separate database means **a separate
@@ -208,7 +208,7 @@ compensation, and `/build` should be run on Opus 5 if the owner switches.
    - Store grants write `VendorRoleAuditLog`, as the staff UI does.
    - It refuses `@example.com` addresses unless `--allow-demo` is passed.
 4. **Docs:**
-   - `docs/developer-portal/env-setup.md` gets a "Merqify account" section: the owner checklist,
+   - `docs/developer-portal/env-setup.md` gets a "MerQify account" section: the owner checklist,
      `secrets/merqify-staging.vars` and `secrets/merqify-production.vars` pushed with
      `npm run configure-env -- <env> --file <path>`, the `wrangler whoami` guard, the ordered
      cut-over, and rollback;
@@ -249,7 +249,7 @@ The Nocaped Workers keep serving their last build, and the old Neon projects and
 ## Open items carried forward
 
 - **Owner, before staging cut-over:**
-  - confirm Merqify is on Workers Paid; create the two R2 buckets with S3 keys and their custom
+  - confirm MerQify is on Workers Paid; create the two R2 buckets with S3 keys and their custom
     domains;
   - per-environment scoped API tokens;
   - the new Neon staging, production, reference and dev projects in London (amendment: the
@@ -259,6 +259,6 @@ The Nocaped Workers keep serving their last build, and the old Neon projects and
   - the Stripe webhook and Google redirect URIs re-registered for the new hosts;
   - working source-bucket S3 keys for `--copy-images`. Corrected 2026-10-29: `secrets/staging.vars`
     already holds them; the earlier "lacks" came from a key listing that skipped names with digits;
-  - a dev R2 bucket and CDN host in Merqify (`images-dev.merqify.com`), replacing Nocaped's
+  - a dev R2 bucket and CDN host in MerQify (`images-dev.merqify.com`), replacing Nocaped's
     `aheed-images-dev` (amendment 2).
 - **Revoking the shared token** happens after cut-over, by the owner.

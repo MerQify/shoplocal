@@ -16,7 +16,7 @@ tags: ["saas", "cloudflare", "scaling", "economics", "r2-storage", "email-routin
 
 ## 1. Executive Summary
 
-This document codifies the operational and financial architecture for scaling independent client storefronts (such as **Aheed Food Centre**) on the centralized **Merqify SaaS Platform**.
+This document codifies the operational and financial architecture for scaling independent client storefronts (such as **Aheed Food Centre**) on the centralized **MerQify SaaS Platform**.
 
 By combining **Cloudflare for SaaS (Custom Hostnames)**, **dedicated Neon database cells (ADR-009)**, **partitioned Cloudflare R2 image storage**, and **platform transactional email delegation (Option 2)**, the platform delivers enterprise-grade physical data isolation and multi-tenant performance without multiplying fixed infrastructure subscriptions or fracturing CI/CD pipelines.
 
@@ -37,7 +37,7 @@ flowchart TD
         C -->|Routes Traffic| F[Dedicated Worker\nafc-store-production]
         F -->|Reads / Writes| G[(Dedicated Neon DB\nAheed Food Centre)]
         F -->|Serves & Stores Assets| H[(Dedicated R2 Bucket\nafc-images-production)]
-        F -->|Outbound Transactional Email\nFrom: Aheed Food Centre <no-reply@merqify.com>\nReply-To: orders@aheedfoodcentre.co.uk| I[Cloudflare Email Sending\nMerqify Account Binding]
+        F -->|Outbound Transactional Email\nFrom: Aheed Food Centre <no-reply@merqify.com>\nReply-To: orders@aheedfoodcentre.co.uk| I[Cloudflare Email Sending\nMerQify Account Binding]
     end
 
     I -->|Delivers Email| J[Customer Inbox\n100% SPF & DKIM Valid]
@@ -91,8 +91,8 @@ Dedicated clients do not share Postgres tables, foreign keys, or database connec
 To eliminate any hazard of cross-tenant image mixups, accidental overwrites, or asset naming collisions, media storage is strictly partitioned per client cell:
 - Platform Cell: `shoplocal-images-staging` and `shoplocal-images-production`
 - Aheed Food Centre Cell: `afc-images-staging` and `afc-images-production`
-- The platform cell's buckets live in the Merqify account. **The Aheed cell's buckets live in the client's own Cloudflare account** (the one holding `aheedfoodcentre.co.uk`), served from `images.aheedfoodcentre.co.uk` and `images-staging.aheedfoodcentre.co.uk`.
-- The app reaches a bucket only through the S3 API (`lib/storage`), named by the `S3_ENDPOINT` and `S3_BUCKET` runtime secrets. A dedicated cell has **no** `[[env.afc-*.r2_buckets]]` binding: a binding can only name a bucket in the Worker's own (Merqify) account. The one that existed pointed at an empty, same-named bucket there and was removed (#1503).
+- The platform cell's buckets live in the MerQify account. **The Aheed cell's buckets live in the client's own Cloudflare account** (the one holding `aheedfoodcentre.co.uk`), served from `images.aheedfoodcentre.co.uk` and `images-staging.aheedfoodcentre.co.uk`.
+- The app reaches a bucket only through the S3 API (`lib/storage`), named by the `S3_ENDPOINT` and `S3_BUCKET` runtime secrets. A dedicated cell has **no** `[[env.afc-*.r2_buckets]]` binding: a binding can only name a bucket in the Worker's own (MerQify) account. The one that existed pointed at an empty, same-named bucket there and was removed (#1503).
 - Product graphics, department banners, and branding assets are uploaded directly into the tenant's dedicated bucket.
 - Because Cloudflare R2 has zero bandwidth egress fees, serving high-resolution product photography never incurs variable bandwidth surcharges.
 

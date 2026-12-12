@@ -55,7 +55,7 @@ The full table, with duplicate guards and code locations, is the
 
 **How the customer emails look.** Every customer email uses your store's mark, name and brand
 colour, shows the key facts (order number, slot) in a highlighted panel, has one clear button, and
-ends with your address and a small "Powered by Merqify" line. Each one also has a plain-text
+ends with your address and a small "Powered by MerQify" line. Each one also has a plain-text
 version for mail apps that prefer it. Your mark and colours come from your branding settings, so
 updating them updates the emails too.
 

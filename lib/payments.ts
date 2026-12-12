@@ -59,12 +59,12 @@ export interface CreatePaymentInput {
   vendorName?: string;
   /**
    * #1585 — platform branding terminology configured via Client Setup (defaulting to
-   * DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by Merqify").
+   * DEFAULT_PLATFORM_BRANDING_TERMINOLOGY = "Levelled Up by MerQify").
    */
   brandingTerminology?: string;
   /**
-   * Application / platform context (e.g. "ShopLocal", "Merqify Club", "Merqify Services", etc.).
-   * Merqify Core shared infrastructure parameter, carried in metadata for traceability.
+   * Application / platform context (e.g. "ShopLocal", "MerQify Club", "MerQify Services", etc.).
+   * MerQify Core shared infrastructure parameter, carried in metadata for traceability.
    */
   applicationContext?: string;
   /** Absolute origin to return the shopper to, e.g. https://staging.aheed…. Passed
@@ -252,9 +252,9 @@ export function createStripePaymentService(secretKey: string): PaymentService {
           input.brandingTerminology?.trim() || DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
       });
 
-      // Dynamic vendor branding & Merqify Ecosystem identity:
+      // Dynamic vendor branding & MerQify Ecosystem identity:
       // - Header displays the vendor's human business name via branding_settings.display_name
-      // - Line item description carries the configured ecosystem attribution (default "Levelled Up by Merqify")
+      // - Line item description carries the configured ecosystem attribution (default "Levelled Up by MerQify")
       // - Redundant custom_text occurrences removed to keep checkout clean and focused
       // - Stripe's native "Powered by Stripe" attribution remains intact in the checkout footer
       if (input.vendorName) {

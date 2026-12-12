@@ -7,7 +7,7 @@ status: approved
 version: "1.0.0"
 updated: 2026-12-09
 visibility: internal
-summary: Point every row-writing script's deployed-database guard at the Merqify and AFC env files, so live staging, production and Aheed's cell are refused again.
+summary: Point every row-writing script's deployed-database guard at the MerQify and AFC env files, so live staging, production and Aheed's cell are refused again.
 tags: [safety, database, scripts, merqify-move]
 related: [dev-environment]
 ---
@@ -32,7 +32,7 @@ Two guards stop scripts writing to a deployed database:
   `scripts/verify-unit-price-sort.ts` has its own copy of the host list.
 
 All of them take the protected hosts from `secrets/staging.vars` and `secrets/production.vars`.
-Since the Merqify move (#1341, 31 Oct 2026) those files name the **old** Neon endpoints
+Since the MerQify move (#1341, 31 Oct 2026) those files name the **old** Neon endpoints
 (`ep-empty-scene`, `ep-young-glitter`), which #1347 is about to delete. The live databases are in
 `secrets/merqify-staging.vars`, `secrets/merqify-production.vars`, `secrets/afc-staging.vars` and
 `secrets/afc-production.vars`, and the AFC files name them under `AFC_DIRECT_URL` /
@@ -58,7 +58,7 @@ already refuses in that case.
   branch. They switch to `assertNotDeployedDatabase`, like every other dev-only script.
 - **Storage verifier.** `scripts/verify-storage-credentials.ts` checks
   `secrets/merqify-staging.vars` and `secrets/merqify-production.vars`. The Worker names
-  (`aheed-store-staging`, `aheed-store-production`) are unchanged on the Merqify account.
+  (`aheed-store-staging`, `aheed-store-production`) are unchanged on the MerQify account.
 - **Tests** that fail if any of the four live files' hosts is not refused, under either key pair,
   and if a `checkDestructiveTarget` caller names a `secrets/` file itself.
 
@@ -67,7 +67,7 @@ already refuses in that case.
 - **Deleting or editing the old `secrets/staging.vars` / `secrets/production.vars`.** They are
   gitignored local files the owner keeps; #1347 decides their fate. Keeping them in the list costs
   nothing and refuses the old hosts until the projects are gone.
-- **`scripts/migrate-to-new-neon.ts` semantics.** Its target guard now refuses the new Merqify
+- **`scripts/migrate-to-new-neon.ts` semantics.** Its target guard now refuses the new MerQify
   databases too. That is correct: the one-off copy is finished (#1341), and a re-run into a live
   database is exactly what the guard should stop. Its header comment is updated to say so.
 - **`prisma/seed.ts`'s ordinary path.** A plain `npm run db:seed` is still unguarded, because

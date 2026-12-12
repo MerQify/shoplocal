@@ -7,7 +7,7 @@ status: draft
 version: "1.0.0"
 updated: 2026-11-15
 visibility: internal
-summary: "#1627. AFC Workers run in the Merqify account but aheedfoodcentre.co.uk is onboarded for sending in the Aheed Food Centre account. A token-guarded relay Worker there sends store mail as the store; the app falls back to the platform sender."
+summary: "#1627. AFC Workers run in the MerQify account but aheedfoodcentre.co.uk is onboarded for sending in the Aheed Food Centre account. A token-guarded relay Worker there sends store mail as the store; the app falls back to the platform sender."
 tags: [email, cloudflare, go-live]
 related: [sdd-workflow]
 ---
@@ -19,7 +19,7 @@ Issue `#1627`, part of go-live (`#1344`, `#104`).
 **What happened.** On 2026-11-15 the production Client Setup test email failed with "email from
 aheedfoodcentre.co.uk not allowed because domain is not owned by the same account".
 - The AFC Workers (`afc-store-production`/`-staging`) and their `EMAIL` binding run in the
-  **Merqify** account.
+  **MerQify** account.
 - `aheedfoodcentre.co.uk` is onboarded for Email Sending in the **Aheed Food Centre** account, where
   its zone lives (DKIM `cf2024-1._domainkey` is published).
 - Cloudflare only lets a Worker send from domains onboarded in its own account.
@@ -28,7 +28,7 @@ The go-live mitigation was to delete `EMAIL_VERIFIED_DOMAINS`, so mail now goes 
 `Aheed Food Centre <no-reply@merqify.com>`. The owner wants mail **from** `info@aheedfoodcentre.co.uk`.
 
 **The owner's decision (Propose, 2026-11-15): a relay Worker in the Aheed account.** The
-alternative, moving the zone to Merqify, would mean reworking DNS and Cloudflare for SaaS right
+alternative, moving the zone to MerQify, would mean reworking DNS and Cloudflare for SaaS right
 before launch. The owner also turned on Workers Paid for the Aheed account (Email Sending needs it)
 and saved an Aheed-scoped token in `secrets/afc-mail-relay.vars`. It is verified: active, account
 "Aheed Food Centre".
@@ -52,7 +52,7 @@ the relay is unreachable.
   - **502 `{status:"failed",reason}`:** the binding threw.
 - It stores and logs no message body.
 - **Deploy.** Deployed manually with the Aheed-account token, because CI holds no Aheed credentials.
-  The same pattern applies to anything outside the Merqify account.
+  The same pattern applies to anything outside the MerQify account.
 
 **2. The app's email port.**
 - **Config.** New optional settings:

@@ -68,7 +68,7 @@ async function main() {
   const provider = (argValue("--provider")?.toUpperCase() as DiscoveryProvider | "ALL") || "ALL";
   const limit = parseInt(argValue("--limit") || "20", 10);
 
-  console.log(`--- Merqify Image Hub: Licensed Discovery CLI ---`);
+  console.log(`--- MerQify Image Hub: Licensed Discovery CLI ---`);
   console.log(`Mode:     ${apply ? "LIVE (--apply)" : "DRY RUN (no writes)"}`);
   console.log(`Hub:      ${hubUrl}`);
   console.log(`Provider: ${provider}`);

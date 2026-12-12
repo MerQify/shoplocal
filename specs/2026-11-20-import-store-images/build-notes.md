@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 1c: import store catalogue images (build notes)
+# MerQify Image Hub — phase 1c: import store catalogue images (build notes)
 
 Branch `feature/1674-import-store-images`. Built for #1674 (Part 2: Store Client & Migration Script).
 

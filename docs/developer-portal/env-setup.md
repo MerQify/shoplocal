@@ -64,9 +64,9 @@ return `Allow: /` plus a `Sitemap:` line naming **that same host** in production
 everywhere else. Checking a single host cannot detect the multi-tenancy half, so check a second
 vendor.
 
-## Merqify account (#1323, 2026-10-29)
+## MerQify account (#1323, 2026-10-29)
 
-**Hosting moves from the Nocaped Cloudflare account to the Merqify account, and the databases move
+**Hosting moves from the Nocaped Cloudflare account to the MerQify account, and the databases move
 to a new Neon account.** The Nocaped account dropped to the Workers Free plan, which refuses this
 app's raised `cpu_ms` limit (`code 100328`; 300 then, 30000 since `#1621`), so nothing can deploy there.
 
@@ -84,14 +84,14 @@ Spec: `specs/2026-10-29-merqify-platform-move/`. The old Workers, old Neon proje
 
 This machine's `wrangler login` has pointed at an unrelated account ("Cobrasmashbc@gmail.com's
 Account"). Before every manual `wrangler secret put`, `kv namespace create` or `deploy`, run
-`npx wrangler whoami` and confirm it names the **Merqify** account. Otherwise
-`npx wrangler login` again, signed in to the browser as the Merqify account's owner. CI never uses
+`npx wrangler whoami` and confirm it names the **MerQify** account. Otherwise
+`npx wrangler login` again, signed in to the browser as the MerQify account's owner. CI never uses
 the login; it deploys with `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` from the GitHub
 environment.
 
 ### What the owner creates
 
-**In the Merqify Cloudflare account:**
+**In the MerQify Cloudflare account:**
 
 1. **Workers Paid.** Without it every deploy fails exactly as it does on Nocaped.
 2. **A Cloudflare Access application for `docs-shoplocal.merqify.com`, FIRST, before step 6.**
@@ -118,9 +118,9 @@ environment.
      hosts (allowing the `merqify.com` store hosts), and **none** on `images-dev.merqify.com`, so
      images load under `localhost` (see "Development" below);
    - an **R2 S3 API token** limited to that bucket.
-4. **One API token per environment, scoped to the Merqify account only.**
+4. **One API token per environment, scoped to the MerQify account only.**
    - Start from the "Edit Cloudflare Workers" template.
-   - Set Account Resources to the Merqify account and Zone Resources to `merqify.com`.
+   - Set Account Resources to the MerQify account and Zone Resources to `merqify.com`.
    - Add Workers AI and R2 permissions.
    - Add **Zone → Cache Purge → Purge** on `merqify.com`. The post-deploy purge (`#1644`, `#1664`)
      needs it; without it every deploy shows a "Cloudflare cache purge" warning and serves stale
@@ -133,7 +133,7 @@ environment.
 5. **Optional:** `JOB_SIGNALS` KV namespaces (`#1325`). Until then every scheduler tick runs every
    job.
 
-**In the new Neon account (Merqify organization),** all in **AWS London (`eu-west-2`)**.
+**In the new Neon account (MerQify organization),** all in **AWS London (`eu-west-2`)**.
 
 This slice moves the **ShopLocal platform cell**: one database per environment holding SriMart and
 the Aheed Food Centre **demo** store (`specs/architecture.md`, "Where it runs").
@@ -185,7 +185,7 @@ npm run configure-env -- staging --file secrets/merqify-staging.vars
   "Email: sending and receiving" below. Register **nothing** new with Resend.
 - **`configure-env` pushes to the account the FILE names.** It runs every `wrangler` command with
   that file's `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, never the machine's login, and
-  prints `Cloudflare target: account …<last 6>` first. Check that suffix against the Merqify
+  prints `Cloudflare target: account …<last 6>` first. Check that suffix against the MerQify
   account ID before letting it run. It also pushes `UK_LOCATION_REF_DIRECT_URL` (GitHub) and
   `UK_LOCATION_REF_DATABASE_URL` (Worker) when they are in the file.
 - **For `production` it also pushes `S3_*` and `CDN_BASE_URL` to the GitHub environment.**
@@ -321,9 +321,9 @@ Nocaped dev bucket (`aheed-images-dev`, `images.dev.aheedfoodcentre.nocaped.com`
 
 | | Now |
 |---|---|
-| Database | a branch of the `Shoplocal Staging` Neon project (Merqify organisation), host `ep-withered-wildflower` |
+| Database | a branch of the `Shoplocal Staging` Neon project (MerQify organisation), host `ep-withered-wildflower` |
 | Reference database | the shared reference project, `ep-flat-recipe` |
-| Images | R2 bucket `shoplocal-images-dev` (Merqify account), served at `https://images-dev.merqify.com` |
+| Images | R2 bucket `shoplocal-images-dev` (MerQify account), served at `https://images-dev.merqify.com` |
 | Storage key | an R2 **account** API token, **Object Read & Write**, limited to `shoplocal-images-dev`; kept in `secrets/merqify-dev.vars` (gitignored) |
 
 How it was done, and how to redo it (e.g. after resetting the branch):
@@ -344,7 +344,7 @@ How it was done, and how to redo it (e.g. after resetting the branch):
 4. **Point both `.env` and `.dev.vars` at them:** `DATABASE_URL` (pooled) and `DIRECT_URL`
    (direct); the reference URLs; `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`,
    `S3_REGION` and `CDN_BASE_URL` copied from `secrets/merqify-dev.vars`; in `.dev.vars`, the
-   Merqify `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` for Workers AI. Email keys stay as they
+   MerQify `CLOUDFLARE_ACCOUNT_ID`/`CLOUDFLARE_API_TOKEN` for Workers AI. Email keys stay as they
    are (in dev a missing key only skips sending; `#1217` replaces them). Comments go on their own
    line (`CLAUDE.md`).
 5. **Migrate, then add the local hosts:**
@@ -387,7 +387,7 @@ read, and the new production database is filled from old staging (owner decision
 **Also set by hand before the promotion:** `configure-env` ignores `JOB_INVOCATION_TOKEN` and
 `WORKERS_AI_PLAN`. Put the token on **both** production Workers (app and
 `--config workers/scheduler/wrangler.toml`) and the plan on the app, piping each value to
-`wrangler secret put` with the Merqify account variables. `grant-role` for the owner's account comes
+`wrangler secret put` with the MerQify account variables. `grant-role` for the owner's account comes
 **after** the promotion: the account must exist, and sign-up needs the live host.
 
 ### Sanity check: production after the cut-over (`#1341`)
@@ -416,17 +416,17 @@ A `curl: (35) Connection was reset` from this machine is the local network: test
   Neon projects are untouched.
 - **Deploying to Nocaped again** also needs this slice's `wrangler.toml` routes reverted, and
   Workers Paid restored on that account.
-- **Revoke the old login-wide token** only after both environments run on Merqify.
+- **Revoke the old login-wide token** only after both environments run on MerQify.
 
 ### Freeing Nocaped
 
-Remove these **only after both staging and production are validated on Merqify, and only with the
+Remove these **only after both staging and production are validated on MerQify, and only with the
 owner's approval, one item at a time**. Until then they are the rollback.
 
 | Where | What | Notes |
 |---|---|---|
 | Nocaped Cloudflare account | Workers `aheed-store-staging`, `aheed-store-production`, `aheed-scheduler-staging`, `aheed-scheduler-production`, `aheed-kms-internal` | The schedulers still fire their crons against the old hosts until deleted. |
-| Nocaped Cloudflare account | R2 buckets `aheed-images-dev`, `aheed-images-staging`, `aheed-images-production` | Only after the image copy is verified on both environments and dev points at the Merqify dev bucket. |
+| Nocaped Cloudflare account | R2 buckets `aheed-images-dev`, `aheed-images-staging`, `aheed-images-production` | Only after the image copy is verified on both environments and dev points at the MerQify dev bucket. |
 | Nocaped Cloudflare account | The Cloudflare Access application for `docs.internal.aheedfoodcentre.nocaped.com` | Delete the docs Worker's route first. |
 | Nocaped login | The login-wide `CLOUDFLARE_API_TOKEN` in the old `secrets/*.vars` and `.dev.vars` | It also reaches the Aheed Food Centre account. |
 | Old Neon account | Projects dev (`ep-dry-morning`), staging (`ep-empty-scene`), production (`ep-young-glitter`), reference | Production is unreadable (`#1289`); take a backup if the quota allows, or confirm nothing in it is wanted. |
@@ -793,9 +793,9 @@ Until the object exists (or where `CDN_BASE_URL` is unset, e.g. local `preview`)
 back to the Aheed wordmark — never a broken image. SriMart has no logo yet (`logoStorageKey` null →
 wordmark); setting a real one later is data-only, no deploy.
 
-### Merqify Image Hub consumer keys (`#1671`)
+### MerQify Image Hub consumer keys (`#1671`)
 
-The store's image library (`/staff/image-library`) talks to the **Merqify Image Hub**, a separate
+The store's image library (`/staff/image-library`) talks to the **MerQify Image Hub**, a separate
 service (`MerQify/image-hub`). The store needs only two optional Worker secrets:
 
 | Variable | Value |
@@ -977,14 +977,14 @@ case is a stale test image, not corrupted state, so a per-developer bucket isn't
 hotlink/referer rule** — that is what lets an image load under `npm run preview`, where the referer
 is `http://localhost:3000`. The three hosts and their buckets are strictly paired:
 
-| Environment | `S3_BUCKET` (Merqify account) | `CDN_BASE_URL` (Merqify account, #1323) | Was (Nocaped bucket, host) | Hotlink rule |
+| Environment | `S3_BUCKET` (MerQify account) | `CDN_BASE_URL` (MerQify account, #1323) | Was (Nocaped bucket, host) | Hotlink rule |
 |---|---|---|---|---|
 | local dev | `shoplocal-images-dev` | `https://images-dev.merqify.com` | `aheed-images-dev`, `images.dev.aheedfoodcentre.nocaped.com` | none |
 | staging | `shoplocal-images-staging` | `https://images-staging.merqify.com` | `aheed-images-staging`, `images.staging.aheedfoodcentre.nocaped.com` | yes |
 | production | `shoplocal-images-production` | `https://images.merqify.com` | `aheed-images-production`, `images.aheedfoodcentre.nocaped.com` | yes |
 
-The Merqify hosts must repeat this pairing: a referer rule on the staging and production image
-hosts, and **none** on the dev host (`env-setup.md`, "Merqify account").
+The MerQify hosts must repeat this pairing: a referer rule on the staging and production image
+hosts, and **none** on the dev host (`env-setup.md`, "MerQify account").
 
 ```bash
 S3_BUCKET="shoplocal-images-dev"
@@ -1147,7 +1147,7 @@ skipped job, which the daily run bounds to a day. Each invocation logs one
 `scheduler tick cron=… ran=… skipped=…` line, so in `wrangler tail` a quiet tick (`ran=none`) is
 distinguishable from a dead one (no line).
 
-**Both namespaces exist (2026-10-31, `#1325`)** in the Merqify account: `aheed-jobs-staging` and
+**Both namespaces exist (2026-10-31, `#1325`)** in the MerQify account: `aheed-jobs-staging` and
 `aheed-jobs-production`. Their ids are in **both** `wrangler.toml` files, under each environment's
 `[[env.<env>.kv_namespaces]]` block, so gating is on from the first deploy that carries them. To
 recreate one (a new account or cell), run this once per environment on the account the Workers
@@ -1168,7 +1168,7 @@ file holds a placeholder id that only `npm run preview` / `wrangler dev` use; no
 **Each cell needs its OWN namespace (#1491).** Two cells must never share one: their markers and the
 database warm-up keys would overwrite each other. Until 2026-11-10, `afc-staging` and `afc-production`
 reused the platform `staging` and `production` ids, so one cell emptying its outbox deleted the
-other's pending marker. The current namespaces, all in the Merqify account:
+other's pending marker. The current namespaces, all in the MerQify account:
 
 | Environment | Namespace | Id |
 |---|---|---|
@@ -1251,7 +1251,7 @@ will not forward to it. Client Setup reads which destinations are verified (belo
 
 **Verified mailboxes in Client Setup (`#1392`).** Client Setup reads the account's Email Routing
 destination addresses with the app Worker's existing `CLOUDFLARE_ACCOUNT_ID` and
-`CLOUDFLARE_API_TOKEN` secrets, the same ones Workers AI uses. For that, each environment's Merqify
+`CLOUDFLARE_API_TOKEN` secrets, the same ones Workers AI uses. For that, each environment's MerQify
 token needs the permission **Account → Email Routing Addresses → Read**, added in the Cloudflare
 dashboard under My Profile → API Tokens → edit the token. No new secret, and no redeploy: the token
 value stays the same.
@@ -1286,7 +1286,7 @@ sender** is pressed.
 - **No suggestion** when there is neither a custom domain nor `EMAIL_FROM`.
 - **Warning:** when the saved sender's domain is not the platform domain, one of the store's own
   domains, or listed in `EMAIL_VERIFIED_DOMAINS`, the card warns that replies may not arrive. That is
-  the case for the `nocaped` senders copied at the Merqify cut-over.
+  the case for the `nocaped` senders copied at the MerQify cut-over.
 - **Caveat:** a staging store on a custom subdomain would be offered `info@staging.<domain>`, which
   needs its own Email Sending onboarding. Type another address in that case.
 
@@ -1297,7 +1297,7 @@ Set a secret by hand with `wrangler secret put <KEY> --env <env>`. For the inbou
 
 **Why it exists.** A Worker's `send_email` binding can only send from a domain onboarded for Email
 Sending in the **same** Cloudflare account.
-- The AFC application Workers run in the **Merqify** account.
+- The AFC application Workers run in the **MerQify** account.
 - `aheedfoodcentre.co.uk` is onboarded in the **Aheed Food Centre** account, where its zone lives.
 
 So `workers/mail-relay` (`afc-mail-relay`) runs in the Aheed account. The app sends store mail to
@@ -1333,9 +1333,9 @@ Reply-To set to the store. A confirmation is never lost.
 
 Client Setup shows these as a checklist per store, with links.
 
-1. **Onboard the sending domain.** In the Cloudflare dashboard (Merqify account), open Email
+1. **Onboard the sending domain.** In the Cloudflare dashboard (MerQify account), open Email
    Sending and add the domain of the store's sender address. Cloudflare adds the SPF and DKIM
-   records. `aheedfoodcentre.co.uk` waits for its zone to move under the Merqify login (`#1342`).
+   records. `aheedfoodcentre.co.uk` waits for its zone to move under the MerQify login (`#1342`).
 2. **List it in `EMAIL_VERIFIED_DOMAINS`** for each environment that should send as the store.
 3. **Set the sender name and email** in Client Setup.
 4. **Verify the forward-to mailbox.** In Email Routing → Destination addresses, add the store's real
@@ -1348,7 +1348,7 @@ Client Setup shows these as a checklist per store, with links.
    `aheed-inbound-email`. **One address routes to one Worker**, so staging and production need
    different addresses. Email Routing on `merqify.com` was enabled on 2026-11-02 (MX
    `route1/2/3.mx.cloudflare.net`, SPF `include:_spf.mx.cloudflare.net`). Its first rule sends
-   `info@merqify.com` straight to `info-merqify@googlegroups.com`, with no Worker, because Merqify
+   `info@merqify.com` straight to `info-merqify@googlegroups.com`, with no Worker, because MerQify
    itself is not a store. The demo-account forwarding ("Demo mail forwarding", `#1369`) was never
    set up, so there are no demo rules to sit beside.
    - **Testing tip:** a group does not email a member's own post back to them, so a test sent from
@@ -1809,7 +1809,7 @@ DIRECT_URL=<env-direct-url> npm run demo:accounts -- remove
 
 **Since `#1356`, mail to the six `demo-*@merqify.com` addresses is forwarded to the owner's
 forwarding inbox** by Cloudflare Email Routing. The destination address is deliberately not
-written here, because this repository is public. The owner sets it up once, in the Merqify
+written here, because this repository is public. The owner sets it up once, in the MerQify
 Cloudflare account:
 
 1. **Enable Email Routing** on `merqify.com` (dashboard: `merqify.com` → Email → Email Routing).

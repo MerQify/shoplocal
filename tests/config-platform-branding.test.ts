@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 /**
  * `getPlatformBrandingEnv` — the footer's "Powered by" line. Unset or blank falls back to the
- * platform's own name and tagline (Merqify), in every environment. The Cloudflare boundary is
+ * platform's own name and tagline (MerQify), in every environment. The Cloudflare boundary is
  * replaced so `readEnv` falls through to `process.env`, as in `tests/config-jobs.test.ts`.
  */
 vi.mock("@opennextjs/cloudflare", () => ({
@@ -24,12 +24,12 @@ describe("getPlatformBrandingEnv", () => {
     vi.unstubAllEnvs();
   });
 
-  it("defaults to Merqify and its tagline when unset or blank", () => {
+  it("defaults to MerQify and its tagline when unset or blank", () => {
     vi.stubEnv("PLATFORM_NAME", "");
     vi.stubEnv("PLATFORM_TAGLINE", "   ");
     vi.stubEnv("PLATFORM_BRANDING_TERMINOLOGY", "");
     expect(getPlatformBrandingEnv()).toEqual({
-      PLATFORM_NAME: "Merqify",
+      PLATFORM_NAME: "MerQify",
       PLATFORM_TAGLINE: "Your Merchandise, Digitised Quickly",
       PLATFORM_BRANDING_TERMINOLOGY: DEFAULT_PLATFORM_BRANDING_TERMINOLOGY,
     });

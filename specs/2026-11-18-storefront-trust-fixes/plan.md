@@ -33,7 +33,7 @@ policy they can act on, and terms written for them.
 - `app/(storefront)/terms/page.tsx` — section 4 (`#refunds`) rewritten in plain language: how to
   report a problem with an order, how and when refunds are paid, the statutory 14-day cancellation
   right and its exemption for goods that deteriorate rapidly (Consumer Contracts Regulations 2013,
-  reg. 28) — worded vendor-neutrally because SriMart shares the page. Section 5's Merqify/merchant
+  reg. 28) — worded vendor-neutrally because SriMart shares the page. Section 5's MerQify/merchant
   VAT-liability allocation is replaced by a short "who you are buying from" clause. "Last updated"
   becomes November 18, 2026.
 

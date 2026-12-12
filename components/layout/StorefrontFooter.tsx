@@ -70,7 +70,7 @@ export function StorefrontFooter({
   platformName?: string;
   /** Shown after the name on the "Powered by" line; ignored when there is no name. */
   platformTagline?: string;
-  /** #1585 — configurable platform branding terminology (e.g. "Levelled Up by Merqify"). */
+  /** #1585 — configurable platform branding terminology (e.g. "Levelled Up by MerQify"). */
   platformBrandingTerminology?: string;
   platformUrl?: string;
   /** #1015 — the same value `StorefrontChrome` gives `FloatingContact`, so both list one set. */

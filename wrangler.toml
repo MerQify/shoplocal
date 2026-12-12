@@ -55,7 +55,7 @@ id = "local-job-signals"
 [env.staging]
 name = "aheed-store-staging"
 
-# #1323 — hosts live on merqify.com in the Merqify Cloudflare account (the Nocaped account dropped
+# #1323 — hosts live on merqify.com in the MerQify Cloudflare account (the Nocaped account dropped
 # to Free and can no longer deploy). Flat names, because Universal SSL covers one subdomain level.
 # The deploy target is CLOUDFLARE_ACCOUNT_ID in the GitHub environment; nothing here names it.
 [[env.staging.routes]]
@@ -72,7 +72,7 @@ custom_domain = true
 binding = "IMAGES"
 bucket_name = "shoplocal-images-staging"
 
-# #1324/#1325 — JOB_SIGNALS for staging: KV namespace `aheed-jobs-staging` in the Merqify account
+# #1324/#1325 — JOB_SIGNALS for staging: KV namespace `aheed-jobs-staging` in the MerQify account
 # (created 2026-10-31). The SAME id is in both this file and the other wrangler.toml.
 [[env.staging.kv_namespaces]]
 binding = "JOB_SIGNALS"
@@ -88,7 +88,7 @@ id = "20aab8dee7f342809679d36f1d96fc6c"
 UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
 # #1055 — the storefront footer's "Powered by" line: the platform's name and tagline. lib/config.ts
 # falls back to the same two values when unset. Non-secret config, so it lives here (see above).
-PLATFORM_NAME = "Merqify"
+PLATFORM_NAME = "MerQify"
 PLATFORM_TAGLINE = "Your Merchandise, Digitised Quickly"
 # #1217 — the platform sender every provider uses when a vendor's own domain is not yet verified.
 EMAIL_FROM = "no-reply@merqify.com"
@@ -135,7 +135,7 @@ zone_name = "merqify.com"
 binding = "IMAGES"
 bucket_name = "shoplocal-images-production"
 
-# #1324/#1325 — JOB_SIGNALS for production: KV namespace `aheed-jobs-production` in the Merqify account
+# #1324/#1325 — JOB_SIGNALS for production: KV namespace `aheed-jobs-production` in the MerQify account
 # (created 2026-10-31). The SAME id is in both this file and the other wrangler.toml.
 [[env.production.kv_namespaces]]
 binding = "JOB_SIGNALS"
@@ -152,7 +152,7 @@ id = "ba3dd6efb50445bc9cf856664fe6c1c5"
 [env.production.vars]
 UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
 SEO_INDEXABLE = "true"
-PLATFORM_NAME = "Merqify"
+PLATFORM_NAME = "MerQify"
 PLATFORM_TAGLINE = "Your Merchandise, Digitised Quickly"
 # #1217 — see the staging block. "open" HERE AND NOWHERE ELSE: only production mails arbitrary
 # recipients.
@@ -188,7 +188,7 @@ custom_domain = true
 
 # #1503 — no R2 binding for this cell. The app writes images through the S3 API (lib/storage, S3_* secrets)
 # to the cell's bucket in the CLIENT's own Cloudflare account, served from images-staging.aheedfoodcentre.co.uk.
-# The IMAGES binding that stood here named a same-named, EMPTY bucket in the Merqify account; no code read it.
+# The IMAGES binding that stood here named a same-named, EMPTY bucket in the MerQify account; no code read it.
 
 # #1491 — the AFC cell's OWN namespace (afc-jobs-staging). It had reused the platform staging id, so the
 # two cells overwrote each other's job markers and warm-up schedule. Same id in both wrangler.toml files.

@@ -8,7 +8,7 @@ Closes #1678 (part of #1669). Built together with hub #1677 (`sriahead/merqify-i
 - It assigns the chosen image through #1671's existing assign path.
 - `/staff/image-library`'s search also ranks by relevance when its search box has text.
 
-"Staging" means the Merqify cell's staging Worker (`aheed-staging.merqify.com`) after this branch
+"Staging" means the MerQify cell's staging Worker (`aheed-staging.merqify.com`) after this branch
 merges to `staging`. Hub #1677 must already be on hub staging for R14 and R15.
 
 ## Hub client

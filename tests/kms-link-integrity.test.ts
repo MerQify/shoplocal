@@ -5,14 +5,14 @@ import { walk, readDoc, relPath, normalize, ROOT } from "@/kms/schema/repo";
 import { FrontMatter } from "@/kms/schema/frontmatter";
 
 /**
- * Merqify KMS Link Integrity Gate
+ * MerQify KMS Link Integrity Gate
  *
  * Verifies that:
  * 1. No KMS document contains hardcoded local `file:///` links.
  * 2. All internal relative markdown links resolve to existing files on disk.
  * 3. All Nextra portal hub links in `kms/site-internal/content/` resolve to valid destinations.
  */
-describe("Merqify KMS Link Integrity Gate", () => {
+describe("MerQify KMS Link Integrity Gate", () => {
   const files = walk(ROOT);
   const docs: { file: string; content: string }[] = [];
 

@@ -1,6 +1,6 @@
-# Production cut-over to Merqify, with gated scheduler ticks (requirements / acceptance criteria)
+# Production cut-over to MerQify, with gated scheduler ticks (requirements / acceptance criteria)
 
-Closes `#1341` and `#1325`. Procedure: `docs/developer-portal/env-setup.md`, "Merqify account".
+Closes `#1341` and `#1325`. Procedure: `docs/developer-portal/env-setup.md`, "MerQify account".
 Narrative and accepted risk: `plan.md`.
 
 - **"Production commands"** below are run by the owner, from commands the assistant hands over.
@@ -17,15 +17,15 @@ R1. `wrangler.toml` contains an active `[[env.staging.kv_namespaces]]` block wit
     - Neither file still says `JOB_SIGNALS` is `NOT YET CREATED`.
     - The top-level `local-job-signals` blocks are unchanged.
 
-R2. Both namespaces exist in the **Merqify** account under the names `aheed-jobs-staging` (id `S`)
+R2. Both namespaces exist in the **MerQify** account under the names `aheed-jobs-staging` (id `S`)
     and `aheed-jobs-production` (id `P`), as listed by `wrangler kv namespace list` run with the
-    Merqify token from `secrets/merqify-staging.vars`.
+    MerQify token from `secrets/merqify-staging.vars`.
 
 R3. `env-setup.md`'s "Gated ticks" section states that both namespaces exist, with the date, and
     that their ids live in the two `wrangler.toml` files.
 
 R4. After the R1 change deploys to staging, `aheed-scheduler-staging` logs at least one
-    `scheduler tick cron=*/15 * * * * ran=none` line, seen via `wrangler tail` with the Merqify
+    `scheduler tick cron=*/15 * * * * ran=none` line, seen via `wrangler tail` with the MerQify
     token.
 
 **B. Production (`#1341`)**

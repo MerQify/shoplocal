@@ -1,5 +1,5 @@
 /**
- * #1674 — Import existing store catalogue images into Merqify Image Hub.
+ * #1674 — Import existing store catalogue images into MerQify Image Hub.
  *
  *   npx tsx scripts/import-images-to-hub.ts --env-file <path> [--vendor <slug>] [--limit <n>] [--apply]
  *

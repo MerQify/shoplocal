@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 2: AI image generation in the gallery (validation)
+# MerQify Image Hub — phase 2: AI image generation in the gallery (validation)
 
 > **Testing Strategy**
 > AI generation and metering checks are verified via unit tests with mock Workers AI and AI meter instances.

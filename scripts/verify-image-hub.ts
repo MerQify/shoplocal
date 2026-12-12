@@ -1,5 +1,5 @@
 /**
- * #1671 R21 — read-only check that a store env file can reach the Merqify Image Hub with its key.
+ * #1671 R21 — read-only check that a store env file can reach the MerQify Image Hub with its key.
  *
  *   npx tsx scripts/verify-image-hub.ts --env-file secrets/merqify-staging.vars
  *

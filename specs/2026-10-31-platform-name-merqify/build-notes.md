@@ -1,4 +1,4 @@
-# Platform name Merqify by default; Third-party credits (build notes)
+# Platform name MerQify by default; Third-party credits (build notes)
 
 Branch `feature/platform-name-merqify` from `staging` at `8e9a165`. Issue `#1371`. Small
 owner-requested copy/config change; validated in the same session.
