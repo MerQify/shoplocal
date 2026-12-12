@@ -7,7 +7,8 @@ every branch merges.
 ## [Unreleased]
 
 - **Docs: release notes for the second 12 Dec 2026 promotion** (`releases/2026-12-12-872be86.md`,
-  release issue #1847). It covers #1846 (the #1844 privacy policy), #1842 and #1843.
+  release issue #1847). It covers #1846 (the #1844 privacy policy), #1842 and #1843, and cites its
+  own release-notes commit (#1848) so Gate 5 passes.
 
 - **Fix: the privacy policy now says who is responsible for your data and how to complain
   (#1844).** `/privacy` was missing items UK GDPR requires.
