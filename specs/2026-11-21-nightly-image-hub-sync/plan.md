@@ -7,14 +7,14 @@ status: draft
 version: "1.0.0"
 updated: 2026-11-21
 visibility: internal
-summary: A scheduled GitHub Actions job runs the #1674 import script nightly for the AFC and Merqify production cells, so every store image reaches the Merqify Image Hub; the script learns to fail loudly.
+summary: A scheduled GitHub Actions job runs the #1674 import script nightly for the AFC and MerQify production cells, so every store image reaches the MerQify Image Hub; the script learns to fail loudly.
 tags: [image-hub, github-actions, scheduled-job, images]
 related: [import-store-images]
 ---
 
 # Nightly Image Hub sync for both production cells (plan)
 
-Issue `#1705`, part of `#1669` (Merqify Image Hub). Owner approval 2026-11-21.
+Issue `#1705`, part of `#1669` (MerQify Image Hub). Owner approval 2026-11-21.
 
 ## Goal
 

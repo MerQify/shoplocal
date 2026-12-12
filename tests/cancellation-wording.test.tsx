@@ -71,7 +71,7 @@ describe("cancelledNextStep (R13)", () => {
       STORE_REFUNDED,
       CANCELLED_NEUTRAL_NEXT_STEP,
     ]) {
-      expect(text).not.toMatch(/Aheed|SriMart|Merqify|grocer|banana|halal/i);
+      expect(text).not.toMatch(/Aheed|SriMart|MerQify|grocer|banana|halal/i);
     }
   });
 });

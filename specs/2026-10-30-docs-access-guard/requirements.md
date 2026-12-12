@@ -64,14 +64,14 @@ R14. `--post --config <a temporary toml whose only pattern is example.com>` exit
      non-redirect response, against the real host.
 R15. **Owner-gated, reported UNVERIFIED until `#1339` is done:** once the Access application exists
      and the token has the permission, `--pre --env-file secrets/merqify-staging.vars` exits 0; after
-     the first deploy to the Merqify account, the `deploy-docs-internal` run's `--post` step passes.
+     the first deploy to the MerQify account, the `deploy-docs-internal` run's `--post` step passes.
 
 **Docs**
 
 R16. No file under `.github/`, `docs/developer-portal/`, `kms/site-internal/wrangler.toml` or
      `specs/architecture.md` contains `docs.merqify.com` (scoped absence check; the string
      `docs-shoplocal.merqify.com` does not match it).
-R17. `docs/developer-portal/env-setup.md`'s "Merqify account" section names
+R17. `docs/developer-portal/env-setup.md`'s "MerQify account" section names
      `docs-shoplocal.merqify.com` in its hosts table, in owner step 2 and in cut-over step 7, and
      describes the guard, both checks and the `Access: Apps and Policies Read` token permission.
 R18. `npm run kms:validate` exits 0, `npm run kms:check-generated` passes after

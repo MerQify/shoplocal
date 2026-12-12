@@ -58,7 +58,7 @@ import type {
 } from "@/lib/image-discovery/types";
 
 /**
- * #1671 — request-scoped facade over the Merqify Image Hub client (`lib/image-hub/`).
+ * #1671 — request-scoped facade over the MerQify Image Hub client (`lib/image-hub/`).
  *
  * THE ONLY module that calls `lib/image-hub/` with request context (R5). It supplies the three
  * things every hub call needs: the config (`getImageHubEnv`), the tenant (the current vendor's
@@ -658,7 +658,7 @@ export async function searchDiscoveredImagesForStaff(
 }
 
 /**
- * #1697 — import an open-licensed discovered image into the Merqify Image Hub.
+ * #1697 — import an open-licensed discovered image into the MerQify Image Hub.
  * Fetches the image bytes server-side, validates content-type and size, and preserves full provenance.
  * The image lands in the hub as PENDING_REVIEW.
  */

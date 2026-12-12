@@ -34,7 +34,7 @@ branch `feature/1333-atomic-neon-copy` (from `staging` at `9d59b74`). Issue `#13
   - Three source-reading tests cover R5: exactly one `$transaction(` passed
     `APPLY_TRANSACTION_OPTIONS`; one `applyPlan(` on `delegate(tx, model)`; none of the seven
     direct-write calls.
-- **`docs/developer-portal/env-setup.md` 1.28.0.** In step 3 of "Merqify account", the "Reset it, do
+- **`docs/developer-portal/env-setup.md` 1.28.0.** In step 3 of "MerQify account", the "Reset it, do
   not re-run it" bullet becomes two bullets: the rollback, and the image copy not being covered.
 
 ## Decisions taken during the build
@@ -72,7 +72,7 @@ branch `feature/1333-atomic-neon-copy` (from `staging` at `9d59b74`). Issue `#13
   "Transaction already closed" error.
 - **Locally green, CI not yet run:** `lint`, `typecheck`, prettier, and the full suite with
   `npx vitest run --maxWorkers=4` run alone (366 files, 5,343 tests).
-- **Deferred:** a write guard for the NEW Merqify hosts is `#1359` (P12, needs `/propose`).
+- **Deferred:** a write guard for the NEW MerQify hosts is `#1359` (P12, needs `/propose`).
 
 ## Validation record
 
@@ -109,7 +109,7 @@ Commit under test: `d47e20d`.
 (`staging`).
 
 - **Target:** `secrets/validate-1333.vars`, host `ep-lingering-cherry`, database `neondb`, a
-  throwaway branch the owner created. It is not either Merqify host or old staging.
+  throwaway branch the owner created. It is not either MerQify host or old staging.
   - It arrived as a **schema-only branch**: 70 empty tables and an empty `_prisma_migrations`.
   - With the owner's approval, a host-guarded scratch script checked that `Vendor`, `Product`,
     `User` and `_prisma_migrations` all held 0 rows, then dropped and recreated `public`.

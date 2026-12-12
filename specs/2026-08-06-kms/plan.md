@@ -1,6 +1,6 @@
 ---
 id: kms-design
-title: Merqify KMS — Design (structure, deployment, schema)
+title: MerQify KMS — Design (structure, deployment, schema)
 audience: [dev]
 type: spec
 status: draft
@@ -8,10 +8,10 @@ version: 0.1.0
 updated: 2026-11-02
 visibility: internal
 tags: [kms, docs-as-code, nextra, rag, governance]
-summary: Folder structure, deployment plan, and front-matter schema for the Merqify knowledge system — phased to M0 reality, with a generated index and an internal/public publication split.
+summary: Folder structure, deployment plan, and front-matter schema for the MerQify knowledge system — phased to M0 reality, with a generated index and an internal/public publication split.
 ---
 
-# Merqify KMS — Design
+# MerQify KMS — Design
 
 > Council-shaped design. Three principles override the original proposal:
 > **(1)** the `ARTIFACT_INDEX.md` is *generated + gated*, never hand-authored;

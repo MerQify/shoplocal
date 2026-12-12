@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 3: licensed search & discovery (requirements)
+# MerQify Image Hub — phase 3: licensed search & discovery (requirements)
 
 Built for #1697 (part of #1669).
 

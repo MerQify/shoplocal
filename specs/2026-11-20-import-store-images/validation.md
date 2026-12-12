@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 1c: import store catalogue images (validation)
+# MerQify Image Hub — phase 1c: import store catalogue images (validation)
 
 > **Testing Strategy**
 > Client functions are verified with unit tests in `lib/image-hub/client.test.ts`.

@@ -213,7 +213,7 @@ export function getAppEnvironment(): AppEnvironment {
 
 // #1055 — the storefront footer's "Powered by {name}" line. Its own schema, like email and
 // payments above, so reading it never depends on DATABASE_URL or BETTER_AUTH_SECRET. The platform
-// is Merqify (the operator, not a vendor), so unset or blank falls back to the platform's own name
+// is MerQify (the operator, not a vendor), so unset or blank falls back to the platform's own name
 // and tagline in every environment, local included. wrangler.toml's per-environment `[vars]` sets
 // both explicitly; a value there overrides the default.
 export {
@@ -445,7 +445,7 @@ export function isIndexable(): boolean {
 }
 
 /**
- * #1671 — the Merqify Image Hub, a separate service the store consumes (#1669).
+ * #1671 — the MerQify Image Hub, a separate service the store consumes (#1669).
  *
  * The store holds ONLY these two values: the hub's base URL and this Worker's own key, issued by
  * the hub operator (`npm run keys` in `MerQify/image-hub`). The hub's Neon, R2 and

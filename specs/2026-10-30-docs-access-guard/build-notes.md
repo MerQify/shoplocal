@@ -66,7 +66,7 @@ None.
   returns `policies` inline on each application.** If it does not, every covering app would fail
   with "it has no allow policy", which is fail-closed (safe) but would block the positive run
   (R15); the fix would be a per-app `GET …/access/apps/<id>/policies`.
-- **R13's message depends on the Merqify token's permissions.** If the token lacks Access read, the
+- **R13's message depends on the MerQify token's permissions.** If the token lacks Access read, the
   403 path fires instead of "no Access application covers"; both are passes for R13, but record
   which.
 - **R10's grep reads the token out of `secrets/merqify-staging.vars` into a shell variable** inside a

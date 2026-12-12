@@ -1,8 +1,8 @@
 # Nightly Image Hub sync for both production cells (requirements / acceptance criteria)
 
 Closes `#1705` (part of `#1669`). A new scheduled GitHub Actions workflow runs
-`scripts/import-images-to-hub.ts` nightly against the AFC and Merqify production cells, so images
-created by any code path reach the Merqify Image Hub. The script is changed so a broken run exits
+`scripts/import-images-to-hub.ts` nightly against the AFC and MerQify production cells, so images
+created by any code path reach the MerQify Image Hub. The script is changed so a broken run exits
 non-zero. On-the-fly sync is out of scope (owner decision 2026-11-21). The reasoning is in
 `plan.md`.
 

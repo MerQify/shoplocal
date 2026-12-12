@@ -1,4 +1,4 @@
-# Merqify Image Hub — phase 1c: import store catalogue images (requirements / acceptance criteria)
+# MerQify Image Hub — phase 1c: import store catalogue images (requirements / acceptance criteria)
 
 Tracks #1674 (part of #1669). Adds `importAsset` to `lib/image-hub/client.ts` and `scripts/import-images-to-hub.ts`.
 

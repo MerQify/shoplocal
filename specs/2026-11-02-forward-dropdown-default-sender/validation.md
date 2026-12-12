@@ -46,11 +46,11 @@ Every feature should have appropriate **Unit** and **Integration** testing, foll
    a cookie jar, then `GET /staff/platform/client-setup?vendor=<slug>`.
 6. Remove the added lines afterwards, and kill the whole `node`/`workerd` chain when done.
 
-Dev's `CLOUDFLARE_*` credentials belong to a different account from Merqify's. So local shows
+Dev's `CLOUDFLARE_*` credentials belong to a different account from MerQify's. So local shows
 whatever that account returns, or a fallback. Don't treat it as proof of the `ok` state.
 
 **Staging (the `ok` state):**
-- Needs the owner to have added **Email Routing Addresses: Read** to the staging Merqify token.
+- Needs the owner to have added **Email Routing Addresses: Read** to the staging MerQify token.
 - Without it, the `ok`-state rows (R5, R6 live, R10 `ok`, R11 `true`) are **unverified, with that
   reason**. Their component and unit tests still stand.
 

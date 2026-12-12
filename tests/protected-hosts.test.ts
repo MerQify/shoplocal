@@ -147,7 +147,7 @@ describe("assertNotDeployedDatabase", () => {
 });
 
 /**
- * #1825 — after the Merqify move the two files above named the OLD databases, while live staging,
+ * #1825 — after the MerQify move the two files above named the OLD databases, while live staging,
  * production and the AFC cell sat in files no guard read. These pin the live files and the AFC keys.
  */
 function writeVar(file: string, contents: string) {

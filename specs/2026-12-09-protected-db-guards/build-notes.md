@@ -19,7 +19,7 @@ schema change, so no `prisma generate`).
   `assertNotDeployedDatabase`.
 - `scripts/verify-crawlability.ts`, `scripts/verify-delivery-areas.ts`: the `ep-dry-morning`
   allow-list is replaced by `assertNotDeployedDatabase`, exit code 2 kept.
-- `scripts/verify-storage-credentials.ts`: staging/production targets read the Merqify files.
+- `scripts/verify-storage-credentials.ts`: staging/production targets read the MerQify files.
 - Comments in `lib/db-target-guard.ts`, `scripts/migrate-to-new-neon.ts` and
   `verify-ai-plan-mode.ts` updated.
 - `tests/protected-hosts.test.ts`: pins the file list; one test per live file in direct and pooled

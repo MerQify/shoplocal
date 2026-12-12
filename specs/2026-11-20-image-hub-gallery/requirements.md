@@ -1,7 +1,7 @@
 # Image Hub phase 1b — store gallery client (requirements / acceptance criteria)
 
 Closes #1671 (phase 1b of #1669). The store gets a `/staff/image-library` page backed by the
-Merqify Image Hub (`sriahead/merqify-image-hub`, contract in that repo's `openapi.yaml`):
+MerQify Image Hub (`sriahead/merqify-image-hub`, contract in that repo's `openapi.yaml`):
 - search, preview and upload, for staff and store admins
 - approve and reject, for store admins only
 - assign an approved image to a product (staff and admins) or a category (admins only)
@@ -9,7 +9,7 @@ Merqify Image Hub (`sriahead/merqify-image-hub`, contract in that repo's `openap
 An assigned image is **copied into the store's own bucket under a store key** and recorded as a
 usage in the hub. Importing the store's existing images is **#1674**, not this slice.
 
-"Staging" below means the Merqify cell's staging Worker (`aheed-staging.merqify.com` /
+"Staging" below means the MerQify cell's staging Worker (`aheed-staging.merqify.com` /
 `srimart-staging.merqify.com`) after this branch is merged to `staging`. "Hub staging" means
 `https://merqify-image-hub-staging.merqify-image-hub.workers.dev`.
 

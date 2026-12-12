@@ -70,8 +70,8 @@ Gates run locally in the worktree after the implementation:
 
 - **One materialise step per cell, each guarded by `if: matrix.cell == '<cell>'`.** The rejected
   alternative was a single step using `matrix.cell == 'afc' && secrets.AFC_X || secrets.X`. That
-  expression falls back to the Merqify value whenever the AFC secret is **empty**, so an
-  unconfigured AFC job would quietly run against Merqify's database with Merqify's key. A test now
+  expression falls back to the MerQify value whenever the AFC secret is **empty**, so an
+  unconfigured AFC job would quietly run against MerQify's database with MerQify's key. A test now
   forbids `secrets.AFC_… ||`. The workflow comment avoids writing that pattern literally, because
   the first draft's comment tripped the test.
 - **The secret check lives in a helper script, not inline YAML shell.** This lets validation run
@@ -104,7 +104,7 @@ Gates run locally in the worktree after the implementation:
    (`merqify-image-hub/scripts/keys.ts`: `--tenant` is repeatable, and an empty list means "(all)").
    The script loops over **every** vendor in a cell's database and calls the hub as
    `tenant: vendor.slug`.
-   - If the Merqify production key is scoped only to Aheed, every SriMart (or demo-vendor) import
+   - If the MerQify production key is scoped only to Aheed, every SriMart (or demo-vendor) import
      fails, and the nightly `merqify` job is **red every night**.
    - The same applies to staging. **R9's healthy staging apply on `merqify-staging.vars` is the
      first real test of this.** Check that its rows include more than one vendor, and that none
@@ -120,7 +120,7 @@ Gates run locally in the worktree after the implementation:
    night skips that row, because it is no longer `hubAssetId: null`. So the red run shows up once
    and is not repeated. The image is in the hub but not linked as used. Pre-existing behaviour,
    only now made visible. Tracked in `#1706`.
-4. **The existing `S3_*` GitHub secrets are assumed to be Merqify's** (`shoplocal-images-production`).
+4. **The existing `S3_*` GitHub secrets are assumed to be MerQify's** (`shoplocal-images-production`).
    This is unverified; GitHub never shows values. It is post-promotion step 2.
 5. **The first nightly run may be the bulk import.** If the owner has not yet run the one-off
    production import, the first scheduled run processes every image with no `--limit`. It is safe
