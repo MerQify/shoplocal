@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 12 Dec 2026 promotion** (`releases/2026-12-12-025f28d.md`, release
+  issue #1839). It covers #1838, the #1837 company-name change.
+
 - **Fix: the company name is always "MerQify", never with a limited-company suffix (#1837).**
   Company registration is still in progress, but the live Terms page on every store named the
   software provider as a limited company. It now says "provided by Srikanth Gedela, trading as
