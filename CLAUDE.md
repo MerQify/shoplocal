@@ -278,6 +278,12 @@ Policy: `specs/tech-stack.md`. Failures: `docs/developer-portal/runtime-pitfalls
   SriMart electronics). Never write a vendor's name or a grocery example into a component or a
   default parameter; make the prop required. Rule and its guard test:
   `docs/developer-portal/app-conventions.md` ("User-facing copy").
+- **The company name is always MerQify** (capital M, capital Q; owner rule, 12 Dec 2026): never a
+  lower-case q, all capitals, or a limited-company suffix. Registration is in progress, so where a
+  legal entity is needed write "Srikanth Gedela, trading as MerQify". Lowercase identifiers
+  (`merqify.com`, emails, slugs), exact outside names (the Telegram bot handle), applied migrations
+  and release records stay as they are. `tests/company-name.test.ts` fails on an old spelling; the
+  shared rule is in MerQify/standards `CONSTITUTION.md`.
 
 ## React & Next.js Hooks
 

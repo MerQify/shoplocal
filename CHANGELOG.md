@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: the MerQify name rule is in the AI guardrails (#1837).** `CLAUDE.md`, `AGENTS.md` and
+  `GEMINI.md` now say the company name is always "MerQify", and "Srikanth Gedela, trading as
+  MerQify" where a legal entity is needed. The slice's R3 now matches the shipped Terms wording, and
+  `validation.md` records the staging and production checks.
+
 - **Docs: release notes for the 12 Dec 2026 promotion** (`releases/2026-12-12-025f28d.md`, release
   issue #1839). It covers #1838, the #1837 company-name change.
 
