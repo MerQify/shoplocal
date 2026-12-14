@@ -280,3 +280,24 @@ describe("a refused product save keeps what was typed (R7)", () => {
     ).toBe("GRAM");
   });
 });
+
+describe("a £0.00 price (#1859 R3, R4)", () => {
+  it("shows the out-of-stock notice beside 'Product saved.'", async () => {
+    saveProduct.mockResolvedValue({
+      error: null,
+      field: null,
+      saved: true,
+      notice: "The price is £0.00, so this product is now out of stock and can't be bought.",
+    });
+    const { container } = renderForm();
+    fireEvent.submit(container.querySelector<HTMLFormElement>("form#product-form")!);
+    const status = await screen.findByRole("status");
+    expect(status.textContent).toMatch(/Product saved\. The price is £0\.00, so .* out of stock/);
+  });
+
+  it("says on the price field that 0.00 makes the product out of stock", () => {
+    const { container } = renderForm();
+    const price = container.querySelector<HTMLInputElement>('input[name="basePrice"]')!;
+    expect(price.parentElement?.textContent).toMatch(/0\.00 makes the product out of stock/);
+  });
+});

@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **A £0.00 price makes the product out of stock (#1859).** Saving a product from the staff form
+  with a £0.00 price stores its stock as Tracked with a count of 0, so it can't be bought. The save
+  message explains why, and the price field says so. The imports already refuse or hold back a £0
+  price, so they are unchanged.
+
 - **Fix: staff product management (#1857).**
   - **Bulk category move.** **Move to Active** with a destination category now moves products that
     are already live. Before, the preview said "0 will change" and **Confirm & Apply** stayed

@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.28.0"
+version: "2.29.0"
 updated: "2026-12-14"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -529,6 +529,10 @@ Tracked or Not tracked.
 
 Changing the setting never changes the stored count, so switching back to Tracked restores the last
 figure. The **Stock** filter above the list finds each group.
+
+**A price of £0.00 makes the product out of stock.** A product can't be sold for nothing, so saving
+it with a price of 0.00 sets its stock tracking to Tracked and its stock count to 0, whatever you
+entered. The save message says so. To sell it again, set a price and a stock count, then save.
 
 **Restricted products:** A product can carry a restriction, shown as a red label in the list and in
 the **Restriction** section at the foot of its page. A restricted product is always hidden. The

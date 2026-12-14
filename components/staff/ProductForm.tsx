@@ -151,7 +151,7 @@ export function ProductForm({
           role="status"
           className="rounded-2xl bg-action-tint px-4 py-3 text-sm font-medium text-primary border border-action/20"
         >
-          Product saved.
+          Product saved.{state.notice ? ` ${state.notice}` : ""}
         </p>
       )}
 
@@ -260,6 +260,9 @@ export function ProductForm({
                     defaultValue={poundsValue(product?.basePrice)}
                     {...fieldProps("basePrice")}
                   />
+                  <p className="mt-1 text-xs text-black/60">
+                    A price of 0.00 makes the product out of stock.
+                  </p>
                 </div>
 
                 <div>
