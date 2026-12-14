@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: staff product management (#1857).**
+  - **Bulk category move.** **Move to Active** with a destination category now moves products that
+    are already live. Before, the preview said "0 will change" and **Confirm & Apply** stayed
+    disabled.
+  - **Kept edits.** A refused product save keeps everything typed. Before, React reset the form to
+    the stored product, so edits looked unsaved.
+  - **Per-kg net content.** Kilograms, litres or each with no amount saves as 1, for loose produce
+    priced by weight. Grams and millilitres still need an amount, with a clearer message.
+  - **Optional unit label.** The 45 labels blanked on go-live day (#1836) no longer block saving.
+
 - **Docs: close out the second 12 Dec 2026 release.** `releases/2026-12-12-872be86.md` names its
   promotion PR (#1849) and `specs/roadmap.md` has the promotion row with the production check.
 

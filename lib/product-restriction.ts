@@ -170,6 +170,11 @@ export interface BulkCandidate {
   isActive: boolean;
   restriction: ProductRestriction | null;
   stockMode: StockMode;
+  /**
+   * #1857 — the product's current category, so ENABLE with a destination can tell an active product
+   * that would move from one already there. Absent means unknown, which never plans a move.
+   */
+  categoryId?: string;
 }
 
 export type BulkSkipReason = "HARD_BLOCK" | "ADMIN_ONLY" | "NEEDS_CONFIRMATION" | "NOT_FOUND";
@@ -179,6 +184,8 @@ export type BulkOutcome =
   | { kind: "ENABLE_CLEARING"; restriction: ProductRestriction }
   | { kind: "DISABLE" }
   | { kind: "MARK_UNTRACKED" }
+  /** #1857 — already active and unrestricted; only its category changes, to the destination. */
+  | { kind: "MOVE_CATEGORY" }
   | { kind: "NO_CHANGE" }
   | { kind: "SKIPPED"; reason: BulkSkipReason };
 
@@ -190,11 +197,19 @@ export interface BulkPlanEntry {
   outcome: BulkOutcome;
 }
 
+/** What a bulk plan is computed against: the override confirmation, and ENABLE's destination. */
+export interface BulkConfirmation {
+  confirmed: boolean;
+  reason: string | null | undefined;
+  /** #1857 — ENABLE's destination category, already checked to be this vendor's own; else none. */
+  destinationCategoryId?: string | null;
+}
+
 /** The outcome bulk ENABLE gives one product — `decideEnable` for that product alone. */
 export function bulkEnableOutcome(
   product: BulkCandidate,
   actor: RestrictionActor,
-  confirmation: { confirmed: boolean; reason: string | null | undefined },
+  confirmation: BulkConfirmation,
 ): BulkOutcome {
   const decision = decideEnable({
     restriction: product.restriction,
@@ -203,8 +218,18 @@ export function bulkEnableOutcome(
     reason: confirmation.reason,
   });
   switch (decision.kind) {
-    case "ENABLE":
-      return product.isActive ? { kind: "NO_CHANGE" } : { kind: "ENABLE" };
+    case "ENABLE": {
+      if (!product.isActive) return { kind: "ENABLE" };
+      // #1857 — an active product still changes when it is going to another category. Before
+      // this, it was NO_CHANGE whatever the destination, so a move-only selection planned 0
+      // changes and the preview could never be confirmed.
+      const destination = confirmation.destinationCategoryId;
+      const moves =
+        destination != null &&
+        product.categoryId !== undefined &&
+        product.categoryId !== destination;
+      return moves ? { kind: "MOVE_CATEGORY" } : { kind: "NO_CHANGE" };
+    }
     case "ENABLE_CLEARING":
       return { kind: "ENABLE_CLEARING", restriction: decision.restriction };
     case "NEEDS_CONFIRMATION":
@@ -225,7 +250,7 @@ export function planBulkAction(
   requestedIds: readonly string[],
   products: readonly BulkCandidate[],
   actor: RestrictionActor,
-  confirmation: { confirmed: boolean; reason: string | null | undefined },
+  confirmation: BulkConfirmation,
 ): BulkPlanEntry[] {
   const byId = new Map(products.map((p) => [p.id, p]));
   const seen = new Set<string>();

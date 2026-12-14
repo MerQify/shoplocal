@@ -11,10 +11,10 @@ Tracking issue #1857.
   destination is chosen, stays `NO_CHANGE`.
 - R3. On apply, a `MOVE_CATEGORY` product gets `categoryId` = destination. Its `isActive` and
   restriction are untouched. It is reported as updated.
-- R4. Apply refuses to move any product in these cases, reporting each as failed rather than
-  writing anything:
-  - the destination is not one of this vendor's categories;
-  - the product changed since it was selected (no longer active, or now restricted).
+- R4. Apply writes no move in these cases:
+  - the destination is not one of this vendor's categories: no move is planned at all;
+  - the product changed since it was selected (no longer active, or now restricted): it is reported
+    as failed, "changed since you selected it".
 - R5. Inactive products keep today's behaviour:
   - `ENABLE` activates them and moves them to the destination;
   - `ENABLE_CLEARING` does the same while clearing a restriction.
