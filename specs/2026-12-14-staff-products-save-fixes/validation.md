@@ -58,3 +58,5 @@ On https://staging.aheedfoodcentre.co.uk/staff/products, as a store admin:
    2. **Expected:** "Product saved", and the amount field now shows 1.
    3. Reload. **Expected:** the change is still there.
 4. **Optional unit label.** Clear **Unit label** and save. **Expected:** it saves.
+
+**Staging result (14 Dec 2026):** the owner ran the checks above on staging and reported "remaining changes look good".
