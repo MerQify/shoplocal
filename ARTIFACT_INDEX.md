@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-12T17:01:23.965Z` · commit `0522d9a2` · `435` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-14T12:30:33.121Z` · commit `7c7e3bd9` · `435` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -49,7 +49,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Model handoff: repository orientation snapshot](docs/model-handoff.md) | doc | 1.170.0 | 2026-12-08 | approved | internal | Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live. |
 | [Source-to-Destination Ledger: Orders & Fulfilment Pilot](docs/operations-research/order-fulfilment-ledger.md) | doc | 1.0.0 | 2026-09-22 | approved | internal | Ledger mapping original SDLC artifacts to the synthesized canonical Order Fulfilment Operations document. |
 | [Research & retrospectives — what lives here](docs/research/README.md) | doc | 1.0.0 | 2026-09-02 | approved | internal | Explains what the Discover and Learn phases write into this directory, what belongs in a canonical project document instead, and the rule that nothing here is approved scope until it passes through /propose. |
-| [Discovery log](docs/research/discovery-log.md) | doc | 1.11.0 | 2026-10-21 | approved | internal | Append-only record of Discover-phase findings — customer problems, opportunities, friction, gaps, risks and assumptions — each separating observed evidence from interpretation, and each ending in exactly one governance next action. |
+| [Discovery log](docs/research/discovery-log.md) | doc | 1.12.0 | 2026-12-14 | approved | internal | Append-only record of Discover-phase findings — customer problems, opportunities, friction, gaps, risks and assumptions — each separating observed evidence from interpretation, and each ending in exactly one governance next action. |
 | [Milestone retrospectives](docs/research/milestone-retrospectives.md) | doc | 1.1.0 | 2026-09-05 | approved | internal | Append-only record of Learn-phase retrospectives — what each completed milestone actually delivered, which assumptions held or failed, what emerged unexpectedly, and which lessons were promoted into CLAUDE.md or the workflow. |
 | [Release 2026-12-07: sign-in protection and wait message, release gate, docs](releases/2026-12-07-0038093.md) | doc | 2026-12-07 | 2026-12-07 | approved | internal | The pilot release in the structured format (#1806), promoting staging 3d0bee5 as PR |
 | [Release 2026-12-09: release gate (gate 5) and roadmap docs](releases/2026-12-09-93f8950.md) | doc | 2026-12-09 | 2026-12-09 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 1929b45b to production (PR |

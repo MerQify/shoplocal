@@ -6,6 +6,17 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: twelfth Discover pass, agent coordination against Waggle.**
+  `docs/research/discovery-log.md` 1.12.0 records six findings:
+  - `/orient` and `/propose` use the wrong delivery board (#1852);
+  - task ownership has no owner or expiry (#1853);
+  - concurrent sessions collide on shared paths with nothing to warn them (#1854);
+  - the constitution's multi-agent rules reach only Claude (#1855);
+  - messaging between tools needs research;
+  - adopting Waggle itself is not recommended.
+
+  Findings only; nothing is approved scope.
+
 - **Docs: close out the second 12 Dec 2026 release.** `releases/2026-12-12-872be86.md` names its
   promotion PR (#1849) and `specs/roadmap.md` has the promotion row with the production check.
 
