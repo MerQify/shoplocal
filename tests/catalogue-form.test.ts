@@ -115,8 +115,8 @@ describe("parseProductForm — field rules (R5)", () => {
     expect(rejectedField(parseProductForm(productForm({ name: "   " })))).toBe("name");
   });
 
-  it("rejects an empty unit label", () => {
-    expect(rejectedField(parseProductForm(productForm({ unitLabel: "" })))).toBe("unitLabel");
+  it("accepts an empty unit label (#1857 R12; was refused before)", () => {
+    expect(accepted(parseProductForm(productForm({ unitLabel: "" }))).unitLabel).toBe("");
   });
 
   it("rejects an empty category", () => {

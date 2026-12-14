@@ -160,7 +160,13 @@ export async function bulkProductAction(
   if (!request.ok) return { phase: "idle", error: request.error };
 
   if (intent !== "apply") {
-    const plan = await previewBulkAction(auth.vendorId, request.action, request.productIds, actor);
+    const plan = await previewBulkAction(
+      auth.vendorId,
+      request.action,
+      request.productIds,
+      actor,
+      request.destinationCategoryId,
+    );
     const { overridable } = summarisePlanRisks(plan);
     return {
       phase: "preview",
