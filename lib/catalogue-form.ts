@@ -120,6 +120,8 @@ export interface CatalogueFormState {
    * Absent on success and on every product-form state.
    */
   submittedCategory?: SubmittedCategory;
+  /** #1859 — extra information shown beside "Product saved." (e.g. a £0.00 price made it out of stock). */
+  notice?: string | null;
 }
 
 /** The category form's fields as submitted — raw strings, because a refusal may be a parse error. */
@@ -433,8 +435,10 @@ export function parseProductForm(raw: RawForm): ParseResult<ProductFormValues> {
       isActive: checkbox(raw, "isActive"),
       allowsCustomNote: checkbox(raw, "allowsCustomNote"),
       vatRate,
-      quantity: quantity.value,
-      stockMode: stockModeRaw,
+      // #1859 — a product can't be sold for £0.00, so a zero price stores it as out of stock
+      // (Tracked, count 0) whatever stock was submitted. Restoring a price never restores stock.
+      quantity: basePrice === 0 ? 0 : quantity.value,
+      stockMode: basePrice === 0 ? "TRACKED" : stockModeRaw,
       lowStockThreshold: lowStockThreshold.value,
       expectedRestockDay: restockRaw === "" ? null : restockRaw,
       tier: tier.value,
