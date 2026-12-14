@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: staging records for #1857 and #1859.** Roadmap rows and the owner's staging results in both
+  slices' `validation.md`.
+
 - **A £0.00 price makes the product out of stock (#1859).** Saving a product from the staff form
   with a £0.00 price stores its stock as Tracked with a count of 0, so it can't be bought. The save
   message explains why, and the price field says so. The imports already refuse or hold back a £0

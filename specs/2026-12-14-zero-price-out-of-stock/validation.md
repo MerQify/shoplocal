@@ -33,3 +33,7 @@ On https://staging.aheedfoodcentre.co.uk/staff/products, as a store admin:
 3. Reload. **Expected:** the values persist, and the storefront page shows the product as out of
    stock.
 4. Set a price and a stock count, then save. **Expected:** it is for sale again.
+
+**Staging result (14 Dec 2026):** the owner checked on staging and reported "working well".
+
+**Existing data (read-only counts, 14 Dec 2026):** AFC staging has 48 products at £0.00 and none is buyable. AFC production has 2, and neither is listed in the shop. No data change was needed.
