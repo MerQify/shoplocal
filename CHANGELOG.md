@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: twelfth Discover pass, agent coordination against Waggle.**
+  `docs/research/discovery-log.md` 1.12.0 records six findings:
+  - `/orient` and `/propose` use the wrong delivery board (#1852);
+  - task ownership has no owner or expiry (#1853);
+  - concurrent sessions collide on shared paths with nothing to warn them (#1854);
+  - the constitution's multi-agent rules reach only Claude (#1855);
+  - messaging between tools needs research;
+  - adopting Waggle itself is not recommended.
+
+  Findings only; nothing is approved scope.
 - **Fix: loaders never write a "£0.00" unit label (#1836).** The price-list loader, the
   catalogue batch import and the stock import write an empty unit label for an unpriced item. Before,
   the next import of unpriced items would have brought back the "£0.00" labels cleared on go-live
