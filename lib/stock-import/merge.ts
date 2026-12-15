@@ -90,7 +90,8 @@ const pence = (p: number | null) => (p === null ? "" : formatPrice(p));
  * per-unit label someone set on purpose ("£6.49 / kg"), which a pack price must not replace.
  */
 export function unitLabelFor(pricePence: number): string {
-  return formatPrice(pricePence);
+  // #1836 — never "£0.00". A £0 row is already refused (ZERO_PRICE); this keeps it so if that changes.
+  return pricePence > 0 ? formatPrice(pricePence) : "";
 }
 
 export function keepsUnitLabel(label: string): boolean {
