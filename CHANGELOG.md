@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: close out the 15 Dec 2026 release.** `releases/2026-12-15-1b88463.md` names its
+  promotion PR (#1864) and `specs/roadmap.md` has the promotion row with the production check.
+
 - **Docs: release notes for the 15 Dec 2026 promotion** (`releases/2026-12-15-1b88463.md`, release
   issue #1862). It covers #1857, #1859 and their records (#1851, #1861).
 
