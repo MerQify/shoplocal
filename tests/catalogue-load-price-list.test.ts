@@ -16,6 +16,8 @@ describe("#1330 price list loader helpers", () => {
   it("formats the price label like the existing catalogue", () => {
     expect(priceLabel(500, "each")).toBe("£5.00");
     expect(priceLabel(740, "kg")).toBe("£7.40 / kg");
-    expect(priceLabel(0, "each")).toBe("£0.00");
+    // #1836 — an unpriced item gets no label (was "£0.00", which reached live product cards).
+    expect(priceLabel(0, "each")).toBe("");
+    expect(priceLabel(0, "kg")).toBe("");
   });
 });

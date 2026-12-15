@@ -6,6 +6,29 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the second 15 Dec 2026 promotion** (`releases/2026-12-15-4ef3bf2.md`,
+  release issue #1868). It covers #1836 and the docs merged since the last release.
+
+- **Docs: staging record for #1836.** A roadmap row for the loader fix.
+
+- **Docs: twelfth Discover pass, agent coordination against Waggle.**
+  `docs/research/discovery-log.md` 1.12.0 records six findings:
+  - `/orient` and `/propose` use the wrong delivery board (#1852);
+  - task ownership has no owner or expiry (#1853);
+  - concurrent sessions collide on shared paths with nothing to warn them (#1854);
+  - the constitution's multi-agent rules reach only Claude (#1855);
+  - messaging between tools needs research;
+  - adopting Waggle itself is not recommended.
+
+  Findings only; nothing is approved scope.
+- **Fix: loaders never write a "£0.00" unit label (#1836).** The price-list loader, the
+  catalogue batch import and the stock import write an empty unit label for an unpriced item. Before,
+  the next import of unpriced items would have brought back the "£0.00" labels cleared on go-live
+  day.
+
+- **Docs: close out the 15 Dec 2026 release.** `releases/2026-12-15-1b88463.md` names its
+  promotion PR (#1864) and `specs/roadmap.md` has the promotion row with the production check.
+
 - **Docs: release notes for the 15 Dec 2026 promotion** (`releases/2026-12-15-1b88463.md`, release
   issue #1862). It covers #1857, #1859 and their records (#1851, #1861).
 

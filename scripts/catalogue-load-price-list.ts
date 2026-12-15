@@ -73,6 +73,8 @@ export function significantWords(name: string): string[] {
 }
 
 export function priceLabel(pence: number, unit: "each" | "kg"): string {
+  // #1836 — an unpriced item gets no label, never "£0.00": the card prints the label as is.
+  if (pence <= 0) return "";
   const pounds = `£${(pence / 100).toFixed(2)}`;
   return unit === "kg" ? `${pounds} / kg` : pounds;
 }
