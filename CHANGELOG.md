@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the second 15 Dec 2026 promotion** (`releases/2026-12-15-4ef3bf2.md`,
+  release issue #1868). It covers #1836 and the docs merged since the last release.
+
 - **Docs: staging record for #1836.** A roadmap row for the loader fix.
 
 - **Docs: twelfth Discover pass, agent coordination against Waggle.**

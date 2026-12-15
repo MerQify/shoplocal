@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-15T02:37:45.653Z` · commit `e551be2d` · `439` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-15T02:45:54.024Z` · commit `4ef3bf20` · `440` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -58,6 +58,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Release 2026-12-12: the company name is MerQify](releases/2026-12-12-025f28d.md) | doc | 2026-12-12 | 2026-12-12 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 025f28d8 to production. Writes the company name as MerQify everywhere and names the software provider as "Srikanth Gedela, trading as MerQify" on every store's Terms page (#1837). |
 | [Release 2026-12-12 (2): the privacy policy names who is responsible and how to complain](releases/2026-12-12-872be86.md) | doc | 2026-12-12 | 2026-12-12 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 872be86f to production. The privacy policy gains the controller's identity and contact, lawful bases, recipients, transfers, the full rights list and the ICO complaint route (#1844). |
 | [Release 2026-12-15: staging 1b884631](releases/2026-12-15-1b88463.md) | doc | 2026-12-15 | 2026-12-15 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 1b884631 to production. |
+| [Release 2026-12-15: staging 4ef3bf20](releases/2026-12-15-4ef3bf2.md) | doc | 2026-12-15 | 2026-12-15 | approved | internal | Release notes, staging checks and sign-off record for promoting staging 4ef3bf20 to production. |
 | [M0 — Walking Skeleton (plan)](specs/2026-08-05-m0-walking-skeleton/plan.md) | spec | 1.0.0 | 2026-08-06 | approved | internal | Plan for the smallest possible end-to-end app (Next.js on Workers, Neon, CI/CD) proving the Cloudflare + Neon pipeline before any feature work begins. |
 | [P0 — Design-System Tokens (plan)](specs/2026-08-06-design-system/plan.md) | spec | 1.0.0 | 2026-08-06 | approved | internal | Plan for installing Tailwind CSS v4 and encoding the Aheed brand kit as design tokens, closing the last item deferred from P0's first slice. |
 | [MerQify KMS — Design (structure, deployment, schema)](specs/2026-08-06-kms/plan.md) | spec | 0.1.0 | 2026-11-02 | draft | internal | Folder structure, deployment plan, and front-matter schema for the MerQify knowledge system — phased to M0 reality, with a generated index and an internal/public publication split. |
