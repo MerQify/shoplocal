@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.27.1"
-updated: "2026-11-30"
+version: "2.29.0"
+updated: "2026-12-14"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -484,7 +484,11 @@ amount** and **Net content unit** are the pair that matter for pricing law: fill
 example `500` and `Grams` — and the shop works out the price per kilogram itself and shows that
 instead of your unit label, so it can never drift from the price you charge. Leave them empty and
 nothing changes: the product goes on showing the unit label you typed. The amount is a whole number
-in the unit you pick, so enter half a kilo as `500` grams rather than `0.5` kilograms. **Expected
+in the unit you pick, so enter half a kilo as `500` grams rather than `0.5` kilograms. For loose
+produce priced by weight, choose `Kilograms` and leave the amount empty: an empty amount with
+kilograms, litres or each counts as 1, so "per kg" is exactly what the shop shows. Grams and
+millilitres always need an amount. The unit label itself is optional. If a save is refused, the
+message says which field to fix and everything you typed stays on the form. **Expected
 restock date** is optional: give the day you expect an out-of-stock product back, and shoppers see
 "Back in stock" with that date on the product card, the quick view and the product page. It shows
 only while stock is zero, and only until that date has passed, so a date you forget to clear never
@@ -526,6 +530,10 @@ Tracked or Not tracked.
 Changing the setting never changes the stored count, so switching back to Tracked restores the last
 figure. The **Stock** filter above the list finds each group.
 
+**A price of £0.00 makes the product out of stock.** A product can't be sold for nothing, so saving
+it with a price of 0.00 sets its stock tracking to Tracked and its stock count to 0, whatever you
+entered. The save message says so. To sell it again, set a price and a stock count, then save.
+
 **Restricted products:** A product can carry a restriction, shown as a red label in the list and in
 the **Restriction** section at the foot of its page. A restricted product is always hidden. The
 **Restriction** filter above the list finds them.
@@ -559,6 +567,11 @@ or **Cancel**. Apply re-checks every product at that moment, so nothing a single
 gets through in bulk. Afterwards a summary lists what was updated, what was skipped and why, and
 anything that failed because it changed after you selected it. Hiding or marking stock as not
 tracked never removes a restriction or makes a product visible.
+
+**Moving products to another category:** choose **Move to Active**, pick the category in the
+destination list next to it, and press **Apply action**. Products that are already live move to that
+category and count as a change in the preview; products already in that category are left alone,
+and switched-off products are switched on and moved.
 
 **Finding products in a large catalogue:** The search box has its own row at the top. It finds a
 product by any part of its **name**, its **PLU** (the till number on a shelf label or POS printout),

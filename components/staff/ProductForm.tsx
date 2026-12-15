@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
 import { DEFAULT_LOW_STOCK_THRESHOLD } from "@/lib/low-stock";
 import Link from "next/link";
 import { saveProduct } from "@/features/admin/catalogue";
@@ -100,6 +100,24 @@ export function ProductForm({
   const isNew = product === null;
 
   /**
+   * #1857 — submitted through `onSubmit`, not `<form action>`. React 19 resets every field of a form
+   * whose `action` settles, so a REFUSED save (any validation message) snapped all ~40 fields back to
+   * the stored product and the staff member's edits vanished, which read as "my changes don't save".
+   * Dispatching the same action in a transition keeps pending state and the redirect, without the
+   * reset. After a successful save the stored product changes, and `storedKey` remounts the fields
+   * so they show what was actually saved (e.g. a net content amount the server defaulted to 1).
+   */
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const formData = new FormData(
+      event.currentTarget,
+      (event.nativeEvent as SubmitEvent).submitter ?? undefined,
+    );
+    startTransition(() => action(formData));
+  };
+  const storedKey = product ? JSON.stringify(product) : "new";
+
+  /**
    * #650 — the className AND the ARIA pair, from one call, so a field cannot be
    * styled as invalid without also being announced as invalid. `errorInputClass`
    * is a border and a background tint: on its own it tells a sighted mouse user
@@ -133,15 +151,15 @@ export function ProductForm({
           role="status"
           className="rounded-2xl bg-action-tint px-4 py-3 text-sm font-medium text-primary border border-action/20"
         >
-          Product saved.
+          Product saved.{state.notice ? ` ${state.notice}` : ""}
         </p>
       )}
 
       {/* 2-Column Responsive Layout (stacks on mobile, 8/4 cols on desktop) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8 items-start">
+      <div key={storedKey} className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8 items-start">
         {/* Main Left Column (8 of 12 columns on desktop) */}
         <div className="space-y-6 lg:col-span-8">
-          <form id="product-form" action={action} className="space-y-6">
+          <form id="product-form" onSubmit={submit} className="space-y-6">
             {product && <input type="hidden" name="productId" value={product.id} />}
 
             <section className="space-y-4 rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
@@ -242,6 +260,9 @@ export function ProductForm({
                     defaultValue={poundsValue(product?.basePrice)}
                     {...fieldProps("basePrice")}
                   />
+                  <p className="mt-1 text-xs text-black/60">
+                    A price of 0.00 makes the product out of stock.
+                  </p>
                 </div>
 
                 <div>
@@ -277,12 +298,11 @@ export function ProductForm({
 
                 <div>
                   <label className={labelClass} htmlFor="unitLabel">
-                    Unit label — shown under the price
+                    Unit label (optional) — shown under the price
                   </label>
                   <input
                     id="unitLabel"
                     name="unitLabel"
-                    required
                     placeholder="£2.40 / kg"
                     defaultValue={product?.unitLabel ?? ""}
                     {...fieldProps("unitLabel")}
@@ -291,7 +311,7 @@ export function ProductForm({
 
                 <div>
                   <label className={labelClass} htmlFor="netContentAmount">
-                    Net content amount (optional)
+                    Net content amount (optional; blank means 1 for kg, litre or each)
                   </label>
                   <input
                     id="netContentAmount"
