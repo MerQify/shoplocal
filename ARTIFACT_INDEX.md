@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-15T01:26:51.770Z` · commit `51055e98` · `438` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-15T01:37:15.213Z` · commit `4d8eb985` · `439` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -421,6 +421,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Privacy policy disclosures UK GDPR requires](specs/2026-12-12-privacy-policy-disclosures/plan.md) | spec | 1.0.0 | 2026-12-12 | approved | internal | Add the controller's identity and contact, lawful bases, recipients, international transfers, the full rights list and the ICO complaint route to the storefront privacy policy, all from vendor data. |
 | [Staff products — bulk category move, kept edits on a refused save, per-kg net content, optional unit label](specs/2026-12-14-staff-products-save-fixes/plan.md) | spec | 1.0.0 | 2026-12-14 | approved | internal | Make the bulk category move work for products that are already active, keep a staff member's edits when a product save is refused, accept a blank net content amount for kilogram, litre and each, and stop requiring a unit label. |
 | [A £0.00 price makes the product out of stock](specs/2026-12-14-zero-price-out-of-stock/plan.md) | spec | 1.0.0 | 2026-12-14 | approved | internal | When the staff product form saves a £0.00 price, store the stock as Tracked with a count of 0 so the product cannot be bought, and tell staff why. |
+| [Loaders never write a "£0.00" unit label](specs/2026-12-15-loader-zero-unit-label/plan.md) | spec | 1.0.0 | 2026-12-15 | approved | internal | The catalogue loaders and the stock import write an empty unit label, not "£0.00", for a product with no price, so the next import cannot bring back the labels cleared on go-live day. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |

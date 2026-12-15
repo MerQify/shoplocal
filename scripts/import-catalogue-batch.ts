@@ -9,6 +9,11 @@ import { identifyProductBrand } from "../lib/catalogue-import/brand";
 import { extractDetailedNetContent } from "../lib/catalogue-import/net-content";
 import { deriveUnitPricePenceForSort, type NetContentUnit } from "../components/product/unit-price";
 
+/** #1836 — the price as the card's label, or nothing for an unpriced item (never "£0.00"). */
+export function batchUnitLabel(pence: number): string {
+  return pence > 0 ? `£${(pence / 100).toFixed(2)}` : "";
+}
+
 function resolveConnectionString(): string {
   const envFlagIndex = process.argv.indexOf("--env-file");
   if (envFlagIndex !== -1 && process.argv[envFlagIndex + 1]) {
@@ -375,7 +380,7 @@ export async function importBatch(options: ImportBatchOptions) {
                 slug: uniqueSlug,
                 description: `${item.name} (${item.department} - ${item.group})`,
                 basePrice: item.sellingPricePence,
-                unitLabel: `£${(item.sellingPricePence / 100).toFixed(2)}`,
+                unitLabel: batchUnitLabel(item.sellingPricePence),
                 isActive: false, // New products start inactive
                 importBatchId: manifest.batchId,
                 importSourceRow: item.sourceRow,
@@ -450,7 +455,7 @@ export async function importBatch(options: ImportBatchOptions) {
             }
 
             if (!editedFields.has("unitLabel")) {
-              updates.unitLabel = `£${(item.sellingPricePence / 100).toFixed(2)}`;
+              updates.unitLabel = batchUnitLabel(item.sellingPricePence);
             }
 
             if (!editedFields.has("categoryId")) {
