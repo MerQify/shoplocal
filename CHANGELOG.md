@@ -6,6 +6,8 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: staging record for #1836.** A roadmap row for the loader fix.
+
 - **Docs: twelfth Discover pass, agent coordination against Waggle.**
   `docs/research/discovery-log.md` 1.12.0 records six findings:
   - `/orient` and `/propose` use the wrong delivery board (#1852);
