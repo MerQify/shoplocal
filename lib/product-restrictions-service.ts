@@ -66,8 +66,9 @@ export function previewBulkAction(
   action: BulkAction,
   ids: readonly string[],
   actor: RestrictionActor,
+  destinationCategoryId?: string | null,
 ): Promise<BulkPlanEntry[]> {
-  return previewBulkActionRepo(getPrisma(), vendorId, action, ids, actor);
+  return previewBulkActionRepo(getPrisma(), vendorId, action, ids, actor, destinationCategoryId);
 }
 
 export function applyBulkAction(

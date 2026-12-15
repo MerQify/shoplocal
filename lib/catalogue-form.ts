@@ -120,6 +120,8 @@ export interface CatalogueFormState {
    * Absent on success and on every product-form state.
    */
   submittedCategory?: SubmittedCategory;
+  /** #1859 — extra information shown beside "Product saved." (e.g. a £0.00 price made it out of stock). */
+  notice?: string | null;
 }
 
 /** The category form's fields as submitted — raw strings, because a refusal may be a parse error. */
@@ -310,8 +312,9 @@ export function parseProductForm(raw: RawForm): ParseResult<ProductFormValues> {
   const categoryId = requiredText(raw, "categoryId", "Category");
   if (!categoryId.ok) return categoryId;
 
-  const unitLabel = requiredText(raw, "unitLabel", "Unit label");
-  if (!unitLabel.ok) return unitLabel;
+  // #1857 (#1836 item 2) — optional. Go-live blanked 45 stale "£0.00" labels, and a required label
+  // meant none of those products could be saved without inventing one. Blank is stored as "".
+  const unitLabel = { value: text(raw, "unitLabel") };
 
   // parsePriceInput() returns undefined for blank, non-numeric AND negative
   // input alike — all three are "this isn't a price", so one message covers them.
@@ -432,8 +435,10 @@ export function parseProductForm(raw: RawForm): ParseResult<ProductFormValues> {
       isActive: checkbox(raw, "isActive"),
       allowsCustomNote: checkbox(raw, "allowsCustomNote"),
       vatRate,
-      quantity: quantity.value,
-      stockMode: stockModeRaw,
+      // #1859 — a product can't be sold for £0.00, so a zero price stores it as out of stock
+      // (Tracked, count 0) whatever stock was submitted. Restoring a price never restores stock.
+      quantity: basePrice === 0 ? 0 : quantity.value,
+      stockMode: basePrice === 0 ? "TRACKED" : stockModeRaw,
       lowStockThreshold: lowStockThreshold.value,
       expectedRestockDay: restockRaw === "" ? null : restockRaw,
       tier: tier.value,
@@ -503,6 +508,9 @@ function parseHmcFields(raw: RawForm): ParseResult<{
   };
 }
 
+/** #1857 — the units where a blank amount means 1 ("per kg", "per litre", "each"). */
+const BLANK_AMOUNT_MEANS_ONE: ReadonlySet<NetContentUnit> = new Set(["KILOGRAM", "LITRE", "EACH"]);
+
 /**
  * #398 (derivation half, P9.3) — net content, parsed as one unit for the same reason the HMC
  * fields above are: a half-typed pair (an amount with no unit, or a unit with no amount) is not a
@@ -544,11 +552,18 @@ export function parseNetContentFields(
   }
 
   if (amountRaw === "") {
+    // #1857 — "Kilogram" with no amount is how staff say "priced per kilogram" for loose produce,
+    // and it has one reading: 1. Grams and millilitres have no such reading (per 1 g is never
+    // meant), so they still need the amount typed.
+    if (BLANK_AMOUNT_MEANS_ONE.has(unitRaw)) {
+      return { ok: true, value: { netContentAmount: 1, netContentUnit: unitRaw } };
+    }
     return {
       ok: false,
       error: {
         field: "netContentAmount",
-        message: "Enter the net content amount, or clear the unit of measure.",
+        message:
+          "Enter the net content amount for grams or millilitres (for example 500), or clear the unit of measure.",
       },
     };
   }

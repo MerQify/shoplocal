@@ -129,7 +129,16 @@ export async function saveProduct(
   // throws, so it sits outside every try block above by construction.
   if (productId === "") redirect(`/staff/products/${result.id}`);
 
-  return { error: null, field: null, saved: true };
+  return {
+    error: null,
+    field: null,
+    saved: true,
+    // #1859 — the parser stored it as out of stock; say so, or the changed stock looks like a bug.
+    notice:
+      values.basePrice === 0
+        ? "The price is £0.00, so this product is now out of stock and can't be bought. Set a price and a stock count to sell it again."
+        : null,
+  };
 }
 
 export async function saveCategory(

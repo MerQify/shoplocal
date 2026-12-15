@@ -192,6 +192,7 @@ export async function loadBulkCandidates(
       name: true,
       isActive: true,
       restriction: true,
+      categoryId: true,
       inventory: { select: { stockMode: true } },
     },
   });
@@ -201,7 +202,19 @@ export async function loadBulkCandidates(
     isActive: row.isActive,
     restriction: row.restriction,
     stockMode: (row.inventory?.stockMode ?? "UNKNOWN") as StockMode,
+    categoryId: row.categoryId,
   }));
+}
+
+/** #1857 — `id` if it names one of this vendor's categories, else null (no destination at all). */
+async function ownCategoryIdOrNull(
+  db: Reader,
+  vendorId: string,
+  id: string | null | undefined,
+): Promise<string | null> {
+  if (!id) return null;
+  const cat = await db.category.findFirst({ where: { id, vendorId }, select: { id: true } });
+  return cat?.id ?? null;
 }
 
 /** The preview: the plan as it stands right now, with no confirmation given. Writes nothing. */
@@ -211,9 +224,16 @@ export async function previewBulkAction(
   action: BulkAction,
   ids: readonly string[],
   actor: RestrictionActor,
+  destinationCategoryId?: string | null,
 ): Promise<BulkPlanEntry[]> {
   const candidates = await loadBulkCandidates(db, vendorId, ids);
-  return planBulkAction(action, ids, candidates, actor, { confirmed: false, reason: null });
+  const destination =
+    action === "ENABLE" ? await ownCategoryIdOrNull(db, vendorId, destinationCategoryId) : null;
+  return planBulkAction(action, ids, candidates, actor, {
+    confirmed: false,
+    reason: null,
+    destinationCategoryId: destination,
+  });
 }
 
 export interface BulkResultLine {
@@ -251,19 +271,18 @@ export async function applyBulkAction(
   skipLabel: (entry: BulkPlanEntry) => string,
 ): Promise<BulkResult> {
   return prismaWs.$transaction(async (tx) => {
-    let validDestinationCategoryId: string | null = null;
-    if (confirmation.destinationCategoryId) {
-      const cat = await tx.category.findFirst({
-        where: { id: confirmation.destinationCategoryId, vendorId },
-        select: { id: true },
-      });
-      if (cat) {
-        validDestinationCategoryId = cat.id;
-      }
-    }
+    const validDestinationCategoryId =
+      action === "ENABLE"
+        ? await ownCategoryIdOrNull(tx, vendorId, confirmation.destinationCategoryId)
+        : null;
 
     const candidates = await loadBulkCandidates(tx, vendorId, ids);
-    const plan = planBulkAction(action, ids, candidates, actor, confirmation);
+    // #1857 — planned against the CHECKED destination, so a category that is not this vendor's
+    // plans no move at all rather than a move that would fail.
+    const plan = planBulkAction(action, ids, candidates, actor, {
+      ...confirmation,
+      destinationCategoryId: validDestinationCategoryId,
+    });
     const result: BulkResult = { updated: [], skipped: [], failed: [] };
 
     for (const entry of plan) {
@@ -280,6 +299,23 @@ export async function applyBulkAction(
             reason: "Already in that state",
           });
           break;
+        case "MOVE_CATEGORY": {
+          // #1857 — only the category changes. Conditional on the state the plan saw (still
+          // active, still unrestricted), like every other write here; updateMany is on the
+          // WebSocket transaction client, as CLAUDE.md requires.
+          const { count } = validDestinationCategoryId
+            ? await tx.product.updateMany({
+                where: { id: entry.productId, vendorId, restriction: null, isActive: true },
+                data: { categoryId: validDestinationCategoryId },
+              })
+            : { count: 0 };
+          (count === 1 ? result.updated : result.failed).push(
+            count === 1
+              ? { productId: entry.productId, name, reason: "Moved to the destination category" }
+              : { productId: entry.productId, name, reason: CHANGED_SINCE_SELECTED },
+          );
+          break;
+        }
         case "ENABLE": {
           const updateData: Prisma.ProductUpdateManyMutationInput = {
             isActive: true,

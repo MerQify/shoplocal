@@ -6,6 +6,30 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 15 Dec 2026 promotion** (`releases/2026-12-15-1b88463.md`, release
+  issue #1862). It covers #1857, #1859 and their records (#1851, #1861).
+
+- **Docs: staging records for #1857 and #1859.** Roadmap rows and the owner's staging results in both
+  slices' `validation.md`.
+
+- **A £0.00 price makes the product out of stock (#1859).** Saving a product from the staff form
+  with a £0.00 price stores its stock as Tracked with a count of 0, so it can't be bought. The save
+  message explains why, and the price field says so. The imports already refuse or hold back a £0
+  price, so they are unchanged.
+
+- **Fix: staff product management (#1857).**
+  - **Bulk category move.** **Move to Active** with a destination category now moves products that
+    are already live. Before, the preview said "0 will change" and **Confirm & Apply** stayed
+    disabled.
+  - **Kept edits.** A refused product save keeps everything typed. Before, React reset the form to
+    the stored product, so edits looked unsaved.
+  - **Per-kg net content.** Kilograms, litres or each with no amount saves as 1, for loose produce
+    priced by weight. Grams and millilitres still need an amount, with a clearer message.
+  - **Optional unit label.** The 45 labels blanked on go-live day (#1836) no longer block saving.
+
+- **Docs: close out the second 12 Dec 2026 release.** `releases/2026-12-12-872be86.md` names its
+  promotion PR (#1849) and `specs/roadmap.md` has the promotion row with the production check.
+
 - **Docs: release notes for the second 12 Dec 2026 promotion** (`releases/2026-12-12-872be86.md`,
   release issue #1847). It covers #1846 (the #1844 privacy policy), #1842 and #1843, and cites its
   own release-notes commit (#1848) so Gate 5 passes.
