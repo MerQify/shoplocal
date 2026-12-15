@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: loaders never write a "£0.00" unit label (#1836).** The price-list loader, the
+  catalogue batch import and the stock import write an empty unit label for an unpriced item. Before,
+  the next import of unpriced items would have brought back the "£0.00" labels cleared on go-live
+  day.
+
 - **Docs: close out the 15 Dec 2026 release.** `releases/2026-12-15-1b88463.md` names its
   promotion PR (#1864) and `specs/roadmap.md` has the promotion row with the production check.
 

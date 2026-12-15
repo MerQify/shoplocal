@@ -5115,6 +5115,18 @@ export const DOC_ARTICLES: any[] = [
     "content": "\n# Plan\n\nIssue #1859. The owner named the scope on 14 Dec 2026 after checking #1857 on staging.\n\n- **`lib/catalogue-form.ts`:** `parseProductForm` forces `stockMode: \"TRACKED\"` and `quantity: 0`\n  when `basePrice` is 0. The rule lives in the parser, the one place every staff form save (create\n  and update) goes through. The repository then writes the stock and its audit row as usual.\n- **`features/admin/catalogue.ts`:** a saved £0.00 product returns a notice, and\n  `CatalogueFormState` gains an optional `notice`.\n- **`components/staff/ProductForm.tsx`:** the saved banner shows the notice, and the price field\n  gets a hint.\n- **Imports are already safe, so they are unchanged:**\n  - the stock import refuses a £0 row (`ZERO_PRICE`);\n  - the catalogue import puts it into `NEEDS_REVIEW`.\n- **Docs:** the staff guide.\n"
   },
   {
+    "id": "specs/2026-12-15-loader-zero-unit-label/plan.md",
+    "title": "Loaders never write a \"£0.00\" unit label",
+    "audience": [
+      "dev"
+    ],
+    "visibility": "internal",
+    "category": "spec",
+    "summary": "The catalogue loaders and the stock import write an empty unit label, not \"£0.00\", for a product with no price, so the next import cannot bring back the labels cleared on go-live day.",
+    "lastUpdated": "2026-12-15",
+    "content": "\n# Plan\n\nIssue #1836, item 1. Item 2 (the optional unit label in the staff form) shipped with #1857. The\nowner asked on 15 Dec 2026 for the loose ends to be fixed.\n\n- **`scripts/catalogue-load-price-list.ts`:** `priceLabel` returns `\"\"` for a price of 0 or less.\n- **`scripts/import-catalogue-batch.ts`:** the create and update paths write `\"\"` instead of\n  `£0.00` when `sellingPricePence` is 0 or less.\n- **`lib/stock-import/merge.ts`:** `unitLabelFor` returns `\"\"` for 0 or less. This is defence in\n  depth: the stock import already refuses a £0 row (`ZERO_PRICE`).\n- **Not done:**\n  - **A storefront render guard (item 3).** The data is clean, and with every writer fixed, a\n    guard would hide a symptom rather than a cause.\n  - **Item 4,** whether the batch loader should write the price as the label at all. That is a\n    product decision for the owner.\n"
+  },
+  {
     "id": "specs/architecture.md",
     "title": "System Architecture — MerQify Platform",
     "audience": [
