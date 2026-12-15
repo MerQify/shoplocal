@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 15 Dec 2026 promotion** (`releases/2026-12-15-1b88463.md`, release
+  issue #1862). It covers #1857, #1859 and their records (#1851, #1861).
+
 - **Docs: staging records for #1857 and #1859.** Roadmap rows and the owner's staging results in both
   slices' `validation.md`.
 
