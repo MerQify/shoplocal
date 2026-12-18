@@ -195,17 +195,23 @@ export async function getPromotionById(
  * List live promotions for the storefront hero.
  * Filters: isActive = true, startsAt <= now (or null), endsAt >= now (or null).
  * Ordered by priority descending, then createdAt descending.
+ *
+ * `channel` (#1871) narrows to one marketing channel. The storefront passes `WEBSITE`, so a
+ * promotion saved for WhatsApp, Facebook or Instagram never renders on the site. Checkout's
+ * auto-apply deliberately omits it: a code promoted on another channel is still a real code.
  */
 export async function listLivePromotions(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
   now: Date,
   limit = 3,
+  channel?: PromotionChannel,
 ): Promise<PromotionRow[]> {
   const rows = await prisma.promotion.findMany({
     where: {
       vendorId,
       isActive: true,
+      ...(channel ? { channel } : {}),
       AND: [
         { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
         { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
