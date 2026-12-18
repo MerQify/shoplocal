@@ -14,3 +14,12 @@ export const LUCIDE_PARITY_EXCEPTIONS: Array<{ key: string; reason: string }> = 
  * because `lucide-react` renders the same attribute on the same element (R13). Empty at Build.
  */
 export const LUCIDE_CHILD_ATTRIBUTE_EXCEPTIONS: Array<{ key: string; reason: string }> = [];
+
+/**
+ * Lucide registry keys added after BASE, so absent from `lucide-icons-in-use.json` (whose 102 entries
+ * are a fixed record of BASE). Each names the `lucide-react` export the parity tests compare against,
+ * so a new Lucide icon is held to the same geometry and paint checks as the original 102.
+ */
+export const LUCIDE_ADDED_SINCE_BASE: Array<{ key: string; export: string; issue: string }> = [
+  { key: "expand", export: "Maximize2", issue: "#1871" },
+];

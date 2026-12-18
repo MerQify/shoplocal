@@ -16,7 +16,10 @@ import {
 } from "@/components/icons/types";
 import { buildIconData } from "../scripts/lib/icon-build";
 import manifest from "./fixtures/lucide-icons-in-use.json";
-import { LUCIDE_CHILD_ATTRIBUTE_EXCEPTIONS } from "./fixtures/icon-parity-exceptions";
+import {
+  LUCIDE_ADDED_SINCE_BASE,
+  LUCIDE_CHILD_ATTRIBUTE_EXCEPTIONS,
+} from "./fixtures/icon-parity-exceptions";
 
 /**
  * Proves R13 and R17 to R23 (#1223) for the `Icon` component.
@@ -179,7 +182,9 @@ describe("Lucide icons keep lucide-react's root attributes (R13)", () => {
 
   it("puts no more own-paint attributes on children than lucide-react does", () => {
     const exceptions = new Set(LUCIDE_CHILD_ATTRIBUTE_EXCEPTIONS.map((e) => e.key));
-    const byKey = new Map(manifest.icons.map((i) => [i.key, i.export]));
+    const byKey = new Map(
+      [...manifest.icons, ...LUCIDE_ADDED_SINCE_BASE].map((i) => [i.key, i.export]),
+    );
     for (const [name] of lucideEntries) {
       if (exceptions.has(name)) continue;
       const component = (lucide as unknown as Record<string, React.ComponentType>)[

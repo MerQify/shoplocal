@@ -15,7 +15,7 @@ describe("Landing Hero LCP and Accessibility optimizations", () => {
 
     it("renders rotation and pagination controls outside the slides track", () => {
       // The controls block must appear after the track closing </div>
-      const trackCloseIndex = promoHeroSource.indexOf("        })}\n      </div>");
+      const trackCloseIndex = promoHeroSource.indexOf("          })}\n        </div>");
       const controlsIndex = promoHeroSource.indexOf("Pause / Resume Controls & Indicator Dots");
       expect(trackCloseIndex).toBeGreaterThan(-1);
       expect(controlsIndex).toBeGreaterThan(trackCloseIndex);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ICON_REGISTRY } from "@/components/icons/registry";
 import manifest from "./fixtures/lucide-icons-in-use.json";
+import { LUCIDE_ADDED_SINCE_BASE } from "./fixtures/icon-parity-exceptions";
 
 /**
  * Proves R31 (#1223): every `lucide-react` icon the app imported at BASE resolves to a registry entry,
@@ -44,6 +45,7 @@ describe("lucide icons in use at BASE", () => {
       "trust-payment",
       "trust-updates",
       "upload",
+      ...LUCIDE_ADDED_SINCE_BASE.map((i) => i.key),
     ]);
     for (const [key] of Object.entries(ICON_REGISTRY)) {
       if (allowedAdditions.has(key)) continue;
