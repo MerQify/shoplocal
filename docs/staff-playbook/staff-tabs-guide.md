@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.29.0"
-updated: "2026-12-14"
+version: "2.30.0"
+updated: "2026-12-18"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -398,6 +398,11 @@ headline, upload the banner, set the dates, and save.
 **Important fields and filters:** **Only top-level departments can carry a campaign.** A campaign is
 rendered on the department hero, and that only ever displays top-level departments, so there is
 nowhere for a subcategory campaign to appear.
+
+**Only Website Storefront promotions appear on the storefront (#1871).** The **Marketing Channel**
+field decides it: a promotion saved for **WhatsApp Broadcast**, **Facebook Post** or **Instagram
+Promo** is a preview and is not shown anywhere on your site. A discount code it promotes still works
+at checkout.
 
 **Common mistakes and limitations:** A campaign's headline and subtitle are free text, so a typo goes
 live exactly as typed — read it back before saving. Scheduling a campaign does not switch anything

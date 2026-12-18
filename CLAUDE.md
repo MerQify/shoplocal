@@ -212,7 +212,7 @@ session belongs in this file.
   `specs/<YYYY-MM-DD-feature>/`. It also expects **two** rows per slice — the `staging` merge and
   the promotion — and flags a slice folder whose promotion has not happened yet, so **exit 1 with
   one gap naming the in-flight slice is the normal mid-loop state**, not something to fix (`#1180`).
-- **The delivery board** (Project #2) carries **Status, Priority and Phase**; scope lives in
+- **The delivery board** (MerQify project #3, `--owner MerQify`) carries **Status, Priority and Phase**; scope lives in
   `specs/`. An open `High` item goes to Propose ahead of any ranking you generate. **`Done` means in
   production**, so open issues for staging-merged slices are expected.
 

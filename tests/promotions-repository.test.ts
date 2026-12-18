@@ -147,6 +147,24 @@ describe("promotions repository (R3, R10, R17)", () => {
     );
   });
 
+  it("narrows live promotions to one channel when asked (#1871 R1)", async () => {
+    const prisma = mockPrisma();
+    prisma.promotion.findMany.mockResolvedValueOnce([]);
+
+    await listLivePromotions(prisma as never, VENDOR_ID, new Date(), 12, "WEBSITE");
+
+    expect(prisma.promotion.findMany.mock.calls[0][0].where.channel).toBe("WEBSITE");
+  });
+
+  it("applies no channel condition when none is given (#1871 R1)", async () => {
+    const prisma = mockPrisma();
+    prisma.promotion.findMany.mockResolvedValueOnce([]);
+
+    await listLivePromotions(prisma as never, VENDOR_ID, new Date(), 10);
+
+    expect(prisma.promotion.findMany.mock.calls[0][0].where).not.toHaveProperty("channel");
+  });
+
   it("queries eligible promotional products with offer filters (R4)", async () => {
     const prisma = mockPrisma();
     prisma.product.findMany.mockResolvedValueOnce([

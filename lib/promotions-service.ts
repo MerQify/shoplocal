@@ -45,13 +45,15 @@ export const getLivePromotionsForStorefront = cache(
       now === undefined && limit === HERO_PROMOTION_LIMIT
         ? await openLandingPromotionCache(vendorId)
         : null;
-    if (!cache) return listLiveRepo(getPrisma(), vendorId, asOf, limit);
+    if (!cache) return listLiveRepo(getPrisma(), vendorId, asOf, limit, "WEBSITE");
     const cached = await timeStorefrontRender("hero.promotions.cache-read", cache.read);
     if (cached) return cached;
 
     const prisma = getPrisma();
     const [rows, schedule] = await Promise.all([
-      timeStorefrontRender("hero.promotions.db", () => listLiveRepo(prisma, vendorId, asOf, limit)),
+      timeStorefrontRender("hero.promotions.db", () =>
+        listLiveRepo(prisma, vendorId, asOf, limit, "WEBSITE"),
+      ),
       findNextPromotionStart(prisma, vendorId, asOf).then(
         (nextStart) => ({ nextStart }),
         () => null,

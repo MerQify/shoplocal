@@ -4,8 +4,8 @@ title: SDD Workflow
 audience: [dev]
 type: doc
 status: approved
-version: "2.54.0"
-updated: 2026-12-07
+version: "2.54.1"
+updated: 2026-12-18
 visibility: internal
 summary: The SDD delivery loop — Orient, Propose, Spec, Build, Document (build notes), Clear, Validate, Fix, Ship, Release, Document (final), Clear — with two context resets, plus the Discover, Learn and business case review stages that run at milestone close. Most stages are slash commands.
 tags: [sdd, workflow, process, context]
@@ -249,7 +249,7 @@ Check the actual repo before proposing or building anything — not what a doc *
   noting it and moving on. This is the only check that runs *after* Ship, so treat a failure as
   real work, not a warning.
 - Read the delivery board's Status and Priority with
-  `gh project item-list 2 --owner sriahead --format json --limit 2000` — the default page silently
+  `gh project item-list 3 --owner MerQify --format json --limit 2000` — the default page silently
   truncates this board, and so does any fixed limit the board outgrows: if the returned `items`
   count equals the limit, raise it and re-read (`600` hid a `High` item at 607 items, 2026-10-21).
   Trust `specs/` and the filesystem for scope; a board that disagrees with the
@@ -279,7 +279,7 @@ Gate 1. Calibrate the ceremony to the size of the fork.
   brand kit).
 - Open a GitHub issue before the spec, for anything beyond a trivial fix. The issue is what a PR's
   `Closes #NN` and the eventual CHANGELOG entry both anchor to.
-- **Put it on the board**: `gh project item-add 2 --owner sriahead --url <issue-url>`, set its
+- **Put it on the board**: `gh project item-add 3 --owner MerQify --url <issue-url>`, set its
   **Phase**, and leave Status at **Backlog**. An issue that never reaches the board is invisible to
   every later stage — ten issues (#93–#106) were filed after the board was provisioned and none of
   them were added, until a sync caught it.
