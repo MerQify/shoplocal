@@ -6,6 +6,17 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: enlarge a promotion's picture (#1871).** Each home-page carousel slide with a picture
+  has an **Enlarge picture** button. It opens the whole picture, uncropped, with the promotion's
+  headline, text and button, in an accessible dialog, and the carousel stops while it is open. The
+  storefront now shows only **Website Storefront** promotions; WhatsApp, Facebook and Instagram
+  previews no longer appear on the site, and checkout auto-apply is unchanged.
+  Spec: `specs/2026-12-18-promotion-picture-enlarge/`.
+
+- **Docs: the delivery board is MerQify project #3** (part of #1852). `/orient`, `/propose`,
+  `specs/sdd-workflow.md`, the operator runbook and `CLAUDE.md` still named `sriahead` #2, which is
+  now the client's Aheed board.
+
 - **Docs: release notes for the second 15 Dec 2026 promotion** (`releases/2026-12-15-4ef3bf2.md`,
   release issue #1868). It covers #1836 and the docs merged since the last release.
 

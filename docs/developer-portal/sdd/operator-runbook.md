@@ -1209,9 +1209,9 @@ field and the GitHub milestone already carry phase information (`#546`).
   to it, as `sriahead/merqify-image-hub` does to `MerQify/image-hub`. **Never create a repository
   under any of those old names** — that silently ends the redirect, and every old link, clone and
   remote breaks. Older specs and change-log rows keep the old names on purpose. The delivery board
-  is **MerQify project #3** ("ShopLocal — Delivery"): board commands use `3 --owner MerQify`. The old
-  `sriahead` project #2 ("Aheed Food Centre — Delivery") is no longer where new issues go (checked
-  2026-12-18: #1857 and #1868 are on MerQify #3 only).
+  is **MerQify project #3** ("ShopLocal — Delivery"): board commands use `3 --owner MerQify`. `sriahead`
+  project #2 is now the client's own board ("Aheed Food Centre — Delivery"); ShopLocal issues never
+  go there (#1852; checked 2026-12-18: #1857 and #1868 are on MerQify #3 only).
 - **THIS REPOSITORY IS PUBLIC** — `gh api repos/MerQify/shoplocal --jq .visibility`
   returns `"public"`, confirmed 2026-09-07 (#644). That matters because this section spent weeks
   asserting a **private-repo, free-plan** limitation as a current constraint on what protection is
