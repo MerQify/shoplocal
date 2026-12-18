@@ -4,8 +4,8 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.3.1"
-updated: 2026-12-08
+version: "1.3.2"
+updated: 2026-12-18
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
@@ -1209,7 +1209,9 @@ field and the GitHub milestone already carry phase information (`#546`).
   to it, as `sriahead/merqify-image-hub` does to `MerQify/image-hub`. **Never create a repository
   under any of those old names** — that silently ends the redirect, and every old link, clone and
   remote breaks. Older specs and change-log rows keep the old names on purpose. The delivery board
-  (Project #2) did not move: board commands keep `--owner sriahead`.
+  is **MerQify project #3** ("ShopLocal — Delivery"): board commands use `3 --owner MerQify`. The old
+  `sriahead` project #2 ("Aheed Food Centre — Delivery") is no longer where new issues go (checked
+  2026-12-18: #1857 and #1868 are on MerQify #3 only).
 - **THIS REPOSITORY IS PUBLIC** — `gh api repos/MerQify/shoplocal --jq .visibility`
   returns `"public"`, confirmed 2026-09-07 (#644). That matters because this section spent weeks
   asserting a **private-repo, free-plan** limitation as a current constraint on what protection is
