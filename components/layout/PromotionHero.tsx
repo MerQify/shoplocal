@@ -266,7 +266,11 @@ export function PromotionHero({
         }}
         className="m-auto w-[min(56rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border border-black/10 bg-white p-0 text-primary shadow-2xl backdrop:bg-black/70"
       >
-        <div className="relative">
+        {/* A column capped at the dialog's own height: the text keeps its size and the picture
+            shrinks (object-contain) into what is left, so the whole dialog fits a short window
+            instead of scrolling the picture or the action off screen. The 2px is the dialog's
+            border, which sits inside its max-height. */}
+        <div className="relative flex max-h-[calc(100dvh-2rem-2px)] flex-col">
           <button
             type="button"
             onClick={closePicture}
@@ -279,11 +283,11 @@ export function PromotionHero({
             <ImageWithFallback
               src={shownImageUrl}
               alt={shown.altText ?? shown.headline}
-              className="block max-h-[70dvh] w-full bg-black object-contain"
+              className="block min-h-0 w-full flex-initial bg-black object-contain"
               fallback={null}
             />
           )}
-          <div className="space-y-3 p-5 sm:p-6">
+          <div className="shrink-0 space-y-3 p-5 sm:p-6">
             <h2 id={dialogHeadingId} className="text-xl font-extrabold leading-tight sm:text-2xl">
               {shown?.headline}
             </h2>

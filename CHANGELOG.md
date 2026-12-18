@@ -13,6 +13,11 @@ every branch merges.
   previews no longer appear on the site, and checkout auto-apply is unchanged.
   Spec: `specs/2026-12-18-promotion-picture-enlarge/`.
 
+- **Fix: the enlarged promotion picture fits the window (#1871).** In a short window (a laptop
+  screen, or a phone turned sideways) the picture and the text below it were taller than the
+  window, so the dialog scrolled and part of it was cut off. The picture now shrinks to the space
+  the text leaves, so the whole picture, the text and the button always fit without scrolling.
+
 - **Docs: the delivery board is MerQify project #3** (part of #1852). `/orient`, `/propose`,
   `specs/sdd-workflow.md`, the operator runbook and `CLAUDE.md` still named `sriahead` #2, which is
   now the client's Aheed board.
