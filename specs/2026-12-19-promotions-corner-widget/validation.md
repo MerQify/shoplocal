@@ -194,6 +194,41 @@ When finished, set every test promotion **inactive**.
 
 ## Results
 
+### Run 3: 20 Dec 2026, Flash Deals build `ff6ab97e` on spec `3d63cd80`: FAIL (R15), and a spec gap (R19)
+
+**Not independent:** the same session that wrote the amendment and the build, on Opus 5.5, with no
+Clear (owner's choice). Preview at `http://127.0.0.1:8787` on the **dev** database, with test
+promotions A–G seeded by a guarded scratch script and then set inactive. Chrome's viewport is fixed
+at 1280 × 551.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| Pre-flight | Pass | Lint, typecheck and the full suite (559 files, 7,901 tests, 1 skipped) pass; build plus iOS 15.4 check (194 files) passes; docs site 446/446. `format:check` flags only the untracked scratch script. |
+| R1, R5, R6, R7, R8 | Pass | **Unit:** tests pass. **Endpoint (guest):** 200, exact `Cache-Control`, 12 fields each; D, G, A in priority order, with G `ending-soon` and the others `flash`; end times in UK time. With A's **code** off, A drops out; with it back on, A returns. **Server HTML:** the carousel holds E and F only. **Diffs:** `lib/promotions-service.ts` unchanged; the cache diff is only `-v1` → `-v2`. |
+| R9 | Partly unverified | Unit tests pass. The account-N browser step was not run (no such account on dev). |
+| R10, R11 | Pass | Route tests pass. One `<PromotionWidget` mount. The server HTML of `/` has no panel markup. No tab on `/cart`, `/checkout` (guest with a basket) or `/login`. |
+| R12 | Pass, with a spec note | The cookie is a session cookie, and the privacy entry renders it by name. The R12 `git grep` now lists 3 of the 4 named files plus generated `docs.ts` prose. `PromotionWidget.tsx` only ever named the cookie in a comment, which the rewrite removed. No other file uses the cookie. |
+| R13 | Pass | Hiding D removes it, and the tab counts 2 after a reload. A priority-only edit leaves D hidden; a description edit brings it back. |
+| R14 | Pass at 1280 px | **Auto-open:** waits for the cookie banner, then opens on "Essential Only" without moving focus (`activeElement` stays `BODY`). **New session on a product page:** tab only, and the session flag stays unset. An in-app move to `/categories` then opens it by itself, without moving focus. |
+| **R15** | **Fail** | **Fail:** opening from the tab with **Enter** leaves focus on the tab instead of moving it to the heading. **Pass:** the name is "Flash deals (3)", with `aria-expanded` and `aria-controls`; closing with Enter keeps focus on the tab; Esc from inside returns focus to the tab; reopening shows deal 2. **Likely cause:** the panel's `transition-[visibility]` also runs on opening, so the heading is still `visibility: hidden` when focus moves. |
+| R16 | Pass | `role=dialog`, `aria-modal=false`, named by the headline; the "Flash Deals" label shows. Tab moves out of the panel to the next page control, so there is no trap. "Deal 2 of 3" is announced. G shows an "Ending soon" badge and every deal shows its end time, with no countdown. |
+| R17 | Pass (unit) | Swipe tests pass. The touch drag was not repeated in the browser (unchanged code). |
+| R18 | Pass at 1280 × 551 only | **Collapsed:** the tab is 44 × 196 and centred within 0.5 px, before and after scrolling 1000 px. **Expanded:** all six checks are true (panel 400 × 296, top 9 px below the header, bottom clear of the basket button, no horizontal scroll). **Controls:** every one is at least 44 × 44. **Compiled CSS:** has the mobile width `min(88vw - 2rem, 360px)`, the 32 px tab with a 12 px `::before` hit area, and tablet landscape 560 px. **Not checked in a browser:** phone and tablet sizes (viewport fixed). |
+| **R19** | **Pass as written; spec gap found** | **Pass:** the open cart drawer covers the panel at all three hit-test points. The collapsed tab does not intersect the contact toggle, the basket button or the rewards launcher. **Gap:** when the contact **menu** is open, its buttons sit over the tab's left 12 px. R19 did not cover the open menu. The owner chose to hide the tab while the menu is open (spec amended in `19a8583e`). |
+| R20 | Pass, with a spec note | **Motion:** in the compiled CSS, every widget motion class sits inside `@media (prefers-reduced-motion: no-preference)`. The strip transitions `transform, translate, scale, rotate` at 0.3 s on `cubic-bezier(0, 0, 0.2, 1)` (ease-out), and the deal fade is 0.2 s. Reduced motion was not emulated in the browser. **Step 1 as written lists files** because `components/layout/PromotionHero.tsx`, changed for R30, already had the carousel dots' `transition-all` (#1877, excluded from this slice). No added line in `app`, `components` or `lib` contains it, apart from generated docs prose. No vendor words, and the icon registry is unchanged. |
+| R21, R22 | Pass | Manual-code diffs are empty. The checkout test changes only its helper. A guest checkout on dev auto-applied `VALPROD`, because the dev basket held D's product and product matching comes first, as before this slice. |
+| R23 | Pass | The privacy entry reads "…the Flash Deals panel has opened and which deals you hid…". |
+| R24 | Pass | Docs read against R24, including the UK-law sub-section with its three links and the five don'ts. `kms:check-generated` passes, and the docs site builds. |
+| R25 | Unverified | Staging only, after the merge. |
+| R26, R27 | Pass locally | CHANGELOG entry present; gates as in the pre-flight row. CI pending. |
+| R28 | Pass | `thin-scrollbar` appears only in `app/globals.css` and `PromotionWidget.tsx` (plus generated docs prose). The panel's scroller computes `scrollbar-width: thin`, and the scrollbar shows thin in the screenshot. |
+| R29 | Pass (data), browser unverified | `placementSummary` over the real dev rows, through `listPromotionsForAdmin`: A–D "Flash Deal"; G "Flash Deals panel · Ending soon"; E "Carousel · no discount code"; F "…moves to Flash Deals as Ending soon on Thu 24 Dec, 4:11 pm", which is F's end minus 72 h. The signed-in staff page itself was not opened. |
+| R30 | Pass | Tests pass. In the server HTML, F's slide has "New" and E's (started 5 days ago) does not. |
+
+**Observation, outside this slice:** a deal's button falls back to `/categories` when staff set no
+link, even for a product deal (`lib/promotion-cta.ts`, #1517; the carousel does the same). Staff can
+set a link per promotion. A product-page default is a `/propose` candidate.
+
 ### Staging — 2026-12-20, PR #1885 (squash `e87563ed`)
 
 - CI on the PR: `quality / quality`, `quality / kms` and `docs-gates` passed, which closes R27's
