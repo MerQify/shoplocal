@@ -136,6 +136,12 @@ R10. `lib/promotion-widget-routes.ts` exports `isWidgetRoute(pathname)`.
      - `/cart`, `/checkout`, `/checkout/AHE-1`, `/account`, `/account/orders`;
      - `/login`, `/register`, `/orders/x`, `/privacy`, `/help`, `/whatsapp-offers`.
 
+     The same module exports `isAutoExpandRoute(pathname)` (owner decision, 20 Dec 2026): true for
+     `/`, `/categories`, `/categories/…` and `/search`, false everywhere else, including
+     `/products/…`, `/bundles` and `/bundles/…`. Product and bundle pages show the tab but never
+     open the panel by themselves, so the panel never covers a page's add-to-basket control unasked.
+     The test asserts both sets.
+
 R11. `components/promotions/PromotionWidget.tsx` (a client component) is rendered exactly once,
      inside `components/layout/StorefrontChrome.tsx`. It renders nothing in two cases:
      - `isWidgetRoute(usePathname())` is false;
@@ -172,15 +178,18 @@ R13. **Hide this offer.**
        R6) is shown again.
      - When every returned promotion is hidden, the widget renders nothing.
 
-R14. **Automatic expansion.** On a widget route, the widget expands by itself, showing the first
-     non-hidden promotion, only when all of these hold:
+R14. **Automatic expansion.** The widget expands by itself, showing the first non-hidden promotion,
+     only when all of these hold:
+     - `isAutoExpandRoute(pathname)` is true (R10);
      - at least one non-hidden promotion was returned;
      - the cookie's auto-expanded flag is not set;
      - the cookie banner is not displayed. Either `store_cookie_consent` is already present, or
        `CONSENT_CHANGE_EVENT` has fired on this page; in that case expansion happens at that
        moment.
 
-     It sets the auto-expanded flag at the moment it expands. It never expands by itself again in
+     It sets the auto-expanded flag at the moment it expands, and only then: visiting a product or
+     bundle page first leaves the flag unset, so the next home, department or search page in the
+     session opens it. It never expands by itself again in
      the same browser session:
      - not after closing;
      - not after navigating to another page;
@@ -240,8 +249,12 @@ R18. **Layouts.** Each layout is selected only by these media conditions:
      44 × 44 CSS px.
 
 R19. **Coexistence.**
-     - The widget's outermost element uses `z-40`.
-     - The cookie banner, `CartFeedback` and the cart drawer render above it whenever they show.
+     - The widget's outermost element uses `z-30`. (Amended 20 Dec 2026 from `z-40`: the cart
+       drawer and the floating basket button render inside the sticky header's `z-40` stacking
+       context, so a `z-40` widget later in the DOM painted over the open drawer.)
+     - The cookie banner, `CartFeedback`, the cart drawer and the floating basket button render
+       above it whenever they show. At 375 × 667 with the sheet open, the basket button's centre
+       point hit-tests to the basket button, not the sheet.
      - While the panel is expanded, `FloatingContact`'s toggle is not visible. Below 768 px,
        `RewardsLauncher`'s control is not visible either. Both reappear on collapse.
      - With the panel collapsed, the tab's bounding box does not intersect `FloatingContact`'s

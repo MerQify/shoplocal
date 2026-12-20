@@ -4,8 +4,8 @@ title: "Promotions corner widget with audience-aware eligibility (plan)"
 audience: [dev]
 type: spec
 status: approved
-version: "1.0.0"
-updated: 2026-12-19
+version: "1.1.0"
+updated: 2026-12-20
 visibility: internal
 summary: "Slice B of the promotions UX work (#1872, resolves #1876): store-wide and discount-code promotions move from the landing carousel into an auto-expanding corner widget, and one fail-closed customer-type rule governs the carousel, the widget and checkout auto-apply."
 tags: [promotions, storefront, checkout, accessibility, privacy, ux]
@@ -30,7 +30,8 @@ The full record is the body of `#1872`. In short:
 1. **Split.** Store-wide campaigns and discount-code promotions go to the widget. Product, bundle
    and department promotions stay in the carousel. Nothing appears in both.
 2. **Pages.** The widget appears on home, departments, search, product and bundle pages only.
-3. **Automatic expansion.** The top-ranked promotion expands by itself on the first widget page
+3. **Automatic expansion.** (Narrowed 20 Dec: home, department and search pages only; see below.)
+   The top-ranked promotion expands by itself on the first widget page
    seen in each new browser session, for guests and signed-in customers, on every device.
 4. **Session.** One first-party session cookie, shared by all tabs, deleted when the browser closes.
 5. **Material edit.** A hidden promotion comes back within the session only if its heading,
@@ -41,6 +42,15 @@ The full record is the body of `#1872`. In short:
 8. **Ranking.** Eligibility, then audience relevance, then basket relevance, then staff priority.
 9. **#1876.** Customer type filters the carousel, the widget and checkout auto-apply alike.
    Checkout auto-apply also requires the website channel. A typed code is unaffected.
+
+Validation amendments (owner, 20 Dec):
+
+- **Product and bundle pages never open the panel by themselves.** The tab shows there. The
+  once-per-session opening waits for the next home, department or search page, so the panel never
+  covers a page's add-to-basket control unasked.
+- **The widget sits at `z-30`, not `z-40`.** The cart drawer and the floating basket button live in
+  the sticky header's `z-40` stacking context, so a `z-40` widget painted over the open drawer and,
+  on phones, over the basket button.
 
 Approval clarifications (19 Dec):
 
@@ -100,8 +110,9 @@ Approval clarifications (19 Dec):
   at the bottom. The automatic expansion waits until the banner has gone, either because a consent
   cookie already exists or because `CONSENT_CHANGE_EVENT` fires on this page. The two never
   compete, and the consent choice is never obscured.
-- **Layering.** Widget `z-40`. Below: the cookie banner (`z-50`), `FloatingContact` (`z-50`) and
-  `CartFeedback` (`z-[60]`). The cart drawer's own layer also sits above the widget. While the
+- **Layering.** Widget `z-30`, below the sticky header's `z-40` layer, which holds the cart drawer
+  and the floating basket button. Above it too: the cookie banner (`z-50`), `FloatingContact`
+  (`z-50`) and `CartFeedback` (`z-[60]`). While the
   widget is expanded, `FloatingContact` is hidden. On mobile, the bottom-left `RewardsLauncher` is
   hidden as well, because the sheet spans the full width.
 
@@ -124,7 +135,7 @@ Approval clarifications (19 Dec):
   - It states that "session cookies used to store a user's preference can rely on the strictly
     necessary exception, provided they are not linked to a persistent identifier", provided the
     information is used solely for that purpose.
-  - Source: <https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/>.
+  - Source: [ICO, what are the exceptions](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-the-exceptions/).
 - **Transparency.** The cookie is named and described in the privacy notice's "Cookies and Local
   Storage" list. That list renders from `lib/storage-keys.ts` and is guarded by
   `tests/privacy-cookies-section.test.tsx`.
