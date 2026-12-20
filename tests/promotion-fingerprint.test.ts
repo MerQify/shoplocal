@@ -17,6 +17,10 @@ const base = promotionRow({
     kind: "PERCENTAGE",
     value: 10,
     minSubtotalPence: 2000,
+    startsAt: new Date("2026-12-01T00:00:00Z"),
+    endsAt: null,
+    isActive: true,
+    remainingRedemptions: null,
   },
 });
 const code = base.discountCode!;

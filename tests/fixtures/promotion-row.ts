@@ -29,3 +29,34 @@ export function promotionRow(overrides: Partial<PromotionRow> = {}): PromotionRo
     ...overrides,
   };
 }
+
+/** The instant the Flash Deal fixtures are judged at (#1872 R1). */
+export const FIXTURE_NOW = new Date("2026-12-20T12:00:00Z");
+
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * A promotion that is a Flash Deal at `FIXTURE_NOW`: a code, and a deal and code that both run from
+ * an hour before to 23 hours after it. Override what a case needs.
+ */
+export function flashRow(overrides: Partial<PromotionRow> = {}): PromotionRow {
+  const startsAt = new Date(FIXTURE_NOW.getTime() - HOUR);
+  const endsAt = new Date(FIXTURE_NOW.getTime() + 23 * HOUR);
+  return promotionRow({
+    discountCodeId: "dc-flash",
+    startsAt,
+    endsAt,
+    discountCode: {
+      id: "dc-flash",
+      code: "FLASH10",
+      kind: "PERCENTAGE",
+      value: 1000,
+      minSubtotalPence: 0,
+      startsAt,
+      endsAt,
+      isActive: true,
+      remainingRedemptions: null,
+    },
+    ...overrides,
+  });
+}

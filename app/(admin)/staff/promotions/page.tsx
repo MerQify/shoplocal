@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { requireVendorRole } from "@/lib/auth-rbac";
 import { listPromotionsForAdmin } from "@/lib/promotions-service";
 import { isPromotionLive } from "@/lib/promotion-liveness";
+import { placementSummary } from "@/lib/promotion-placement";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { IconMedallion } from "@/components/icons/IconMedallion";
@@ -97,6 +98,8 @@ export default async function StaffPromotionsPage() {
           {promotions.map((promo) => {
             const status = statusLabel(promo, now);
             const target = targetLabel(promo);
+            // #1872 (R29) — where it shows on the storefront right now, and why.
+            const placement = placementSummary(promo, now);
 
             return (
               <li
@@ -130,6 +133,9 @@ export default async function StaffPromotionsPage() {
                       </span>
                     )}
                   </div>
+                  <p className="pt-1 text-xs font-medium text-primary-muted">
+                    Shows as: <span className="font-semibold text-primary">{placement}</span>
+                  </p>
                 </div>
 
                 <div className="flex items-center gap-3">

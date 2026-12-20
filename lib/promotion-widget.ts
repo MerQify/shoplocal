@@ -1,10 +1,12 @@
 /**
- * #1872 — what `GET /api/promotions/widget` sends the offers widget for each promotion. Pure, so the
- * shape and the "add £X more" rule are unit-tested apart from the route.
+ * #1872 — what `GET /api/promotions/widget` sends the Flash Deals panel for each deal. Pure, so the
+ * shape, the "add £X more" rule, the end label and the "can it be had now" rule are unit-tested
+ * apart from the route.
  */
 import { formatPrice } from "@/components/product/format-price";
 import { promotionFingerprint } from "@/lib/promotion-fingerprint";
 import { promotionHref, promotionLabel } from "@/lib/promotion-cta";
+import { dealKind, ukDateTime, type DealKind } from "@/lib/promotion-placement";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 import { composePublicUrl } from "@/lib/storage";
 
@@ -18,11 +20,13 @@ export interface WidgetPromotion {
   imageUrl: string | null;
   altText: string | null;
   addMoreLabel: string | null;
+  kind: DealKind;
+  endsLabel: string;
   fingerprint: string;
 }
 
 /**
- * "Add £X more to use this offer" while the basket's pre-discount subtotal is below the code's
+ * "Add £X more to use this deal" while the basket's pre-discount subtotal is below the code's
  * minimum (the same figure `DiscountCode.minSubtotalPence` is checked against); otherwise null.
  */
 export function addMoreLabel(
@@ -30,13 +34,36 @@ export function addMoreLabel(
   subtotalPence: number,
 ): string | null {
   if (minSubtotalPence == null || minSubtotalPence <= subtotalPence) return null;
-  return `Add ${formatPrice(minSubtotalPence - subtotalPence)} more to use this offer`;
+  return `Add ${formatPrice(minSubtotalPence - subtotalPence)} more to use this deal`;
 }
 
+/**
+ * "Ends Sun 22 Dec, 11:59 pm" in UK time. A deal states its real end instead of counting down: the
+ * claim stays exact without adding pressure.
+ */
+export function endsLabel(endsAt: Date): string {
+  return `Ends ${ukDateTime(endsAt)}`;
+}
+
+/**
+ * Whether a deal's code can be redeemed at `now`. A deal that cannot be had must not be advertised,
+ * so the panel drops it (R8). Checkout still decides redemption itself; this only governs display.
+ */
+export function isDealCodeUsable(row: Pick<PromotionRow, "discountCode">, now: Date): boolean {
+  const code = row.discountCode;
+  if (!code || !code.isActive) return false;
+  const t = now.getTime();
+  if (code.startsAt.getTime() > t) return false;
+  if (code.endsAt !== null && code.endsAt.getTime() <= t) return false;
+  return code.remainingRedemptions === null || code.remainingRedemptions > 0;
+}
+
+/** Only ever called for a row `rankWidgetPromotions` placed in the panel, so `dealKind` is set. */
 export function toWidgetPromotion(
   row: PromotionRow,
   cdnBaseUrl: string | null,
   subtotalPence: number,
+  now: Date,
 ): WidgetPromotion {
   return {
     id: row.id,
@@ -48,6 +75,8 @@ export function toWidgetPromotion(
     imageUrl: row.imageKey && cdnBaseUrl ? composePublicUrl(cdnBaseUrl, row.imageKey) : null,
     altText: row.altText,
     addMoreLabel: addMoreLabel(row.discountCode?.minSubtotalPence, subtotalPence),
+    kind: dealKind(row, now) ?? "flash",
+    endsLabel: row.endsAt ? endsLabel(row.endsAt) : "",
     fingerprint: promotionFingerprint(row),
   };
 }

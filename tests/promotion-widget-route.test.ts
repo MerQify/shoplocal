@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromotionRow } from "@/lib/repositories/promotions";
-import { promotionRow } from "./fixtures/promotion-row";
+import { FIXTURE_NOW, flashRow, promotionRow } from "./fixtures/promotion-row";
 
 // #1872 R8, R9 — GET /api/promotions/widget, with the real service and ranking underneath and only
 // the request context, session, cart and database replaced.
@@ -53,18 +53,33 @@ vi.mock("@/lib/cart-service", () => ({
 }));
 
 const { GET } = await import("@/app/api/promotions/widget/route");
-const { addMoreLabel } = await import("@/lib/promotion-widget");
+const { addMoreLabel, endsLabel } = await import("@/lib/promotion-widget");
+
+// The service judges Flash Deals against the request time; pin it to the fixtures' instant.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(FIXTURE_NOW);
+afterAll(() => vi.useRealTimers());
+
+const HOUR = 60 * 60 * 1000;
 
 async function call() {
   const res = await GET(new Request("https://shop.example/api/promotions/widget"));
   return { res, body: (await res.json()) as { promotions: Record<string, unknown>[] } };
 }
 
+/** A Flash Deal (at FIXTURE_NOW) whose code has this minimum spend. */
 function code(minSubtotalPence: number): Partial<PromotionRow> {
-  return {
-    discountCodeId: "dc",
-    discountCode: { id: "dc", code: "SAVE", kind: "PERCENTAGE", value: 10, minSubtotalPence },
-  };
+  const deal = flashRow();
+  return { discountCode: { ...deal.discountCode!, minSubtotalPence } };
+}
+
+/** A flash row with its code changed. */
+function withCode(
+  overrides: Partial<NonNullable<PromotionRow["discountCode"]>>,
+  row: Partial<PromotionRow> = {},
+): PromotionRow {
+  const deal = flashRow(row);
+  return { ...deal, discountCode: { ...deal.discountCode!, ...overrides } };
 }
 
 beforeEach(() => {
@@ -82,7 +97,7 @@ beforeEach(() => {
 describe("GET /api/promotions/widget (#1872 R8)", () => {
   it("returns the ranked widget promotions in the agreed shape, never cached", async () => {
     state.rows = [
-      promotionRow({
+      flashRow({
         id: "w1",
         headline: "Store-wide",
         subtitle: "Sub",
@@ -109,6 +124,8 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
         "imageUrl",
         "altText",
         "addMoreLabel",
+        "kind",
+        "endsLabel",
         "fingerprint",
       ].sort(),
     );
@@ -120,6 +137,8 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
       imageUrl: "https://cdn.example/promotions/a.webp",
       altText: "A picture",
       addMoreLabel: null,
+      kind: "flash",
+      endsLabel: "Ends Mon 21 Dec, 11:00 am",
     });
     expect(p.fingerprint).toMatch(/^[0-9a-f]{8}$/);
   });
@@ -134,19 +153,19 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
   });
 
   it("returns at most 4", async () => {
-    state.rows = Array.from({ length: 6 }, (_, i) => promotionRow({ id: `w${i}` }));
+    state.rows = Array.from({ length: 6 }, (_, i) => flashRow({ id: `w${i}` }));
     expect((await call()).body.promotions).toHaveLength(4);
   });
 
   it("an unknown visitor never gets a segment-only promotion", async () => {
-    state.rows = [promotionRow({ id: "new-only", audienceSegment: "NEW_CUSTOMER" })];
+    state.rows = [flashRow({ id: "new-only", audienceSegment: "NEW_CUSTOMER" })];
     expect((await call()).body.promotions).toEqual([]);
   });
 
   it("ranks a department campaign in the basket first, using the department's parent too", async () => {
     state.rows = [
-      promotionRow({ id: "store-wide", priority: 9 }),
-      promotionRow({ id: "dept", categoryId: "parent", priority: 1, ...code(0) }),
+      flashRow({ id: "store-wide", priority: 9 }),
+      flashRow({ id: "dept", categoryId: "parent", priority: 1 }),
     ];
     state.productCategories = [{ categoryId: "child", category: { parentId: "parent" } }];
     expect((await call()).body.promotions.map((p) => p.id)).toEqual(["dept", "store-wide"]);
@@ -175,6 +194,39 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
     },
   );
 
+  it("sends only Flash Deals and Ending soon deals, never a promotion without a code", async () => {
+    const startsAt = new Date(FIXTURE_NOW.getTime() - 100 * HOUR);
+    const endsAt = new Date(FIXTURE_NOW.getTime() + 48 * HOUR);
+    state.rows = [
+      promotionRow({ id: "no-code" }),
+      withCode({ startsAt, endsAt }, { id: "ending", startsAt, endsAt }),
+      flashRow({ id: "flash" }),
+    ];
+    const { body } = await call();
+    expect(body.promotions.map((p) => [p.id, p.kind])).toEqual([
+      ["ending", "ending-soon"],
+      ["flash", "flash"],
+    ]);
+  });
+
+  it.each([
+    ["inactive", { isActive: false }],
+    ["not started", { startsAt: new Date(FIXTURE_NOW.getTime() + HOUR) }],
+    ["used up", { remainingRedemptions: 0 }],
+  ] as const)("drops a deal whose code is %s", async (_label, change) => {
+    state.rows = [flashRow({ id: "ok" }), withCode(change, { id: "dead" })];
+    expect((await call()).body.promotions.map((p) => p.id)).toEqual(["ok"]);
+  });
+
+  it("drops a deal whose code has ended, even while the promotion is live", async () => {
+    const ended = withCode(
+      { endsAt: new Date(FIXTURE_NOW.getTime() - 1) },
+      { id: "dead", endsAt: new Date(FIXTURE_NOW.getTime() + HOUR) },
+    );
+    state.rows = [flashRow({ id: "ok" }), ended];
+    expect((await call()).body.promotions.map((p) => p.id)).toEqual(["ok"]);
+  });
+
   it("writes nothing", async () => {
     state.rows = [promotionRow()];
     await call();
@@ -186,7 +238,7 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
 
 describe("addMoreLabel (#1872 R9)", () => {
   it("names the shortfall while the basket is below the code's minimum", () => {
-    expect(addMoreLabel(2000, 1250)).toBe("Add £7.50 more to use this offer");
+    expect(addMoreLabel(2000, 1250)).toBe("Add £7.50 more to use this deal");
   });
   it("is null at the minimum and above it", () => {
     expect(addMoreLabel(2000, 2000)).toBeNull();
@@ -198,8 +250,17 @@ describe("addMoreLabel (#1872 R9)", () => {
     expect(addMoreLabel(0, 0)).toBeNull();
   });
   it("reaches the response", async () => {
-    state.rows = [promotionRow({ id: "min", ...code(2000) })];
+    state.rows = [flashRow({ id: "min", ...code(2000) })];
     state.subtotalPence = 1500;
-    expect((await call()).body.promotions[0].addMoreLabel).toBe("Add £5.00 more to use this offer");
+    expect((await call()).body.promotions[0].addMoreLabel).toBe("Add £5.00 more to use this deal");
+  });
+});
+
+describe("endsLabel (#1872 R8)", () => {
+  it("states the end in UK time in winter (GMT)", () => {
+    expect(endsLabel(new Date("2026-12-22T23:59:00Z"))).toBe("Ends Tue 22 Dec, 11:59 pm");
+  });
+  it("states the end in UK time in summer (BST)", () => {
+    expect(endsLabel(new Date("2026-07-05T22:59:00Z"))).toBe("Ends Sun 5 Jul, 11:59 pm");
   });
 });

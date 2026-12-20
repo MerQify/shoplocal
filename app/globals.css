@@ -36,6 +36,35 @@ body {
   display: none;
 }
 
+/* #1872 (R28) — a slim, quiet scrollbar for the Flash Deals panel only. Firefox and Chromium read
+   scrollbar-width/-color; Safari reads the ::-webkit-scrollbar rules. Colours are design tokens, so
+   each vendor's brandStyle() reaches them. */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-primary-muted) transparent;
+}
+.thin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--color-primary-muted);
+  border-radius: 9999px;
+}
+
+/* #1872 (R20) — a changed deal fades in; used only under motion-safe. */
+@keyframes deal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /*
  * P8.5a (#345) — skewed product card.
  *

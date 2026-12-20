@@ -6,6 +6,22 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: Flash Deals panel, kept truthful under UK consumer law (#1872).**
+  - **Design:** the corner offers widget becomes a vertical **Flash Deals** tab, fixed in the
+    middle of the right edge on every device. A panel slides out from it, with subtle motion
+    (none under reduced motion) and a slim scrollbar.
+  - **What goes in the panel:** only genuine Flash Deals: a discount code, and start and end
+    dates no more than 72 hours apart, with the code ending when the deal does. A longer deal
+    joins for its final 72 hours with an **Ending soon** badge.
+  - **Shown with each deal:** its end time in UK time, with no countdown. A deal whose code is
+    off, expired or used up is not shown.
+  - **The carousel:** every other promotion goes there, and one that started in the last 3 days
+    has a **New** badge.
+  - **For staff:** the promotions list shows where each promotion goes and why. The staff guide
+    adds "Flash Deals and UK consumer law" (DMCC Act 2024 Sch. 20 para. 7; CMA207).
+
+  Spec: `specs/2026-12-19-promotions-corner-widget/` (amended 20 Dec).
+
 - **Docs: staging record for #1872.** A roadmap row for the offers widget, and its post-ship
   sanity check in the staff guide (Promotions). Also the missing roadmap rows for #1871's staging
   merge and the 15 Dec promotion PR #1870, which `sdd:audit` reported.

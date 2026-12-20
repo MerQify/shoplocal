@@ -83,8 +83,8 @@ export async function StorefrontChrome({
                 assistantAvailable={assistantAvailable}
                 ownDomain={ownDomain}
               />
-              {/* #1872 — hidden while the offers panel is open (`data-offers-open` on <html>), so the
-                  two never stack in the same corner. `contents` keeps the wrapper out of layout. */}
+              {/* #1872 — hidden while the Flash Deals panel is open (`data-offers-open` on <html>), so
+                  the two never stack on the right edge. `contents` keeps the wrapper out of layout. */}
               <div className="contents [html[data-offers-open]_&]:hidden">
                 <FloatingContact
                   vendorName={profile.name}
@@ -101,8 +101,8 @@ export async function StorefrontChrome({
             <PromotionWidget />
             <CookieBanner />
             {!isLanding && <QuickViewDrawer />}
-            {/* #1872 — below 768 px the open offers sheet spans the full width, so the bottom-left
-                rewards control steps aside while it is open. */}
+            {/* #1872 — below 768 px the open Flash Deals panel spans most of the width, so the
+                bottom-left rewards control steps aside while it is open. */}
             <div className="contents max-md:[html[data-offers-open]_&]:hidden">
               <Suspense fallback={null}>
                 <StorefrontRewards baseUrl={baseUrl} vendorName={profile.name} />

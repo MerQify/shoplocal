@@ -1,5 +1,5 @@
 /**
- * #1872 — the offers widget's session memory, in the `store_promo_widget` cookie.
+ * #1872 — the Flash Deals panel's session memory, in the `store_promo_widget` cookie.
  *
  * Value: `1.<auto-expanded 0|1>[.<id>~<fingerprint>]…`, at most `MAX_HIDDEN_PROMOTIONS` pairs,
  * oldest dropped first. Written with no `Max-Age` and no `Expires`, so the browser deletes it when

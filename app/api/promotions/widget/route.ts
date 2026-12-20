@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const NO_STORE = { "Cache-Control": "private, no-cache, no-store, must-revalidate" };
 
 /**
- * #1872 — the offers widget's promotions for this visitor, fetched by the widget after the page
+ * #1872 — the Flash Deals panel's promotions for this visitor, fetched by the widget after the page
  * has rendered. Never fails the page: with no store, or on any error, it answers an empty list.
  */
 export async function GET(request: Request) {
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
     const session = await (await getAuth()).api.getSession({ headers: reqHeaders });
     promotions = await getWidgetPromotionsForVisitor(session?.user?.id ?? null);
   } catch (error) {
-    console.error("Offers widget promotions could not be read:", error);
+    console.error("Flash Deals could not be read:", error);
     promotions = [];
   }
   return NextResponse.json({ promotions }, { headers: NO_STORE });

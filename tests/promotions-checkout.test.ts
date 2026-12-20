@@ -9,7 +9,26 @@ type MockPrisma = ReturnType<typeof getPrisma>;
 // #1876 — the existing cases run as a known returning, non-loyalty customer.
 const RETURNING: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: false };
 
-function mockPromo(overrides: Partial<PromotionRow> = {}): PromotionRow {
+// #1872 — the code's validity fields auto-apply never reads; filled in so the cases stay as they were.
+type CodeRow = NonNullable<PromotionRow["discountCode"]>;
+type CodeOverride = Omit<CodeRow, "startsAt" | "endsAt" | "isActive" | "remainingRedemptions">;
+const CODE_VALIDITY = {
+  startsAt: new Date("2026-01-01T00:00:00Z"),
+  endsAt: null,
+  isActive: true,
+  remainingRedemptions: null,
+} as const;
+
+function mockPromo(
+  overrides: Omit<Partial<PromotionRow>, "discountCode"> & {
+    discountCode?: CodeOverride | null;
+  } = {},
+): PromotionRow {
+  const { discountCode, ...rest } = overrides;
+  const withCode =
+    discountCode === undefined
+      ? {}
+      : { discountCode: discountCode && { ...CODE_VALIDITY, ...discountCode } };
   return {
     id: "promo-1",
     vendorId: "v-1",
@@ -39,8 +58,10 @@ function mockPromo(overrides: Partial<PromotionRow> = {}): PromotionRow {
       kind: "PERCENTAGE",
       value: 10,
       minSubtotalPence: 0,
+      ...CODE_VALIDITY,
     },
-    ...overrides,
+    ...rest,
+    ...withCode,
   };
 }
 
