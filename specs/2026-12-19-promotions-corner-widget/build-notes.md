@@ -292,3 +292,20 @@ Then, from their follow-up questions: deals in their final 72 hours join the pan
   #1885). Update it after this ships.
 - **Full suite:** one unrelated timing flake (`email-allowlist-client-setup`, 7.7 s) failed under
   load. It passed alone in 1.7 s. With it, 559/560 files and 7900/7902 tests passed (1 skipped).
+
+### Fix after validation run 3 (20 Dec 2026)
+
+Both fixes are on the spec as amended in `19a8583e`:
+
+- **R15, focus on opening.** The panel's `motion-safe:transition-[visibility] duration-300` also
+  applied on opening. The heading was still `visibility: hidden` when the focus effect ran, so
+  `focus()` failed and focus stayed on the tab. The visibility transition now applies only in the
+  closed state's classes: opening is visible at once, and closing still waits for the slide-out
+  before hiding. This was a root-cause fix in `PromotionWidget.tsx`; no validation row changed.
+- **R19, the contact menu.**
+  - `FloatingContact` sets `data-contact-open` on `<html>` while its menu is open (an effect with
+    cleanup), and the widget's strip hides on `[html[data-contact-open]_&]:hidden`.
+  - The two can't be open together the other way round, because the contact control is already
+    hidden while the panel is open.
+  - New test: `tests/floating-contact-open-attribute.test.tsx`.
+  - Design system 1.29.1; CHANGELOG line added.

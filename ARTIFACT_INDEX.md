@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-20T17:25:32.138Z` · commit `43ee575e` · `442` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-20T17:28:32.368Z` · commit `e5758a65` · `442` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -434,7 +434,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [ADR-006 — Store locations (multi-branch shape)](specs/decisions/ADR-006-store-locations.md) | adr | 1.1.0 | 2026-09-24 | approved | internal | If a vendor ever trades from more than one physical site, a location is a child of Vendor and never a second tenancy axis — vendorId stays the sole mandatory repository filter. Rules the shape so |
 | [ADR-007 — Storefront scope, restricted products and explicit stock states](specs/decisions/ADR-007-storefront-scope-restrictions-stock-states.md) | adr | 1.0.0 | 2026-10-22 | approved | internal | Owner rulings of 2026-10-22 on |
 | [ADR-008 — Icon system: semantic registry, build-time Iconify data, three tiers](specs/decisions/ADR-008-icon-system.md) | adr | 1.3.0 | 2026-10-27 | approved | internal | Icons are addressed by semantic name through a registry and rendered by one component from build-time Iconify data: Lucide for functional icons, Noto Emoji for decorative and status. Since 1288 a vendor may override Noto and 3D icons with AI art, only inside the circular medallion. |
-| [Design System](specs/design-system.md) | doc | 1.29.0 | 2026-12-20 | approved | internal | The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases. |
+| [Design System](specs/design-system.md) | doc | 1.29.1 | 2026-12-20 | approved | internal | The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases. |
 | [Mission](specs/mission.md) | doc | 1.0.0 | 2026-08-06 | approved | internal | The problem Aheed's online store solves, target users (customers/staff/admin), MVP scope, success criteria, and open items carried into later phases. |
 | [Roadmap](specs/roadmap.md) | doc | 1.207.0 | 2026-12-08 | approved | internal | Master backlog and phase sequencing (M0, P0-P12, including the inserted P2.5, P2.6 and P8.5) for the Aheed Online Store, plus the running change log of roadmap revisions and phase closures. P8 is historical; launch work is P9, post-launch P10, onboarding P11, MerQify move P12. |
 | [SDD Workflow](specs/sdd-workflow.md) | doc | 2.54.1 | 2026-12-18 | approved | internal | The SDD delivery loop — Orient, Propose, Spec, Build, Document (build notes), Clear, Validate, Fix, Ship, Release, Document (final), Clear — with two context resets, plus the Discover, Learn and business case review stages that run at milestone close. Most stages are slash commands. |

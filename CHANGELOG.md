@@ -19,6 +19,8 @@ every branch merges.
     has a **New** badge.
   - **For staff:** the promotions list shows where each promotion goes and why. The staff guide
     adds "Flash Deals and UK consumer law" (DMCC Act 2024 Sch. 20 para. 7; CMA207).
+  - **Beside the contact menu:** the tab steps aside while the contact menu is open, because the
+    menu's buttons would cover it.
 
   Spec: `specs/2026-12-19-promotions-corner-widget/` (amended 20 Dec).
 

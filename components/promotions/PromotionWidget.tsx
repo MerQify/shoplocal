@@ -48,7 +48,8 @@ const HEADER_GAP_PX = 8;
  * - Non-modal: no focus trap, the page stays usable (`specs/design-system.md`, "Modal surfaces").
  *   While closed the panel is `invisible`, so nothing in it can take focus off-screen.
  * - While open it sets `data-offers-open` on `<html>`, which `StorefrontChrome` uses to hide the
- *   contact control everywhere and the rewards control below 768 px.
+ *   contact control everywhere and the rewards control below 768 px. In turn the whole widget hides
+ *   while the contact menu is open (`data-contact-open`), whose buttons would cover the tab.
  * - Each deal states its end in UK time; nothing counts down. No text sits over the picture (#657).
  */
 export function PromotionWidget() {
@@ -201,7 +202,7 @@ export function PromotionWidget() {
     // One fixed strip on the right edge: the tab, then the panel. Closed, the strip is pushed right
     // by everything but the tab, so only the tab shows; open, it slides fully into view.
     <div
-      className={`fixed right-0 top-1/2 z-30 flex -translate-y-1/2 items-center motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${
+      className={`fixed right-0 top-1/2 z-30 flex -translate-y-1/2 items-center [html[data-contact-open]_&]:hidden motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${
         open ? "translate-x-0" : "translate-x-[calc(100%-2rem)] md:translate-x-[calc(100%-2.75rem)]"
       }`}
     >
@@ -250,8 +251,12 @@ export function PromotionWidget() {
         onPointerUp={onPointerUp}
         onPointerCancel={() => (dragStart.current = null)}
         style={panelStyle}
-        className={`flex w-[min(calc(88vw-2rem),360px)] touch-pan-y flex-col overflow-hidden rounded-l-2xl border border-r-0 border-black/10 bg-white text-primary shadow-[0_8px_30px_rgb(0,0,0,0.25)] motion-safe:transition-[visibility] motion-safe:duration-300 md:w-[400px] md:max-xl:landscape:w-[560px] ${
-          open ? "visible" : "invisible"
+        className={`flex w-[min(calc(88vw-2rem),360px)] touch-pan-y flex-col overflow-hidden rounded-l-2xl border border-r-0 border-black/10 bg-white text-primary shadow-[0_8px_30px_rgb(0,0,0,0.25)] md:w-[400px] md:max-xl:landscape:w-[560px] ${
+          // Visible at once on opening, so focus can move to the heading straight away; on closing
+          // it stays visible until the slide-out ends, then nothing off-screen can take focus.
+          open
+            ? "visible"
+            : "invisible motion-safe:transition-[visibility] motion-safe:duration-300"
         }`}
       >
         <div className="flex items-center justify-between gap-2 px-4 pt-3">

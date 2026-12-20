@@ -4,7 +4,7 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.29.0"
+version: "1.29.1"
 updated: 2026-12-20
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
@@ -661,14 +661,17 @@ two never compete. A new floating surface takes a place in this table rather tha
 - **The panel:** slides out from the right with the tab attached to its left edge. One fixed strip
   holds both and moves on `transform` only (300 ms, ease-out, `motion-safe:`). Closed, the strip is
   translated by everything but the tab, and the panel is `invisible`, so nothing off-screen can take
-  focus. `inert` would do this, but it needs Safari 15.5 and the floor is 15.4.
+  focus. The `visibility` transition applies only on closing: on opening the panel must be visible
+  at once, or focus cannot move to its heading (validation run 3). `inert` would do this, but it needs Safari 15.5 and the floor is 15.4.
 - **Sizing:** the tab is 32 px wide on phones, with a transparent hit area making it 44 px, and
   44 px from 768 px up. The panel is `min(88vw − 2rem, 360px)` on phones, 400 px on tablet portrait
   and desktop, and 560 px in tablet landscape, with the picture beside the text there.
 - **Height:** the panel is capped in script so its top clears the sticky header by 8 px and its
   bottom clears the floating basket button.
 - **Placement:** the tab sits clear of `FloatingContact`, the basket button and the rewards launcher,
-  so none of them overlap it. On phones it covers a 32 px strip of page content at the right edge,
+  so none of them overlap it. While the contact **menu** is open, its buttons reach up over the tab,
+  so `FloatingContact` sets `data-contact-open` on `<html>` and the whole widget hides on it, the
+  mirror of `data-offers-open`. On phones it covers a 32 px strip of page content at the right edge,
   which the owner accepted.
 - **Scrollbar:** the panel's scrolling area uses `.thin-scrollbar` (`app/globals.css`): a 6 px,
   token-coloured scrollbar. It is for this panel only; other scrolling areas keep the browser
