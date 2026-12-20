@@ -80,6 +80,91 @@ before the next step that needs a new session.
 | R26 | Docs | `git diff origin/staging -- CHANGELOG.md` shows an entry for #1872/#1876. |
 | R27 | Gates | `npm run lint`, `npm run typecheck`, `npx vitest run --maxWorkers=4`, `npm run format:check` and `npm run build` all exit 0 locally, and the PR's CI run is green. |
 
+## Staging checks
+
+For a person who knows the shop, on `aheed-staging.merqify.com`, before the release reaches
+production. Use promotions A–E and accounts N and R from the test data above. Passwords and the
+staging test card come from the owner; none is written here. Every "new browser session" means a
+new private (incognito or InPrivate) window.
+
+### SC-1: the offers panel opens once per browser session
+
+- **Covers:** #1872
+- **Prerequisites:** promotions A–E active.
+- **Automated tests:** `tests/promotion-widget-session.test.ts`, `tests/promotion-eligibility.test.ts`
+
+1. In a new browser session, open https://aheed-staging.merqify.com/.
+   *Expected:* the cookie banner shows at the bottom and no offers panel yet. **Fail** if the panel
+   covers the banner.
+2. Choose **Essential Only**.
+   *Expected:* the **Offers** panel opens by itself at the bottom right, showing D first (highest
+   priority) and "Offer 1 of 2" (A and D; B and C are only for signed-in customers).
+3. Choose **Close offers**, then open a department page and a product page.
+   *Expected:* only the **Offers** tab on the right edge shows; the panel does not open by itself
+   again.
+4. Press **Offers**, choose **Hide this offer** on D, then reload the page.
+   *Expected:* D does not come back, and the tab counts one offer. **Fail** if D reappears.
+5. Close the private window, open a new one on the home page and answer the cookie banner.
+   *Expected:* the panel opens by itself again, and D is back.
+
+### SC-2: where the panel appears, and what left the carousel
+
+- **Covers:** #1872
+- **Automated tests:** `tests/promotion-widget-routes.test.ts`, `tests/promotion-placement.test.ts`
+
+1. With the tab showing, open the basket, checkout, account and sign-in pages.
+   *Expected:* no tab and no panel on any of them.
+2. Look at the home-page carousel.
+   *Expected:* E (the department promotion) is in the carousel; A, B, C and D are not.
+
+### SC-3: phone and tablet
+
+- **Covers:** #1872
+- **Prerequisites:** a phone, or a browser's device mode at 375 × 667, 768 × 1024 and 1024 × 768.
+
+1. On a phone, in a new browser session, open the home page and answer the cookie banner.
+   *Expected:* the panel opens as a sheet along the bottom, no taller than about two-thirds of the
+   screen. The header and the basket button stay visible and usable.
+2. Swipe sideways on the panel.
+   *Expected:* it moves to the next offer and shows "Offer 2 of 2". Scrolling up and down never
+   changes the offer.
+3. On a tablet held upright, then sideways.
+   *Expected:* upright, a corner panel with the picture above the text; sideways, a wider panel with
+   the picture beside the text. Nothing runs off the screen.
+
+### SC-4: customer type decides who sees what, and what checkout fills in
+
+- **Covers:** #1872, #1876
+- **Prerequisites:** accounts N (no completed order) and R (at least one order); a basket over £20.
+- **Automated tests:** `tests/promotions-checkout.test.ts`, `tests/customer-status-service.test.ts`
+
+1. As a guest, go to checkout.
+   *Expected:* `VALALL` is filled in and the total includes 10% off.
+2. Make A inactive. As a guest, go to checkout again.
+   *Expected:* no code is filled in. Typing `VALNEW` and pressing **Apply** gives £2 off, exactly as
+   before this release.
+3. With A still inactive, sign in as N, open the offers panel, then go to checkout.
+   *Expected:* B is the first offer in the panel, and `VALNEW` is filled in at checkout.
+4. Sign in as R instead.
+   *Expected:* the panel shows C and not B; at checkout `VALRET` is filled in, not `VALNEW`.
+5. In each of steps 1–4, clear the code and type `VALALL`, then `NOPE123`.
+   *Expected:* `VALALL` gives 10% off and `NOPE123` is refused with the same message as before.
+   Pay one order with the test card and check that the charged total matches the checkout total.
+
+### SC-5: the privacy page and the second store
+
+- **Covers:** #1872
+
+1. Open https://aheed-staging.merqify.com/privacy#cookies.
+   *Expected:* `store_promo_widget` is listed as kept for this browser session only, deleted when
+   the browser closes, and holding no personal information.
+2. On https://srimart-staging.merqify.com/ with one store-wide "All Customers" promotion active, in
+   a new browser session.
+   *Expected:* the panel behaves as in SC-1, in SriMart's colours, with no Aheed name or grocery
+   wording.
+
+When finished, set every test promotion **inactive**.
+
 ## Results
 
 _Filled in at /validate._
