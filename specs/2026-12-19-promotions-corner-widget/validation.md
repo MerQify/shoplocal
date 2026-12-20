@@ -194,6 +194,31 @@ When finished, set every test promotion **inactive**.
 
 ## Results
 
+### Run 4: 20 Dec 2026, fix `ab0a2e59` on spec `19a8583e`: PASS locally, R25 pending
+
+Same conditions as run 3, rerun from the top: **not independent** (same session, Opus 5.5), preview
+on the dev database with A–G active and then set inactive ("deactivated 7 6"), and Chrome fixed at
+1280 × 551.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| Pre-flight | Pass | Lint, typecheck, and the full suite (560 files, 7,902 tests, 1 skipped, including the new `floating-contact-open-attribute` test) pass. The build plus the iOS 15.4 check (194 files) passes. `format:check` flags only the untracked scratch scripts (since deleted). |
+| R1, R5–R8, R10, R11, R30 | Pass | **Endpoint:** guest list D, G (`ending-soon`), A; 200 with the exact `Cache-Control`. **Server HTML:** no panel markup; carousel E and F, with "New" on F only. **Pages:** no tab on `/cart` or `/login` (run 3 also covered `/checkout`). |
+| R14 | Pass at 1280 px | Waits for the cookie banner, then opens on "Essential Only" without moving focus. **New session on a product page:** tab only, and the session flag stays unset. An in-app move to `/categories` then opens it by itself, focus unmoved. |
+| **R15** | **Pass** | **Opening with Enter:** focus moves to the heading ("[VAL1872] D product 20%"), now fixed. **Closing with Enter:** focus stays on the tab, and the panel is `visibility: hidden` after the slide-out. **Esc:** from inside, closes the panel and returns focus to the tab. |
+| R18 | Pass at 1280 × 551 only | All six expanded checks are true. The collapsed-tab checks are as in run 3. Phone and tablet sizes were not checked in a browser. |
+| **R19** | **Pass at 1280 px** | **Drawer:** the open cart drawer covers the panel at all three hit-test points. **Step 5 (contact menu):** opening it sets `data-contact-open` and the tab's width becomes 0; closing it removes the attribute and the tab is back at 44 px. **Step 4:** as in run 3. |
+| R9, R12, R13, R16, R17, R20–R24, R28, R29 | As run 3 | Neither fix touched these paths (one class string in `PromotionWidget.tsx`, and one effect in `FloatingContact.tsx`). Their tests pass in the full suite. The spec notes for R12 and R20 still apply. |
+| R25 | Unverified | Staging only, after the merge. |
+| R26, R27 | Pass locally | CHANGELOG updated for the fix. CI pending on the PR. |
+
+**Still open before production:**
+- R25 on staging (the test-card matrix and SriMart);
+- phone and tablet sizes (SC-3), on a real device or in device mode;
+- R9's account-N step;
+- the staff page in a signed-in browser (R29 step 3);
+- the owner's cookie-classification sign-off.
+
 ### Run 3: 20 Dec 2026, Flash Deals build `ff6ab97e` on spec `3d63cd80`: FAIL (R15), and a spec gap (R19)
 
 **Not independent:** the same session that wrote the amendment and the build, on Opus 5.5, with no
