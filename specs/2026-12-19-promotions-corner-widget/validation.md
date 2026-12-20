@@ -167,6 +167,18 @@ When finished, set every test promotion **inactive**.
 
 ## Results
 
+### Staging — 2026-12-20, PR #1885 (squash `e87563ed`)
+
+- CI on the PR: `quality / quality`, `quality / kms` and `docs-gates` passed, which closes R27's
+  "CI pending".
+- `deploy-staging` run `50633854625` succeeded. `/api/health` on `aheed-staging` and
+  `srimart-staging`: `commit` `e87563e`, `db.ok` true, `reference.reachable` true, two sources.
+- `GET /api/promotions/widget` on both hosts returned `200` with
+  `private, no-cache, no-store, must-revalidate` and `{"promotions":[]}`, because no store-wide
+  promotion is active on staging. The staging home page HTML (195 KB) has no `Show offers`.
+- **Not yet run:** SC-1 to SC-5, R25 (test-card matrix and SriMart), R9's account-N step, and the
+  phone and tablet sizes. The owner is running them. Record their results here.
+
 ### Run 2 — 2026-12-20, fix `93b1051d` on spec `71c6747b`: PASS locally, R25 pending
 
 Same conditions as run 1: **not independent** (same context, Opus 5.5, no Clear), preview on the

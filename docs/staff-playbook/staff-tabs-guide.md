@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.31.1"
+version: "2.31.2"
 updated: "2026-12-20"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -453,6 +453,32 @@ treated as a new customer, so a new-customer offer needs them to sign in.
 only for a **Website Storefront** promotion the customer qualifies for under the rules above. A code
 the shopper types in, or one from a referral link, works exactly as before, whatever the
 promotion's channel or customer type.
+
+**Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-20 on
+staging after PR #1885 (`e87563e`), steps 1-3 only; steps 4-7 have not run. Any other result: stop
+and reopen `#1872`.
+
+Quick checks (no sign-in):
+
+1. Health: `curl -s https://<store-host>/api/health` → `commit` is the deployed merge, `db.ok` is
+   `true`.
+2. `curl -s -i https://<store-host>/api/promotions/widget` → `200`, `Cache-Control: private,
+   no-cache, no-store, must-revalidate`, and a body `{"promotions":[…]}` (empty when no store-wide
+   promotion is live).
+3. `curl -s https://<store-host>/ | grep -c "Show offers"` → `0`: the widget is never part of the
+   page the server sends.
+
+In a browser (a staff login, then a new private window as the shopper):
+
+4. Make one store-wide **Website Storefront** promotion live for **All Customers**. In a new private
+   window on the home page → the cookie banner shows and the offers panel does not. Answer the
+   banner → the panel opens by itself. Close it and open a product page → only the **Offers** tab
+   shows.
+5. Open the basket, checkout, account and sign-in pages → no tab and no panel.
+6. With the panel open, open the basket drawer → the drawer covers the panel. On a phone, the
+   basket button stays visible above it.
+7. As a guest, put an item in the basket and go to checkout → that promotion's code is filled in.
+   Set the promotion inactive afterwards.
 
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.

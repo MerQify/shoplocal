@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: staging record for #1872.** A roadmap row for the offers widget, and its post-ship
+  sanity check in the staff guide (Promotions). Also the missing roadmap rows for #1871's staging
+  merge and the 15 Dec promotion PR #1870, which `sdd:audit` reported.
+
 - **Feature: corner offers widget, and customer type now counts (#1872, resolves #1876).**
   Store-wide and discount-code promotions move from the home-page carousel into an **Offers** panel
   in the bottom-right corner of the shop pages (a bottom sheet on phones). It opens by itself once
