@@ -9,6 +9,9 @@ import { formatPrice } from "@/components/product/format-price";
 import { getCurrentVendorProfile } from "@/lib/vendor-service";
 import { getShopperDeliveryRules } from "@/lib/delivery-pricing-service";
 import { getLivePromotionsForStorefront } from "@/lib/promotions-service";
+import { getStorefrontSession } from "@/lib/storefront-session";
+import { resolveCustomerStatus } from "@/lib/customer-status-service";
+import { selectCarouselPromotions, UNKNOWN_CUSTOMER } from "@/lib/promotion-eligibility";
 import {
   CustomerFeedbackCards,
   ReviewLinkGroup,
@@ -39,17 +42,26 @@ export async function generateMetadata() {
  */
 export default async function HomePage() {
   const profileRequest = getCurrentVendorProfile();
-  const [profile, livePromotions, deliveryRules] = await timeStorefrontRender("hero.data", () =>
-    Promise.all([
-      profileRequest,
-      timeStorefrontRender("hero.promotions", () => getLivePromotionsForStorefront()),
-      profileRequest.then((profile) =>
-        timeStorefrontRender("hero.delivery-rules", () =>
-          getShopperDeliveryRules(profile, "DELIVERY"),
+  const [profile, cachedPromotions, deliveryRules, customerStatus] = await timeStorefrontRender(
+    "hero.data",
+    () =>
+      Promise.all([
+        profileRequest,
+        timeStorefrontRender("hero.promotions", () => getLivePromotionsForStorefront()),
+        profileRequest.then((profile) =>
+          timeStorefrontRender("hero.delivery-rules", () =>
+            getShopperDeliveryRules(profile, "DELIVERY"),
+          ),
         ),
-      ),
-    ]),
+        // #1872 — memoised session read (the rewards launcher reads it too); a guest costs no query.
+        Promise.all([profileRequest, getStorefrontSession()]).then(([profile, session]) =>
+          profile ? resolveCustomerStatus(profile.id, session?.user?.id ?? null) : UNKNOWN_CUSTOMER,
+        ),
+      ]),
   );
+  // #1872 — the shared cache holds every live website promotion; this visitor's carousel keeps only
+  // product, bundle and department offers they qualify for. Campaigns go to the offers widget.
+  const livePromotions = selectCarouselPromotions(cachedPromotions, customerStatus);
 
   const { CDN_BASE_URL } = getEnv();
   const localityName = profile?.localityName ?? "";

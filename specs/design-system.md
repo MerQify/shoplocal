@@ -4,8 +4,8 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.27.0"
-updated: 2026-11-12
+version: "1.28.0"
+updated: 2026-12-20
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
 tags: [design-system, tokens, brand, multi-tenancy]
@@ -632,6 +632,23 @@ background.
   Rewards, the cart or the contact trigger. **Moving any floating button higher means raising this
   padding too.**
 
+## Bottom floating surfaces: layer order (#1872, 2026-12-20)
+
+Several controls share the bottom of the storefront. Their order is fixed, lowest first:
+
+| Layer | Surfaces |
+| --- | --- |
+| `z-40` | The offers widget (tab and panel), level with the sticky header |
+| `z-50` | Cookie banner, `FloatingContact`, the floating cart button and the cart drawer, `RewardsLauncher` |
+| `z-[60]` | `CartFeedback` (the "added to basket" message) |
+
+So the consent choice, the basket and the basket message are never hidden by an offer. While the
+offers panel is open it sets `data-offers-open` on `<html>`, and `StorefrontChrome` hides
+`FloatingContact` (all widths) and `RewardsLauncher` (below 768 px, where the offers sheet spans the
+width) through that attribute. The collapsed tab sits on the right edge above `FloatingContact`, so
+the two never overlap. The widget opens by itself only after the cookie banner has been answered, so
+the two never compete. A new bottom surface takes a place in this table rather than a new z-index.
+
 ## Page width: one container, three steps (#1180, 2026-10-20)
 
 **Every page's top-level container is `components/layout/PageContainer.tsx`.** A page does not write
@@ -729,6 +746,7 @@ To ensure compliance with WCAG AA standards (minimum 4.5:1 contrast ratio for te
 - **Heading Hierarchy:** Component heading levels (`h1`, `h2`, `h3`) must not skip ranks in the document flow. Where a visual heading is absent but semantically required (e.g., a "Products" wrapper for `h3` product cards following a category `h1`), inject a visually hidden `<h2 className="sr-only">` to satisfy the hierarchy.
 - **Interactive Elements:** Icon-only buttons (such as quantity increment/decrement controls) must carry explicit `aria-label`s, with inner icons marked `aria-hidden="true"`.
 - **Modal surfaces:** A component that overlays the page (the cart drawer) must carry `role="dialog"`, `aria-modal="true"` and an `aria-labelledby` naming its own heading; move focus into itself on open, trap `Tab`/`Shift+Tab` within itself while open, restore focus to the opener on close, and close on `Escape`. A non-blocking banner (the cookie banner) must **not** trap focus — trapping there would be a defect, not compliance.
+  **The offers widget (`components/promotions/PromotionWidget.tsx`, #1872) is a non-blocking surface too**: its panel carries `role="dialog"` with `aria-modal="false"` and does **not** trap focus, because the page behind it stays usable. Opening it from its tab moves focus to its heading and `Escape` or **Close offers** returns focus to the tab; opening **by itself** (once per browser session) never moves focus, since an unrequested focus jump fails WCAG 3.2.1.
 - **Disclosure surfaces** (added P2.6 slice 5, #568). A surface that reveals content **in place**, without blocking the page behind it, is a native `details` disclosure — not a dialog. It must **not** carry `role="dialog"`, `aria-modal`, a focus trap or an `Escape` handler; adding them there is the same category error as trapping focus in the cookie banner, just in the other direction. Two things follow from choosing `details` rather than a client-controlled panel, and both are the point rather than a side effect: it works with **no client JavaScript**, and because every interaction inside this storefront's filter surfaces is a real navigation, the next page arrives with the disclosure closed on its own — no `usePathname` effect, and so no exposure to the dependency-array trap `CLAUDE.md` records for the cart drawer. **The deciding question is not "does it slide in?" but "can the shopper still do this with JavaScript off?"** `#568`'s mobile filter panel looks exactly like a drawer and is a disclosure, because the filters it holds are reachable today at every viewport without JavaScript, and putting them behind a JS-only opener would have removed a capability rather than added one. The cart drawer is legitimately a dialog by the same test: `/cart` is a real page behind it, so nothing is lost when its JavaScript does not run.
 - **What may and may not be duplicated across a disclosure's two branches** (added 2026-09-09, #681). `FilterPanel` renders `ProductFilterForm` **twice** — once inside the below-`md` `details` disclosure, once inside the `md`-and-above `aside` — because CSS cannot move one node between two containers. That is safe **only** because of a property that file states explicitly: the form uses no `id` attributes and labels by wrapping its inputs, so nothing is duplicated that the accessibility tree or a `form=` reference could confuse. **The general rule is that the exemption is narrow and does not extend to landmarks.** A `nav`, `main`, `header`, `aside` or anything carrying an `aria-label` renders **once**, outside both branches — two copies put two identically-named landmarks in the accessibility tree, which is a real defect for a screen-reader user navigating by landmark even though it is invisible on screen. `#681`'s `CollectionNav` therefore sits above the panel rather than inside it, which has the second benefit of keeping the storefront's collection entry points visible on a narrow viewport instead of collapsing them behind the disclosure — **an entry point hidden by default is not an entry point**. When adding anything to a duplicated branch, the question to ask is: would two of these confuse the accessibility tree? If yes, it belongs outside.
 

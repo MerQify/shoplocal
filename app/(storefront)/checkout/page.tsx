@@ -17,6 +17,7 @@ import { fulfilmentProgress } from "@/lib/cart-rules";
 import { getShopperDeliveryRules } from "@/lib/delivery-pricing-service";
 import { encodeDeliveryQuote } from "@/lib/delivery-pricing";
 import { previewCheckoutCode } from "@/lib/checkout-preview-service";
+import { resolveCustomerStatus } from "@/lib/customer-status-service";
 import { CheckoutPricingProvider } from "@/components/checkout/CheckoutPricing";
 
 // Prisma's @prisma/client/wasm can't load during next build's Node-based
@@ -67,9 +68,12 @@ export default async function CheckoutPage() {
   let autoPromotion: AutoAppliedPromotion | null = null;
   let initialDiscountCode = cookieDiscountCode;
   if (!initialDiscountCode && vendor) {
+    // #1876 — the same customer-type rule as the carousel and the offers widget; a guest is
+    // unknown, never "new". A referral-cookie code above still wins, and a typed code is untouched.
     autoPromotion = await getAutoPromotionForCheckout(
       vendor.id,
       summary.lines.map((l) => l.productId),
+      await resolveCustomerStatus(vendor.id, signedInUserId),
     );
     if (autoPromotion) {
       initialDiscountCode = autoPromotion.discountCode;
