@@ -167,4 +167,42 @@ When finished, set every test promotion **inactive**.
 
 ## Results
 
-_Filled in at /validate._
+### Run 1 — 2026-12-20, build `7d190579`: FAIL
+
+**Not independent.** Run in the same context that built the slice, on Opus 5.5, without a Clear
+(owner rule for context under about 60%). Browser checks ran under `npm run preview` against the
+**dev** database (`ep-withered-wildflower`) with test promotions A–E seeded there, then set
+inactive. Chrome's viewport on this machine is fixed at 1280 × 551 (1280 × 495 in a second tab), and
+the site sends `X-Frame-Options: DENY`, so the other R18 viewports could not be reached.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1, R2, R4, R5, R6, R10 | Pass | Tests pass; cases read against each requirement. |
+| R3 | Pass (staging part pending) | Purity tests pass, unchanged; every query is a read with `vendorId`; statuses exactly `PENDING_PAYMENT`, `CANCELLED`. Step 3 needs R25. |
+| R7 | Pass | Tests pass; cache and service diff empty; guest home HTML shows E only, none of A–D. |
+| R8 | Pass | Tests pass; preview: 200, exact header, exact 10 fields, guest list D then A, no B or C. |
+| R9 | Partly unverified | Unit tests pass. Browser step as account N not run (no N account on dev). |
+| R11 | Pass | One mount in `StorefrontChrome`; no widget markup in SSR `/`; no tab or panel on `/cart`, `/checkout`, `/login`. |
+| R12 | Pass (see spec note) | Tests pass. Cookie: session, Secure, SameSite Lax, path `/`, value only promotion ids and fingerprints. The grep also lists the generated `app/(admin)/staff/runbook/docs.ts` (spec prose). |
+| R13 | Pass | Hide removes it and survives navigation; headline edit brings it back; priority-only edit does not; hiding all removes the tab. |
+| R14 | Pass at 1280 px only | Waits for the banner; opens on "Essential Only" without moving focus; never again after close, navigation, reload or a new tab; opens on a product page in a new session. Other viewports unverified. |
+| R15 | Pass | Tab named "Show offers (2)"; opening focuses the heading; Esc and Close return focus to the tab; reopening shows offer 2. |
+| R16 | Pass | `role=dialog`, `aria-modal=false`, named by headline; real Tab leaves the panel; arrows disable at the ends; no indicator or arrows with one offer; no text over the picture. `aria-live` present; screen-reader speech not checked. |
+| R17 | Pass (synthetic) | Tests pass; pointer events: sideways drags page, vertical and mostly-vertical do not; `touch-action: pan-y`. Real touch unverified. |
+| R18 | Pass at 1280 × 551 only | All five checks true, 400 px, picture above, every control ≥ 44 px. Compiled CSS has the tablet rules under `(min-width:48rem)`, `not (min-width:80rem)`, `(orientation:landscape)`. Mobile and tablet unverified in a browser. |
+| **R19** | **FAIL** | Contact toggle hidden while open; tab and contact toggle do not intersect; basket message z-60 above the panel. **The panel paints over the open cart drawer** (screenshot): the drawer and the floating basket button render inside the sticky `<header>` (`z-40` stacking context), and the widget's `z-40` comes later in the DOM. On a phone the full-width sheet therefore also covers the basket button. |
+| R20 | Pass (see spec note) | No code file contains `transition-all`; icon test passes; registry unchanged; the only transition is `motion-safe:transition-colors`; no vendor or grocery words. Step 1's command also lists documentation files that mention the rule. |
+| R21, R22 | Pass (staging part pending) | Tests pass; existing cases change only by the status argument; manual-code files and tests unchanged. Guest checkout on dev shows "Promotion applied … VALALL automatically applied" (no order placed). |
+| R23 | Pass | Test passes; `/privacy#cookies` shows the R23 wording. |
+| **R24** | **FAIL** | `kms:check-generated` and `kms:assemble:internal` pass; the `kms/site-internal` build fails on `promotions-corner-widget.mdx`: `plan.md` uses a bare `<https://…>` autolink, which MDX cannot parse. |
+| R25 | Unverified | Staging only; needs the `staging` merge. |
+| R26 | Pass | CHANGELOG entry present. |
+| R27 | Pass locally | lint, typecheck, format, 558 test files, build and the iOS 15.4 check pass. CI not yet run. |
+
+**Other findings (no requirement covers them):**
+
+- At 1280 × 495 the desktop panel covers part of a product page's **Add to cart** button.
+- On a short window the panel shows mostly the picture, and the text needs scrolling.
+
+**Spec notes.** R12's grep and R20 step 1 also match spec prose that the generated runbook and the
+slice's own docs carry. The intent holds: no code file matches.
