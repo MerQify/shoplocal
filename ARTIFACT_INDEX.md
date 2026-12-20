@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-20T14:58:20.164Z` · commit `e87563ed` · `442` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-20T15:02:53.521Z` · commit `5e0887a9` · `442` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
