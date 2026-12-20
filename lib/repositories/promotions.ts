@@ -197,8 +197,9 @@ export async function getPromotionById(
  * Ordered by priority descending, then createdAt descending.
  *
  * `channel` (#1871) narrows to one marketing channel. The storefront passes `WEBSITE`, so a
- * promotion saved for WhatsApp, Facebook or Instagram never renders on the site. Checkout's
- * auto-apply deliberately omits it: a code promoted on another channel is still a real code.
+ * promotion saved for WhatsApp, Facebook or Instagram never renders on the site. Since #1876,
+ * checkout's auto-apply passes `WEBSITE` too. A code promoted on another channel is still a real
+ * code when the shopper types it: the manual-code path does not read promotions at all.
  */
 export async function listLivePromotions(
   prisma: ReturnType<typeof getPrisma>,
@@ -426,4 +427,26 @@ export async function deletePromotion(
     const message = err instanceof Error ? err.message : "Failed to delete promotion";
     return { ok: false, error: message };
   }
+}
+
+/**
+ * #1872 — the departments a basket touches: each product's department and that department's
+ * parent, this vendor's products only. Ranks the offers widget's department campaigns.
+ */
+export async function listBasketCategoryIds(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  productIds: string[],
+): Promise<Set<string>> {
+  if (productIds.length === 0) return new Set();
+  const products = await prisma.product.findMany({
+    where: { id: { in: productIds }, vendorId },
+    select: { categoryId: true, category: { select: { parentId: true } } },
+  });
+  const ids = new Set<string>();
+  for (const p of products) {
+    ids.add(p.categoryId);
+    if (p.category?.parentId) ids.add(p.category.parentId);
+  }
+  return ids;
 }

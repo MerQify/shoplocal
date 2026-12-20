@@ -1,4 +1,5 @@
 import { getPrisma } from "@/lib/db";
+import type { CustomerStatus } from "@/lib/promotion-eligibility";
 import {
   resolveAutoPromotionAtCheckout,
   type AutoAppliedPromotion,
@@ -11,8 +12,9 @@ import {
 export async function getAutoPromotionForCheckout(
   vendorId: string,
   cartProductIds: string[],
+  status: CustomerStatus,
 ): Promise<AutoAppliedPromotion | null> {
-  return resolveAutoPromotionAtCheckout(getPrisma(), vendorId, cartProductIds);
+  return resolveAutoPromotionAtCheckout(getPrisma(), vendorId, cartProductIds, status);
 }
 
 export type { AutoAppliedPromotion };

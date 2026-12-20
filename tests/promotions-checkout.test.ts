@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { resolveAutoPromotionAtCheckout } from "@/lib/promotions-checkout";
 import type { getPrisma } from "@/lib/db";
 import type { PromotionRow } from "@/lib/repositories/promotions";
+import type { CustomerStatus } from "@/lib/promotion-eligibility";
 
 type MockPrisma = ReturnType<typeof getPrisma>;
+
+// #1876 — the existing cases run as a known returning, non-loyalty customer.
+const RETURNING: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: false };
 
 function mockPromo(overrides: Partial<PromotionRow> = {}): PromotionRow {
   return {
@@ -43,7 +47,7 @@ function mockPromo(overrides: Partial<PromotionRow> = {}): PromotionRow {
 describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
   it("returns null when cart has no products", async () => {
     const prisma = {} as MockPrisma;
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", []);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", [], RETURNING);
     expect(result).toBeNull();
   });
 
@@ -62,7 +66,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING);
     expect(result).not.toBeNull();
     expect(result?.discountCode).toBe("SAVE10");
     expect(result?.headline).toBe("Summer Sale");
@@ -94,7 +98,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-juice"]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-juice"], RETURNING);
     expect(result?.discountCode).toBe("DRINKS5");
   });
 
@@ -124,7 +128,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-meat"]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-meat"], RETURNING);
     expect(result).toBeNull();
   });
 
@@ -154,7 +158,96 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-lamb"]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-lamb"], RETURNING);
     expect(result?.discountCode).toBe("LAMB20");
+  });
+});
+
+describe("resolveAutoPromotionAtCheckout eligibility (#1876, #1872 R21)", () => {
+  const UNKNOWN: CustomerStatus = { known: false };
+  const NEW: CustomerStatus = { known: true, hasCompletedOrder: false, loyaltyMember: false };
+  const LOYAL: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: true };
+
+  function prismaWith(promos: PromotionRow[]) {
+    const findMany = vi.fn().mockResolvedValue(promos);
+    const prisma = {
+      promotion: { findMany },
+      product: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { id: "p-1", categoryId: "cat-1", category: { id: "cat-1", parentId: null } },
+          ]),
+      },
+    } as unknown as MockPrisma;
+    return { prisma, findMany };
+  }
+
+  it("asks the repository for website promotions only", async () => {
+    const { prisma, findMany } = prismaWith([mockPromo()]);
+    await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING);
+    expect(findMany.mock.calls[0][0].where.channel).toBe("WEBSITE");
+  });
+
+  it("never auto-applies a WhatsApp promotion", async () => {
+    const { prisma } = prismaWith([mockPromo({ channel: "WHATSAPP" })]);
+    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING)).toBeNull();
+  });
+
+  it("does not auto-apply a new-customer promotion for an unknown visitor", async () => {
+    const { prisma } = prismaWith([mockPromo({ audienceSegment: "NEW_CUSTOMER" })]);
+    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], UNKNOWN)).toBeNull();
+  });
+
+  it("auto-applies a new-customer promotion for a known new customer", async () => {
+    const { prisma } = prismaWith([mockPromo({ audienceSegment: "NEW_CUSTOMER" })]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], NEW);
+    expect(result?.discountCode).toBe("SAVE10");
+  });
+
+  it("applies a returning-customer promotion only to a known returning customer", async () => {
+    const promo = mockPromo({ audienceSegment: "RETURNING_CUSTOMER" });
+    for (const [status, applies] of [
+      [RETURNING, true],
+      [NEW, false],
+      [UNKNOWN, false],
+    ] as const) {
+      const { prisma } = prismaWith([promo]);
+      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], status);
+      expect(result !== null).toBe(applies);
+    }
+  });
+
+  it("applies a loyalty-member promotion only to a known loyalty member", async () => {
+    const promo = mockPromo({ audienceSegment: "LOYALTY_MEMBER" });
+    for (const [status, applies] of [
+      [LOYAL, true],
+      [RETURNING, false],
+      [UNKNOWN, false],
+    ] as const) {
+      const { prisma } = prismaWith([promo]);
+      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], status);
+      expect(result !== null).toBe(applies);
+    }
+  });
+
+  it("skips an ineligible higher-priority promotion for an eligible lower-priority one", async () => {
+    const { prisma } = prismaWith([
+      mockPromo({ id: "high", priority: 9, audienceSegment: "NEW_CUSTOMER" }),
+      mockPromo({
+        id: "low",
+        priority: 1,
+        discountCode: {
+          id: "dc-9",
+          code: "EVERYONE",
+          kind: "PERCENTAGE",
+          value: 5,
+          minSubtotalPence: 0,
+        },
+      }),
+    ]);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], UNKNOWN);
+    expect(result?.promotionId).toBe("low");
+    expect(result?.discountCode).toBe("EVERYONE");
   });
 });

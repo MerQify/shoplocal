@@ -29,7 +29,12 @@ vi.mock("@/lib/auth-rbac", () => ({ getUserId: vi.fn() }));
 
 import PrivacyPage from "@/app/(storefront)/privacy/page";
 import { CART_COOKIE } from "@/lib/cart-identity";
-import { CONSENT_COOKIE, FILTERS_COLLAPSED_KEY, REFERRAL_COOKIE } from "@/lib/storage-keys";
+import {
+  CONSENT_COOKIE,
+  FILTERS_COLLAPSED_KEY,
+  PROMO_WIDGET_COOKIE,
+  REFERRAL_COOKIE,
+} from "@/lib/storage-keys";
 import { DELIVERY_POSTCODE_COOKIE } from "@/lib/delivery-cookie";
 import { FULFILMENT_METHOD_COOKIE } from "@/lib/fulfilment-cookie";
 
@@ -54,6 +59,11 @@ const EXPECTED_ITEMS: ReadonlyArray<readonly [string, string]> = [
   ["fulfilment-method", "Remembers whether you chose delivery or collection."],
   // #1173 — session storage, cleared when the tab closes.
   ["store_filters_collapsed", "Remembers whether you hid the filters, until you close the tab."],
+  // #1872 — a browser-session cookie, deleted when the browser closes.
+  [
+    "store_promo_widget",
+    "Remembers, for this browser session only, that the offers panel has opened and which offers you hid. It is deleted when you close your browser and holds no personal information.",
+  ],
   [
     "store_referral_code",
     "Remembers a referral code from a link you followed, so it can be applied at checkout. Optional: set only if you arrive through a referral link and choose Accept All.",
@@ -152,6 +162,7 @@ describe("privacy page — Cookies and Local Storage (#1064)", () => {
     expect(names).toContain(REFERRAL_COOKIE);
     expect(names).not.toContain("store_checkout_details");
     expect(names).toContain(FILTERS_COLLAPSED_KEY);
+    expect(names).toContain(PROMO_WIDGET_COOKIE);
   });
 
   it("R6/#1080 R24: carries no vendor name or grocery wording, not even inside a storage name", async () => {

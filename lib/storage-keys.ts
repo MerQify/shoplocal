@@ -28,6 +28,13 @@ export const CHECKOUT_DETAILS_KEY = "store_checkout_details";
  * shopper asked for, so it needs no consent; `/privacy` still lists it.
  */
 export const FILTERS_COLLAPSED_KEY = "store_filters_collapsed";
+/**
+ * #1872 — a browser-session cookie (no `Max-Age`/`Expires`): whether the offers widget has opened
+ * by itself this session, and which offers the shopper hid. No identifier, no personal data, read
+ * only in the browser, so it relies on PECR's strictly necessary exception (reasoning in
+ * `specs/2026-12-19-promotions-corner-widget/plan.md`). Parsed by `lib/promotion-widget-session.ts`.
+ */
+export const PROMO_WIDGET_COOKIE = "store_promo_widget";
 
 export const LEGACY_CART_COOKIE = "aheed_cart";
 export const LEGACY_CONSENT_COOKIE = "aheed_cookie_consent";

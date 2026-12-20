@@ -1,4 +1,5 @@
 import type { getPrisma } from "@/lib/db";
+import { isPromotionEligible, type CustomerStatus } from "@/lib/promotion-eligibility";
 import { listLivePromotions } from "@/lib/repositories/promotions";
 
 /**
@@ -19,19 +20,25 @@ export interface AutoAppliedPromotion {
  * 1. Store-wide promotions (categoryId === null && productId === null).
  * 2. Product-specific promotions (productId in cart).
  * 3. Department-scoped promotions (categoryId matches any cart line product's category or parent category).
+ *
+ * #1876 / #1872 — only Website Storefront promotions the customer qualifies for are considered:
+ * the same rule as the carousel and the offers widget (`lib/promotion-eligibility.ts`). An unknown
+ * visitor (a guest, or status unreadable) qualifies for "All customers" promotions only. A code the
+ * shopper types in is not affected: that path never calls this function.
  */
 export async function resolveAutoPromotionAtCheckout(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
   cartProductIds: string[],
+  status: CustomerStatus,
   now = new Date(),
 ): Promise<AutoAppliedPromotion | null> {
   if (cartProductIds.length === 0) return null;
 
   // 1. Get live promotions for this vendor
-  const livePromos = await listLivePromotions(prisma, vendorId, now, 10);
+  const livePromos = await listLivePromotions(prisma, vendorId, now, 10, "WEBSITE");
   const eligibleWithCodes = livePromos.filter(
-    (p) => p.discountCode && p.discountCode.code.trim() !== "",
+    (p) => p.discountCode && p.discountCode.code.trim() !== "" && isPromotionEligible(p, status),
   );
   if (eligibleWithCodes.length === 0) return null;
 

@@ -6,6 +6,19 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: corner offers widget, and customer type now counts (#1872, resolves #1876).**
+  Store-wide and discount-code promotions move from the home-page carousel into an **Offers** panel
+  in the bottom-right corner of the shop pages (a bottom sheet on phones). It opens by itself once
+  per browser session on a home, department or search page (never on a product or bundle page),
+  after the cookie banner is answered, without taking focus, and the basket and cart drawer always
+  stay on top of it; offers can be
+  swiped or stepped through, closed and hidden for the session. A promotion's **Audience Segment**
+  now decides who sees it in the carousel and the widget, and whether checkout fills in its code:
+  a guest or unrecognised visitor gets "All Customers" promotions only, and checkout auto-apply
+  uses Website Storefront promotions only. A code typed by the shopper is unchanged. A new
+  browser-session cookie, `store_promo_widget`, is listed on the privacy page.
+  Spec: `specs/2026-12-19-promotions-corner-widget/`.
+
 - **Feature: enlarge a promotion's picture (#1871).** Each home-page carousel slide with a picture
   has an **Enlarge picture** button. It opens the whole picture, uncropped, with the promotion's
   headline, text and button, in an accessible dialog, and the carousel stops while it is open. The

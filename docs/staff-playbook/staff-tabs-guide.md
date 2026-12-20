@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.30.0"
-updated: "2026-12-18"
+version: "2.31.1"
+updated: "2026-12-20"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -419,6 +419,40 @@ your headline and text as they are. **Generate Message and Banner Using AI** rew
 banner is marked **needs review** until you press **Approve banner**, or replace or remove it; then
 press **Save changes**, because nothing in this section is kept until you save. Both AI buttons are
 for store admins and count against the daily AI allowance.
+
+**Where a promotion appears on the homepage (#1872).** It depends only on what the promotion targets:
+
+- **The offers widget** (the "Offers" tab in the bottom-right corner of the shop pages) shows
+  store-wide promotions (no product, bundle or department chosen) and any department promotion that
+  has a discount code.
+- **The homepage carousel** shows product promotions, bundle promotions and department promotions
+  without a discount code.
+
+A promotion never appears in both. The widget shows at most four. Its tab appears on the home,
+department, search, product and bundle pages, and it opens by itself once per browser session on
+the first home, department or search page a shopper visits (never on a product or bundle page, so it
+never covers the Add to cart button). A shopper can hide an
+offer for the rest of their session; it comes back if you change its headline, description, picture,
+badge, button text, link or the code's offer. Changing only its priority, dates or the active switch
+does not bring it back.
+
+**What Audience Segment does (#1876).** It decides who sees the promotion, in the carousel and in the
+widget alike:
+
+- **All Customers:** everyone, including guests.
+- **New Customers Only:** a signed-in customer with no order at this store yet (an unpaid or cancelled
+  order does not count).
+- **Returning Customers:** a signed-in customer with at least one order here.
+- **Loyalty Club Members:** a signed-in customer with a rewards account here, while rewards are switched
+  on.
+
+A guest, or anyone the shop cannot recognise, sees **All Customers** promotions only. They are never
+treated as a new customer, so a new-customer offer needs them to sign in.
+
+**Codes applied automatically at checkout.** Checkout fills in a promotion's discount code by itself
+only for a **Website Storefront** promotion the customer qualifies for under the rules above. A code
+the shopper types in, or one from a referral link, works exactly as before, whatever the
+promotion's channel or customer type.
 
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.
