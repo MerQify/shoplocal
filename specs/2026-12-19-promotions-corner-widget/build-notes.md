@@ -160,3 +160,152 @@ Spec commit `64eb2648`. Base `origin/staging` at `b9ae0e81` (includes `#1871`). 
 - **Main checkout drift.** The main checkout `E:\GitRepositories\shoplocal` is on `main` with uncommitted changes, parked by the owner. Its `package.json`/`schema.prisma` differ from staging, which is why this worktree has its own `npm ci` rather than a `node_modules` junction.
 - **Deferred, filed:** the cookie banner's one-line summary does not mention `store_promo_widget` (#1884, Backlog, P10).
 - **The branch is not pushed yet.** The pre-push Gate 4 hook needs the CHANGELOG, which lands in the build-notes commit.
+
+## Flash Deals amendment (20 Dec 2026, after the staging merge)
+
+Built on `feature/1872-flash-deals-tab`, branched from `origin/staging` at `ae5a5ae9` (after PR
+#1885 squash-merged the first version, and PR #1886 the staging record), in the same worktree.
+Spec amendment `3d63cd80` (plan v1.2.0), build `ff6ab97e`. No migration.
+
+### What changed and why
+
+The owner asked for a vertical **Flash Deals** tab in the middle of the right edge, with a
+slide-out panel, slim scrollbar and subtle motion. Then, so the "Flash" label is truthful under UK
+consumer law, only genuine flash deals go in the panel and everything else goes to the carousel.
+Then, from their follow-up questions: deals in their final 72 hours join the panel as
+**Ending soon**, and new deals get a carousel **New** badge (no separate tab).
+
+- **`lib/promotion-placement.ts` (R1, R29, R30):**
+  - `flashDealIssue` checks the rules in order: no code → no dates → code outlives deal → code
+    starts late → longer than 72 h. Putting "too-long" last means a long deal that passes the
+    code rules is exactly the one that can be "ending-soon".
+  - `dealKind(p, now)` and `promotionPlacement(p, now)`.
+  - `placementSummary` builds the staff line. `ukDateTime` formats `Europe/London` time through
+    `Intl` `formatToParts`, so the output does not depend on the server's time zone or on ICU
+    punctuation.
+  - `isNewPromotion`.
+- **`lib/repositories/promotions.ts`:** `discountCode` now selects `startsAt`, `endsAt`, `isActive`
+  and `remainingRedemptions` (the select and the `PromotionRow` type). This is additive, so
+  checkout and the staff pages are unaffected.
+- **`lib/landing-promotion-cache.ts` (R7):** the cache name changes from `-v1` to `-v2` and nothing
+  else. The reviver already restores `startsAt`/`endsAt` at any depth (JSON.parse calls the
+  reviver for nested keys too). A test proves this for `discountCode`.
+- **Request time instead of fixed placement:** `selectCarouselPromotions(rows, status, now)` and
+  `rankWidgetPromotions(..., now)`. The landing page passes `now`, so cached rows are still placed
+  at the request time and a long deal leaves the carousel the moment its final 72 h begin.
+- **Endpoint (R8):**
+  - `getWidgetPromotionsForVisitor` drops rows whose code cannot be redeemed now
+    (`isDealCodeUsable`: inactive, not started, ended or used up) before ranking.
+  - `WidgetPromotion` gains `kind` and `endsLabel` ("Ends Tue 22 Dec, 11:59 pm").
+  - "offer" becomes "deal" in `addMoreLabel`.
+- **`components/promotions/PromotionWidget.tsx` (R15-R20, R28):**
+  - One fixed strip (`right-0 top-1/2 -translate-y-1/2`) holds the tab and then the panel.
+  - **Closed:** the strip is translated by `calc(100% - 2rem)` (phones) or
+    `calc(100% - 2.75rem)` (768 px and up), so only the tab shows. The panel is `invisible`, and
+    its `transition-[visibility]` keeps it visible until the slide-out finishes.
+  - **The tab:** a `<button>` with `aria-expanded`/`aria-controls`, and a vertical text span
+    (`[writing-mode:vertical-rl]`). Its chevron flips direction. On phones it is 32 px wide, with
+    a 12 px transparent `::before` hit area to its left (44 px in all).
+  - **The panel's height** is capped in script from the header's measured bottom and a 96 px
+    basket-button clearance, re-measured on resize and scroll.
+  - **Inside the panel:** the content scrolls inside `.thin-scrollbar`, and a deal change re-keys
+    the content so `motion-safe:animate-[deal-fade_200ms_ease-out]` plays. Ending soon deals get a
+    badge, and every deal shows its end time (clock icon). There is no countdown.
+- **`app/globals.css`:** `.thin-scrollbar` (6 px, `--color-primary-muted` thumb) and
+  `@keyframes deal-fade`.
+- **Carousel (R30):** `app/(landing)/page.tsx` computes `newPromotionIds` at request time.
+  `PromotionHero` takes `newPromotionIds` (default `[]`) and renders a white "New" pill before
+  the staff badge.
+- **Staff list (R29):** each promotion on `/staff/promotions` gets a "Shows as: ..." line. The
+  page's auth and refusal branch are untouched.
+- **Copy:**
+  - privacy wording now says "Flash Deals panel" and "deals" (test updated to match);
+  - comments in route, eligibility, routes, session, checkout, repository and storage-keys say
+    "Flash Deals panel";
+  - the endpoint's error log reads "Flash Deals could not be read".
+- **Docs:**
+  - staff guide 2.32.0: the placement explanation, a "Shows as" table, and a new sub-section
+    **Flash Deals and UK consumer law** at the end of Promotions;
+  - shopper guide 1.15.0;
+  - design system 1.29.0: the layer table becomes "Floating surfaces", plus a paragraph on the
+    tab and panel;
+  - CHANGELOG has a new entry.
+- **Tests:**
+  - `promotion-placement` rewritten: R1 cases, the ending-soon window, the reasons map,
+    `placementSummary`, `isNewPromotion`;
+  - eligibility rank and carousel cases use a new `flashRow` fixture and `FIXTURE_NOW`;
+  - widget route: fake `Date` pinned to `FIXTURE_NOW`; new cases for `kind`/`endsLabel`, the
+    unusable codes, ending soon, and GMT/BST labels;
+  - landing cache: a nested-date case;
+  - new `promotion-hero-new-badge.test.tsx`;
+  - fingerprint fixture gains the code fields.
+
+### Decisions taken during the build
+
+- **`tests/promotions-checkout.test.ts` changes only its `mockPromo` helper:** it fills in the
+  code's validity fields (`CODE_VALIDITY`) and leaves every case untouched. That keeps R21's
+  "existing cases change only by..." true, since auto-apply never reads those fields.
+- **The tab stays rendered while open and closes the panel** (R15), instead of hiding as in the
+  first version, so it works as a disclosure button.
+- **`invisible` instead of `inert` for the closed panel:** `inert` needs Safari 15.5 and the
+  floor is 15.4. Recorded in `specs/design-system.md`.
+- **The header is measured in script** (`document.querySelector("header")`), because its height
+  varies by vendor banner and breakpoint, so no CSS constant clears it reliably.
+- **`kind` falls back to `"flash"` in `toWidgetPromotion`.** It is only called for rows the
+  ranking placed in the panel, so the fallback is never taken.
+
+### Deviations from the spec
+
+- **R20 step 4 reads the wrong element, and Tailwind 4 names more properties than the step
+  expects:**
+  - The element that slides is the fixed strip, the dialog's parent. The dialog itself
+    transitions only `visibility`. Read `transitionProperty` on
+    `dialog.parentElement` and on the tab.
+  - Tailwind 4's translate utilities set the CSS `translate` property, not `transform`. So
+    `motion-safe:transition-transform` reads as `transform, translate, scale, rotate`.
+  - Both are compositor-only and move no layout, which is what the row is for.
+- **R18 "tablet landscape" keeps the old picture-beside layout** (`md:max-xl:landscape:`), as
+  the table says.
+
+### Known-shaky areas
+
+- **Nothing in the new design has been seen in a browser.** These need a real-browser pass:
+  - the slide, the closed position at both tab widths, and the 32 px tab's extended hit area;
+  - the vertical text in Safari;
+  - the measured height cap against a real header;
+  - the R18 console checks at the five viewports.
+
+  This Chrome's viewport is fixed at 1280x551, so the phone and tablet sizes still need a device
+  or device mode.
+- **`scroll` re-measuring** runs `getBoundingClientRect` on every scroll event (passive) while
+  the widget renders. It is cheap, but watch for jank on low-end phones.
+- **The New badge's contrast** (white pill, primary text) on SriMart's carousel tones: check it.
+- **Ending soon at the boundary:** a long deal crosses into the panel at `endsAt - 72 h` on the
+  next request. The cached carousel rows are re-placed per request, but the panel's fetch happens
+  only on page navigation, so an open page does not move a deal until the next navigation.
+  That is expected.
+- **The staff list's "moves to Flash Deals as Ending soon on ..."** is computed at page render, in
+  UK time.
+- **Test data for validation** needs past start dates for E and G. If the staff form refuses
+  them, a guarded staging script must set them (`validation.md`, "Test data").
+- **The staff guide's sanity-check "Last run" line** still describes the first version (PR
+  #1885). Update it after this ships.
+- **Full suite:** one unrelated timing flake (`email-allowlist-client-setup`, 7.7 s) failed under
+  load. It passed alone in 1.7 s. With it, 559/560 files and 7900/7902 tests passed (1 skipped).
+
+### Fix after validation run 3 (20 Dec 2026)
+
+Both fixes are on the spec as amended in `19a8583e`:
+
+- **R15, focus on opening.** The panel's `motion-safe:transition-[visibility] duration-300` also
+  applied on opening. The heading was still `visibility: hidden` when the focus effect ran, so
+  `focus()` failed and focus stayed on the tab. The visibility transition now applies only in the
+  closed state's classes: opening is visible at once, and closing still waits for the slide-out
+  before hiding. This was a root-cause fix in `PromotionWidget.tsx`; no validation row changed.
+- **R19, the contact menu.**
+  - `FloatingContact` sets `data-contact-open` on `<html>` while its menu is open (an effect with
+    cleanup), and the widget's strip hides on `[html[data-contact-open]_&]:hidden`.
+  - The two can't be open together the other way round, because the contact control is already
+    hidden while the panel is open.
+  - New test: `tests/floating-contact-open-attribute.test.tsx`.
+  - Design system 1.29.1; CHANGELOG line added.

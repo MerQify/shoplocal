@@ -54,6 +54,11 @@ export interface PromotionRow {
     kind: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
     value: number;
     minSubtotalPence: number;
+    /** #1872 — the Flash Deal test (`lib/promotion-placement.ts`) and "can it be had now". */
+    startsAt: Date;
+    endsAt: Date | null;
+    isActive: boolean;
+    remainingRedemptions: number | null;
   } | null;
   product?: {
     id: string;
@@ -122,6 +127,10 @@ const PROMOTION_SELECT = {
       kind: true,
       value: true,
       minSubtotalPence: true,
+      startsAt: true,
+      endsAt: true,
+      isActive: true,
+      remainingRedemptions: true,
     },
   },
   product: {
@@ -431,7 +440,7 @@ export async function deletePromotion(
 
 /**
  * #1872 — the departments a basket touches: each product's department and that department's
- * parent, this vendor's products only. Ranks the offers widget's department campaigns.
+ * parent, this vendor's products only. Ranks the Flash Deals panel's department campaigns.
  */
 export async function listBasketCategoryIds(
   prisma: ReturnType<typeof getPrisma>,

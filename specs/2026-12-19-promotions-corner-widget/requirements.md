@@ -1,24 +1,51 @@
 # Promotions corner widget with audience-aware eligibility (requirements / acceptance criteria)
 
 Closes `#1872` and resolves `#1876`, slice B of the owner-approved promotions UX work. Slice A,
-`#1871`, is the base. Store-wide and discount-code promotions move from the landing carousel into
-an auto-expanding corner widget. One fail-closed customer-type rule governs the carousel, the
+`#1871`, is the base. Genuine Flash Deals (R1: a discount code, and fixed dates no more than 72 hours
+apart) move from the landing carousel into an auto-expanding Flash Deals panel on the right edge;
+every other promotion stays in the carousel. One fail-closed customer-type rule governs the carousel, the
 widget and checkout auto-apply. Rationale, the cookie-rule basis and exclusions are in `plan.md`.
 Paths are relative to the repository root. "Widget promotion" and "carousel promotion" mean the
 result of R1.
 
 ## Placement and eligibility
 
-R1. `lib/promotion-placement.ts` exports `promotionPlacement(p)`, returning `"widget"` exactly
-    when `p.productId === null && p.bundleId === null && (p.categoryId === null ||
-    p.discountCodeId !== null)`, and `"carousel"` otherwise.
-    `tests/promotion-placement.test.ts` asserts all 7 combinations:
-    - store-wide with no code: widget
-    - store-wide with a code: widget
-    - category with a code: widget
-    - category with no code: carousel
-    - product (with or without a code): carousel
-    - bundle: carousel
+R1. **Only a genuine Flash Deal goes in the panel.** (Amended 20 Dec 2026, owner decision: the
+    panel is titled "Flash Deals". So it shows only promotions whose time limit is real, as UK
+    consumer law requires; every other promotion goes to the carousel. The legal basis is in
+    `plan.md`.)
+
+    `lib/promotion-placement.ts` exports `FLASH_DEAL_MAX_HOURS = 72` and
+    `flashDealIssue(p)`. It returns `null` when the promotion qualifies, and otherwise the first
+    unmet rule, in this order:
+    1. `"no-code"`: `p.discountCodeId` is null, or the joined `discountCode` is missing. A Flash
+       Deal must carry a real saving.
+    2. `"no-dates"`: `p.startsAt` or `p.endsAt` is null.
+    3. `"code-outlives-deal"`: the code has no `endsAt`, or its `endsAt` is later than `p.endsAt`.
+       Otherwise the saving would still be available after the stated end.
+    4. `"code-starts-late"`: the code's `startsAt` is later than `p.startsAt`. Otherwise the deal
+       could not be used when it is shown.
+    5. `"too-long"`: `p.endsAt − p.startsAt` is more than `FLASH_DEAL_MAX_HOURS` hours.
+
+    It also exports `dealKind(p, now)` (amended 20 Dec 2026, owner decision: deals in their final
+    days join the panel as **Ending soon**). It returns:
+    - `"flash"` when `flashDealIssue(p) === null`;
+    - `"ending-soon"` when `flashDealIssue(p) === "too-long"` and `now` is at or after
+      `p.endsAt − FLASH_DEAL_MAX_HOURS` hours and before `p.endsAt`. That is a deal in its final
+      72 hours that passes every other rule, so its stated end is real;
+    - `null` otherwise.
+
+    `promotionPlacement(p, now)` returns `"widget"` exactly when `dealKind(p, now) !== null`, and
+    `"carousel"` otherwise. The promotion's target (store-wide, department, product or bundle)
+    plays no part. `tests/promotion-placement.test.ts` asserts:
+    - each issue on its own;
+    - the order when several apply;
+    - exactly 72 hours qualifies as flash, and 72 hours plus 1 ms does not;
+    - a code ending exactly at `p.endsAt` qualifies;
+    - one qualifying fixture per target (store-wide, department, product, bundle);
+    - for a 7-day deal with a valid code: carousel until 72 hours before its end, `"ending-soon"`
+      from exactly that instant, carousel again once it has ended;
+    - a long deal whose code outlives it is never `"ending-soon"`.
 
 R2. `lib/promotion-eligibility.ts` exports the type
     `CustomerStatus = { known: false } | { known: true; hasCompletedOrder: boolean; loyaltyMember: boolean }`
@@ -52,7 +79,7 @@ R4. `lib/customer-status-service.ts` exports `resolveCustomerStatus(vendorId, us
     `tests/customer-status-service.test.ts` covers all three cases, including that no query runs
     for a guest.
 
-R5. `lib/promotion-eligibility.ts` also exports `rankWidgetPromotions(rows, status, basket, limit = 4)`.
+R5. `lib/promotion-eligibility.ts` also exports `rankWidgetPromotions(rows, status, basket, now, limit = 4)`.
     `basket` is `{ categoryIds: ReadonlySet<string>; subtotalPence: number }`. The function:
     1. keeps only rows with placement `"widget"` that are `isPromotionEligible`;
     2. sorts by four keys:
@@ -78,17 +105,26 @@ R6. `lib/promotion-fingerprint.ts` exports `promotionFingerprint(p)`, which retu
 
 ## Carousel
 
-R7. `lib/promotion-eligibility.ts` exports `selectCarouselPromotions(rows, status)`. It returns,
+R7. `lib/promotion-eligibility.ts` exports `selectCarouselPromotions(rows, status, now)`.
+    (Amended 20 Dec 2026: the cached rows now carry the code's dates, so the cache key's version
+    goes from `-v1` to `-v2`. That makes old cached rows, which lack those dates, unreachable.) It returns,
     in the input order, the rows for which
-    `promotionPlacement(row) === "carousel" && isPromotionEligible(row, status)`.
+    `promotionPlacement(row, now) === "carousel" && isPromotionEligible(row, status)`. `now` is the
+    request time, so a deal leaves the carousel the moment its final 72 hours begin, even when
+    the rows came from the landing cache.
 
     `app/(landing)/page.tsx` passes `PromotionHero` the result of
-    `selectCarouselPromotions(livePromotions, status)`. `status` comes from
+    `selectCarouselPromotions(livePromotions, status, now)`. `status` comes from
     `resolveCustomerStatus(vendorId, session?.user?.id ?? null)`, using `getStorefrontSession()`.
 
-    `lib/landing-promotion-cache.ts` and `lib/promotions-service.ts` are unchanged:
-    `git diff origin/staging -- lib/landing-promotion-cache.ts lib/promotions-service.ts` prints
-    nothing.
+    `lib/promotions-service.ts` is unchanged. The only change to `lib/landing-promotion-cache.ts`
+    is the cache name, `aheed-landing-promotions-v1` → `-v2`.
+
+    `lib/repositories/promotions.ts` adds the code's `startsAt`, `endsAt`, `isActive` and
+    `remainingRedemptions` to the selected `discountCode` fields and the `PromotionRow` type. The
+    cache's date reviver already restores `startsAt` and `endsAt` by field name at any depth;
+    `tests/landing-promotion-cache.test.ts` (new or extended) asserts that a nested
+    `discountCode.endsAt` comes back as a `Date`.
 
     `tests/promotion-eligibility.test.ts` asserts on mixed fixtures that:
     - no widget-placed or ineligible row is returned;
@@ -106,20 +142,26 @@ R8. `GET /api/promotions/widget` (`app/api/promotions/widget/route.ts`) responds
     - the visitor's cart via `getCartIdentity()` and `getCartRepository().getSummary()`. Basket
       `categoryIds` holds each line product's category and that category's parent.
 
-    These are passed through `rankWidgetPromotions`. Each `WidgetPromotion` has exactly these
-    fields:
+    These are passed through `rankWidgetPromotions`. Before ranking, the endpoint drops any Flash
+    Deal whose code cannot be used right now: it is inactive, its `startsAt` is in the future, its
+    `endsAt` has passed, or `remainingRedemptions` is `0`. A deal that cannot be had must not be
+    advertised. Each `WidgetPromotion` has exactly these fields:
     - `id`, `headline`, `subtitle`, `badgeText`;
     - `ctaLabel` and `href`, from `lib/promotion-cta.ts` `promotionLabel` and `promotionHref`;
     - `imageUrl`: `CDN_BASE_URL` + key, or `null`;
     - `altText`;
     - `addMoreLabel` (R9);
+    - `kind`: `"flash"` or `"ending-soon"`, from `dealKind` (R1);
+    - `endsLabel`: `"Ends "` followed by the promotion's `endsAt` in the `Europe/London` time zone,
+      formatted as weekday, day, month and 12-hour time (for example `"Ends Sun 22 Dec, 11:59 pm"`).
+      `tests/promotion-widget-route.test.ts` covers a GMT and a BST instant;
     - `fingerprint` (R6).
 
     With no tenant, or on any thrown error, it responds `200` `{ "promotions": [] }` and logs the
     error. It performs no database write. `tests/promotion-widget-route.test.ts` covers the
     success shape, the empty cases, the header and the at-most-4 limit.
 
-R9. `addMoreLabel` is `"Add £X more to use this offer"`, with `X` formatted by `formatPrice`, when
+R9. `addMoreLabel` is `"Add £X more to use this deal"`, with `X` formatted by `formatPrice`, when
     the promotion's discount code has `minSubtotalPence > basket.subtotalPence`. `X` is
     `minSubtotalPence − subtotalPence`, and `subtotalPence` is `CartSummary.subtotalPence`, the
     pre-discount subtotal. Otherwise `addMoreLabel` is `null`. Unit tests cover below, equal to and
@@ -198,13 +240,22 @@ R14. **Automatic expansion.** The widget expands by itself, showing the first no
 
      The automatic expansion does not move keyboard focus.
 
-R15. **Close and reopen.**
-     - The expanded panel has a close button labelled "Close offers", and Esc closes it while
-       focus is inside it. Closing collapses it to the folded-corner tab.
-     - The tab is a `<button>` named `"Show offers"`, followed by the count of non-hidden
-       promotions (for example `"Show offers (3)"`), which expands the panel.
-     - Opening from the tab moves focus to the panel's heading. Closing while focus is inside
-       returns focus to the tab.
+R15. **The Flash Deals tab, close and reopen.** (Amended 20 Dec 2026, owner's design decision:
+     the corner tab becomes a vertical **Flash Deals** tab on the right edge.)
+     - The tab is a `<button>` fixed to the right edge of the viewport, its vertical centre at 50%
+       of the viewport height, and it stays there while the page scrolls. Its visible text is
+       "Flash Deals", set vertically (`writing-mode: vertical-rl`, reading top to bottom), with
+       the count of non-hidden promotions and a chevron icon above the text. The chevron points
+       left (`chevron-left`) while the panel is closed and right (`chevron-right`) while it is
+       open. The chevron and count are `aria-hidden`.
+     - The tab's accessible name is `"Flash deals (N)"`, where N is the count of non-hidden
+       promotions. It carries `aria-expanded` (`"true"` while open) and `aria-controls` naming
+       the panel.
+     - The tab stays attached to the panel's left edge and moves with it. Activating it while
+       closed opens the panel and moves focus to the panel's heading; activating it while open
+       closes the panel and keeps focus on the tab.
+     - The panel also has a close button labelled "Close flash deals", and Esc closes it while
+       focus is inside it. Closing while focus is inside the panel returns focus to the tab.
      - Reopening shows the promotion that was showing when it closed, unless that promotion has
        since been hidden.
 
@@ -214,12 +265,14 @@ R16. The expanded panel:
      - is an element with `role="dialog"`, `aria-modal="false"` and `aria-labelledby` naming its
        visible heading (the promotion headline);
      - does **not** trap focus;
-     - shows a single promotion: picture, if any, with `object-contain` in its own area and no
-       text over it; headline; subtitle; badge; `addMoreLabel` when non-null; one CTA link to
-       `href` labelled `ctaLabel`; "Hide this offer";
-     - shows a position indicator reading `"Offer N of M"` in an element with
+     - shows the label "Flash Deals" above a single promotion: picture, if any, with
+       `object-contain` in its own area and no text over it; headline; subtitle; badge;
+       `addMoreLabel` when non-null; `endsLabel`; one CTA link to `href` labelled `ctaLabel`;
+       "Hide this deal". A deal of kind `"ending-soon"` also shows an "Ending soon" badge before
+       any staff badge. There is no countdown timer;
+     - shows a position indicator reading `"Deal N of M"` in an element with
        `aria-live="polite"`;
-     - has previous and next buttons named "Previous offer" and "Next offer". Previous is
+     - has previous and next buttons named "Previous deal" and "Next deal". Previous is
        disabled on the first promotion and next on the last.
 
      When `M` is 1, the indicator and both buttons are not rendered.
@@ -233,20 +286,28 @@ R17. `lib/swipe.ts` exports `classifySwipe(dx, dy)`:
      vertical one never does. `tests/swipe.test.ts` covers the thresholds and a diagonal that is
      more vertical than horizontal.
 
-R18. **Layouts.** Each layout is selected only by these media conditions:
+R18. **Layouts.** (Amended 20 Dec 2026: a right-edge slide-out panel on every device.) On every
+     device the panel is anchored to the right edge of the viewport, with rounded left corners
+     (`rounded-l-2xl`). It slides in from the right when it opens and back out when it closes
+     (R20). Its content scrolls inside it when it is taller than the space allows. Each layout is
+     selected only by these media conditions:
 
-     | Layout | Condition | Expanded panel |
-     | --- | --- | --- |
-     | Mobile | width < 768 px | Full-width bottom sheet. Height at most 60% of the viewport. Bottom padding includes `env(safe-area-inset-bottom)`. |
-     | Tablet portrait | 768 ≤ width < 1280 px, orientation portrait | Bottom-right panel, 400 px wide. Picture above text. |
-     | Tablet landscape | 768 ≤ width < 1280 px, orientation landscape | Bottom-right panel, 560 px wide. Picture beside text. Height at most 80% of the viewport. |
-     | Desktop | width ≥ 1280 px | Bottom-right panel, 400 px wide. Picture above text. |
+     | Layout | Condition | Tab | Expanded panel |
+     | --- | --- | --- | --- |
+     | Mobile | width < 768 px | Visibly 32 px wide; hit area at least 44 px wide | `min(88vw − 32px, 360px)` wide. Picture above text. |
+     | Tablet portrait | 768 ≤ width < 1280 px, orientation portrait | 44 px wide | 400 px wide. Picture above text. |
+     | Tablet landscape | 768 ≤ width < 1280 px, orientation landscape | 44 px wide | 560 px wide. Picture beside text. |
+     | Desktop | width ≥ 1280 px | 44 px wide | 400 px wide. Picture above text. |
 
-     At 375 × 667, 768 × 1024, 1024 × 768, 1280 × 800 and 1440 × 900, the expanded panel and the
-     tab lie wholly inside the viewport, and the page has no horizontal scroll
-     (`document.documentElement.scrollWidth <= innerWidth`). The panel's top edge is below the
-     header's bottom edge, so it never covers navigation. Every control in the widget is at least
-     44 × 44 CSS px.
+     At 375 × 667, 768 × 1024, 1024 × 768, 1280 × 800 and 1440 × 900:
+     - the tab and the expanded panel lie wholly inside the viewport, and the page has no
+       horizontal scroll (`document.documentElement.scrollWidth <= innerWidth`);
+     - the panel's top edge is at least 8 px below the header's bottom edge, so it never covers
+       navigation. Its bottom edge is at least 8 px above the floating basket button's top edge
+       whenever that button shows;
+     - the collapsed tab's vertical centre is within 2 px of half the viewport height, before and
+       after scrolling the page by 1000 px;
+     - every control in the widget has a hit area of at least 44 × 44 CSS px.
 
 R19. **Coexistence.**
      - The widget's outermost element uses `z-30`. (Amended 20 Dec 2026 from `z-40`: the cart
@@ -257,12 +318,24 @@ R19. **Coexistence.**
        point hit-tests to the basket button, not the sheet.
      - While the panel is expanded, `FloatingContact`'s toggle is not visible. Below 768 px,
        `RewardsLauncher`'s control is not visible either. Both reappear on collapse.
-     - With the panel collapsed, the tab's bounding box does not intersect `FloatingContact`'s
-       toggle at any R18 viewport.
+     - With the panel collapsed, the tab's bounding box does not intersect any of these at any
+       R18 viewport: `FloatingContact`'s toggle, the floating basket button, `RewardsLauncher`'s
+       control or the cookie banner. On phones the tab covers a strip of page content at the right
+       edge; the owner accepted that on 20 Dec 2026.
+     - While `FloatingContact`'s menu is open, the Flash Deals tab is not visible. It reappears when
+       the menu closes. (Owner decision, 20 Dec 2026, validation run 3: the open menu's buttons
+       covered the tab's left edge.) `FloatingContact` sets `data-contact-open` on `<html>` while
+       its menu is open, and the widget hides on that attribute, mirroring `data-offers-open`.
 
 R20. **Motion, icons, copy.**
      - No file added or changed by this slice contains `transition-all`. Every widget transition
        or animation class carries `motion-safe:`, so reduced motion shows none.
+     - With motion allowed:
+       - the panel and the attached tab slide on `transform` only, in 250–350 ms with an ease-out
+         curve;
+       - changing deal fades the content in over at most 200 ms;
+       - hovering the collapsed tab moves it at most 4 px to the left;
+       - nothing loops or plays by itself, apart from the session's one automatic opening (R14).
      - Icons come only through `<Icon name="…" />`, so `tests/icon-imports.test.ts` passes. Any
        new registry key is followed by `npm run icons:build`, and the generated file is
        committed.
@@ -310,8 +383,8 @@ R22. **The manual-code path is unchanged.**
 
 R23. `app/(storefront)/privacy/page.tsx` lists `store_promo_widget` in the "Cookies and Local
      Storage" section, rendered from `PROMO_WIDGET_COOKIE`. The description states:
-     - it remembers, for the browser session only, that the offers panel has opened and which
-       offers the visitor hid;
+     - it remembers, for the browser session only, that the Flash Deals panel has opened and
+       which deals the visitor hid;
      - it is deleted when the browser closes;
      - it holds no personal information.
 
@@ -326,10 +399,27 @@ R24. **Docs.** Each changed doc gets its `updated:` and `version:` front-matter 
          "All customers" promotions;
        - that checkout applies a promotion's code automatically only for Website Storefront
          promotions the customer qualifies for.
-     - `docs/shopper-help/shopping-guide.md` says how to open, browse, close and hide offers in the
-       widget.
-     - `specs/design-system.md` records the bottom floating-surface layer order (R19) and that the
-       widget is a non-modal surface that does not trap focus.
+     - The staff guide's Promotions section has a sub-section **"Flash Deals and UK consumer
+       law"**, written for staff who create promotions. It:
+       - says what makes a promotion a Flash Deal (R1), when a longer deal joins the panel as
+         **Ending soon**, what the carousel's **New** badge means (R30), and how to read the
+         placement line (R29);
+       - sets out the legal basis in plain words, with links to the DMCC Act 2024 Schedule 20
+         paragraph 7, the CMA's CMA207 guidance and its urgency-claims guidance;
+       - lists what staff must not do:
+         - extend a live Flash Deal or Ending soon deal;
+         - re-run the same deal, or a substantially similar one, straight after it ends;
+         - reissue a code to keep a "limited" offer going;
+         - put "flash" or "ends soon" wording in a carousel promotion's text;
+         - quote a "was" price that was not genuinely charged;
+       - says this is guidance, not legal advice, and to ask before running anything unusual.
+     - `docs/shopper-help/shopping-guide.md` says how to open, browse, close and hide deals in the
+       Flash Deals panel.
+     - `specs/design-system.md` records:
+       - the floating-surface layer order (R19);
+       - that the widget is a non-modal surface that does not trap focus;
+       - the right-edge tab and slide-out panel (R15, R18);
+       - the thin-scrollbar class (R28), for the Flash Deals panel only.
 
 R25. Staging regression is recorded in `validation.md` with expected and actual totals. It runs on
      `aheed-staging.merqify.com` with test-card payments, for:
@@ -350,3 +440,46 @@ R26. `CHANGELOG.md` updated (Gate 4).
 R27. `lint`, `typecheck`, `test` (run as `npx vitest run --maxWorkers=4`) and `format:check` all
      remain green after this slice. `npm run build` also succeeds, including its `postbuild`
      iOS 15.4 syntax check.
+
+R28. **Slim scrollbar, panel only.** `app/globals.css` defines a `.thin-scrollbar` class with:
+     - `scrollbar-width: thin`;
+     - a `scrollbar-color` built from design tokens: a muted thumb on a transparent track;
+     - `::-webkit-scrollbar` rules at most 6 px wide, with a rounded thumb.
+
+     The panel's scrolling element carries it. `git grep -n "thin-scrollbar" -- app components lib`
+     lists only `app/globals.css` and `components/promotions/PromotionWidget.tsx`.
+
+R29. **Staff see where each promotion goes, and why.** On `/staff/promotions`, each promotion in
+     the list shows a placement line:
+     - "Flash Deal" when `dealKind` is `"flash"`;
+     - "Flash Deals panel · Ending soon" when `dealKind` is `"ending-soon"`;
+     - otherwise "Carousel", followed by the plain-words reason for its issue:
+       - `no-code`: "no discount code";
+       - `no-dates`: "no start and end date";
+       - `code-outlives-deal`: "its code stays valid after the deal ends";
+       - `code-starts-late`: "its code starts after the deal";
+       - `too-long`: "runs longer than 72 hours". When the deal has not yet ended, this is
+         followed by "; moves to Flash Deals as Ending soon on <date and time>", which is
+         `p.endsAt − 72 hours` in UK time.
+
+     The reasons come from one map in `lib/promotion-placement.ts`, which a test checks covers
+     every issue. The page stays a server component, and its `requireVendorRole` call and
+     refusal branch are unchanged.
+
+R30. **New deals get a "New" badge in the carousel.** (Owner decision, 20 Dec 2026.)
+     `lib/promotion-placement.ts` exports `NEW_DEAL_DAYS = 3` and `isNewPromotion(p, now)`. It is
+     true when the promotion's start, or its `createdAt` when `startsAt` is null, is at or before
+     `now` and less than 3 days before it.
+
+     `app/(landing)/page.tsx` computes, at request time, the ids of the carousel promotions for
+     which it is true, and passes them to `PromotionHero`. `PromotionHero` shows a "New" badge on
+     those slides, beside any staff badge, styled with design tokens. It does not compute dates
+     itself, so server and client render the same.
+
+     Tests assert:
+     - in `tests/promotion-placement.test.ts`, the 3-day boundary, a future start, and the
+       `createdAt` fallback;
+     - in a `PromotionHero` test, that the badge renders only for the ids passed.
+
+     "New" is a factual claim and makes no time-limit claim, so it never appears in the Flash
+     Deals panel.

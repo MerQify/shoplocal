@@ -12,6 +12,7 @@ import { getLivePromotionsForStorefront } from "@/lib/promotions-service";
 import { getStorefrontSession } from "@/lib/storefront-session";
 import { resolveCustomerStatus } from "@/lib/customer-status-service";
 import { selectCarouselPromotions, UNKNOWN_CUSTOMER } from "@/lib/promotion-eligibility";
+import { isNewPromotion } from "@/lib/promotion-placement";
 import {
   CustomerFeedbackCards,
   ReviewLinkGroup,
@@ -59,9 +60,12 @@ export default async function HomePage() {
         ),
       ]),
   );
-  // #1872 — the shared cache holds every live website promotion; this visitor's carousel keeps only
-  // product, bundle and department offers they qualify for. Campaigns go to the offers widget.
-  const livePromotions = selectCarouselPromotions(cachedPromotions, customerStatus);
+  // #1872 — the shared cache holds every live website promotion; this visitor's carousel keeps the
+  // ones they qualify for that are not Flash Deals (those go to the Flash Deals panel). Placement is
+  // decided against the request time, so a long deal leaves the carousel when its last 72 hours begin.
+  const now = new Date();
+  const livePromotions = selectCarouselPromotions(cachedPromotions, customerStatus, now);
+  const newPromotionIds = livePromotions.filter((p) => isNewPromotion(p, now)).map((p) => p.id);
 
   const { CDN_BASE_URL } = getEnv();
   const localityName = profile?.localityName ?? "";
@@ -172,7 +176,11 @@ export default async function HomePage() {
               omitting fallback department glyphs and regular-price spotlights. */}
           {livePromotions.length > 0 && (
             <div className="mt-8 lg:mt-0 lg:h-full">
-              <PromotionHero promotions={livePromotions} cdnBaseUrl={CDN_BASE_URL ?? null} />
+              <PromotionHero
+                promotions={livePromotions}
+                cdnBaseUrl={CDN_BASE_URL ?? null}
+                newPromotionIds={newPromotionIds}
+              />
             </div>
           )}
         </div>

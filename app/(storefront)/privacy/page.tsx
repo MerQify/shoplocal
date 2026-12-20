@@ -238,8 +238,8 @@ export default async function PrivacyPage() {
             </li>
             {/* #1872 — a browser-session cookie (no expiry), so the browser deletes it on close. */}
             <li>
-              Remembers, for this browser session only, that the offers panel has opened and which
-              offers you hid. It is deleted when you close your browser and holds no personal
+              Remembers, for this browser session only, that the Flash Deals panel has opened and
+              which deals you hid. It is deleted when you close your browser and holds no personal
               information.{" "}
               <span>
                 Shown in your browser as{" "}

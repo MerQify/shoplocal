@@ -6,7 +6,7 @@ import {
   type CustomerStatus,
 } from "@/lib/promotion-eligibility";
 import type { AudienceSegment, PromotionChannel } from "@/lib/repositories/promotions";
-import { promotionRow } from "./fixtures/promotion-row";
+import { FIXTURE_NOW, flashRow, promotionRow } from "./fixtures/promotion-row";
 
 const UNKNOWN: CustomerStatus = { known: false };
 const NEW: CustomerStatus = { known: true, hasCompletedOrder: false, loyaltyMember: false };
@@ -66,36 +66,40 @@ describe("isPromotionEligible (#1872 R2)", () => {
 });
 
 describe("rankWidgetPromotions (#1872 R5)", () => {
-  it("keeps only widget-placed, eligible rows", () => {
+  it("keeps only Flash Deals (any target) that are eligible", () => {
     const rows = [
-      promotionRow({ id: "store-wide" }),
-      promotionRow({ id: "product", productId: "p" }),
+      flashRow({ id: "store-wide" }),
+      flashRow({ id: "product", productId: "p" }),
       promotionRow({ id: "dept-no-code", categoryId: "c" }),
-      promotionRow({ id: "dept-code", categoryId: "c", discountCodeId: "dc" }),
-      promotionRow({ id: "whatsapp", channel: "WHATSAPP" }),
-      promotionRow({ id: "new-only", audienceSegment: "NEW_CUSTOMER" }),
+      flashRow({ id: "dept-code", categoryId: "c" }),
+      flashRow({ id: "whatsapp", channel: "WHATSAPP" }),
+      flashRow({ id: "new-only", audienceSegment: "NEW_CUSTOMER" }),
     ];
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET).map((r) => r.id)).toEqual([
+    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "store-wide",
+      "product",
       "dept-code",
     ]);
   });
 
   it("audience beats priority: a priority-1 NEW_CUSTOMER ranks above a priority-9 ALL", () => {
     const rows = [
-      promotionRow({ id: "all-9", priority: 9 }),
-      promotionRow({ id: "new-1", priority: 1, audienceSegment: "NEW_CUSTOMER" }),
+      flashRow({ id: "all-9", priority: 9 }),
+      flashRow({ id: "new-1", priority: 1, audienceSegment: "NEW_CUSTOMER" }),
     ];
-    expect(rankWidgetPromotions(rows, NEW, NO_BASKET).map((r) => r.id)).toEqual(["new-1", "all-9"]);
+    expect(rankWidgetPromotions(rows, NEW, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
+      "new-1",
+      "all-9",
+    ]);
   });
 
   it("audience relevance beats basket relevance", () => {
     const rows = [
-      promotionRow({ id: "basket", categoryId: "c", discountCodeId: "dc", priority: 9 }),
-      promotionRow({ id: "segment", audienceSegment: "RETURNING_CUSTOMER" }),
+      flashRow({ id: "basket", categoryId: "c", priority: 9 }),
+      flashRow({ id: "segment", audienceSegment: "RETURNING_CUSTOMER" }),
     ];
     const basket = { categoryIds: new Set(["c"]), subtotalPence: 0 };
-    expect(rankWidgetPromotions(rows, RETURNING, basket).map((r) => r.id)).toEqual([
+    expect(rankWidgetPromotions(rows, RETURNING, basket, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "segment",
       "basket",
     ]);
@@ -103,11 +107,11 @@ describe("rankWidgetPromotions (#1872 R5)", () => {
 
   it("basket relevance beats priority", () => {
     const rows = [
-      promotionRow({ id: "high", priority: 9 }),
-      promotionRow({ id: "in-basket", categoryId: "c", discountCodeId: "dc", priority: 1 }),
+      flashRow({ id: "high", priority: 9 }),
+      flashRow({ id: "in-basket", categoryId: "c", priority: 1 }),
     ];
     const basket = { categoryIds: new Set(["c"]), subtotalPence: 0 };
-    expect(rankWidgetPromotions(rows, UNKNOWN, basket).map((r) => r.id)).toEqual([
+    expect(rankWidgetPromotions(rows, UNKNOWN, basket, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "in-basket",
       "high",
     ]);
@@ -115,11 +119,11 @@ describe("rankWidgetPromotions (#1872 R5)", () => {
 
   it("priority beats age, and the newest wins a priority tie", () => {
     const rows = [
-      promotionRow({ id: "old-high", priority: 5, createdAt: new Date("2026-01-01") }),
-      promotionRow({ id: "new-low", priority: 1, createdAt: new Date("2026-12-01") }),
-      promotionRow({ id: "new-high", priority: 5, createdAt: new Date("2026-06-01") }),
+      flashRow({ id: "old-high", priority: 5, createdAt: new Date("2026-01-01") }),
+      flashRow({ id: "new-low", priority: 1, createdAt: new Date("2026-12-01") }),
+      flashRow({ id: "new-high", priority: 5, createdAt: new Date("2026-06-01") }),
     ];
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET).map((r) => r.id)).toEqual([
+    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "new-high",
       "old-high",
       "new-low",
@@ -127,33 +131,51 @@ describe("rankWidgetPromotions (#1872 R5)", () => {
   });
 
   it("returns at most 4 by default", () => {
-    const rows = Array.from({ length: 7 }, (_, i) => promotionRow({ id: `p${i}`, priority: i }));
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET)).toHaveLength(4);
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, 2)).toHaveLength(2);
+    const rows = Array.from({ length: 7 }, (_, i) => flashRow({ id: `p${i}`, priority: i }));
+    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW)).toHaveLength(4);
+    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW, 2)).toHaveLength(2);
   });
 });
 
 describe("selectCarouselPromotions (#1872 R7)", () => {
-  it("drops widget-placed and ineligible rows and keeps the input order", () => {
+  it("drops Flash Deals and ineligible rows and keeps the input order", () => {
     const rows = [
       promotionRow({ id: "bundle", bundleId: "b", priority: 1 }),
-      promotionRow({ id: "store-wide" }),
+      flashRow({ id: "flash-store-wide" }),
       promotionRow({ id: "product-new", productId: "p", audienceSegment: "NEW_CUSTOMER" }),
-      promotionRow({ id: "dept", categoryId: "c", priority: 9 }),
-      promotionRow({ id: "dept-code", categoryId: "c", discountCodeId: "dc" }),
+      promotionRow({ id: "store-wide-no-code" }),
+      flashRow({ id: "flash-product", productId: "p4" }),
       promotionRow({ id: "whatsapp", productId: "p3", channel: "WHATSAPP" }),
       promotionRow({ id: "product", productId: "p2" }),
     ];
-    expect(selectCarouselPromotions(rows, UNKNOWN).map((r) => r.id)).toEqual([
+    expect(selectCarouselPromotions(rows, UNKNOWN, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "bundle",
-      "dept",
+      "store-wide-no-code",
       "product",
     ]);
-    expect(selectCarouselPromotions(rows, NEW).map((r) => r.id)).toEqual([
+    expect(selectCarouselPromotions(rows, NEW, FIXTURE_NOW).map((r) => r.id)).toEqual([
       "bundle",
       "product-new",
-      "dept",
+      "store-wide-no-code",
       "product",
     ]);
+  });
+
+  it("a long deal leaves the carousel when its final 72 hours begin", () => {
+    const HOUR = 60 * 60 * 1000;
+    const base = flashRow();
+    const startsAt = new Date(FIXTURE_NOW.getTime() - 100 * HOUR);
+    const endsAt = new Date(FIXTURE_NOW.getTime() + 80 * HOUR);
+    const week = flashRow({
+      id: "week",
+      startsAt,
+      endsAt,
+      discountCode: { ...base.discountCode!, startsAt, endsAt },
+    });
+    expect(selectCarouselPromotions([week], UNKNOWN, FIXTURE_NOW).map((r) => r.id)).toEqual([
+      "week",
+    ]);
+    const later = new Date(FIXTURE_NOW.getTime() + 8 * HOUR);
+    expect(selectCarouselPromotions([week], UNKNOWN, later)).toEqual([]);
   });
 });

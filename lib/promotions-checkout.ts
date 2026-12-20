@@ -22,7 +22,7 @@ export interface AutoAppliedPromotion {
  * 3. Department-scoped promotions (categoryId matches any cart line product's category or parent category).
  *
  * #1876 / #1872 — only Website Storefront promotions the customer qualifies for are considered:
- * the same rule as the carousel and the offers widget (`lib/promotion-eligibility.ts`). An unknown
+ * the same rule as the carousel and the Flash Deals panel (`lib/promotion-eligibility.ts`). An unknown
  * visitor (a guest, or status unreadable) qualifies for "All customers" promotions only. A code the
  * shopper types in is not affected: that path never calls this function.
  */

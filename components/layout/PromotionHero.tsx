@@ -16,9 +16,15 @@ const PANEL_TONES = ["bg-primary", "bg-action", "bg-accent"] as const;
 export function PromotionHero({
   promotions,
   cdnBaseUrl,
+  newPromotionIds = [],
 }: {
   promotions: readonly PromotionRow[];
   cdnBaseUrl: string | null;
+  /**
+   * #1872 (R30) — slides that started in the last three days, decided by the page at request time.
+   * The carousel reads no clock for this, so server and client render the same.
+   */
+  newPromotionIds?: readonly string[];
 }) {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -149,6 +155,11 @@ export function PromotionHero({
                 <div className="relative z-10 flex flex-1 flex-col justify-between max-w-lg text-white space-y-4">
                   <div className="space-y-2">
                     <div className={`flex flex-wrap items-center gap-2 ${imageUrl ? "pr-12" : ""}`}>
+                      {newPromotionIds.includes(promo.id) && (
+                        <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-primary shadow-sm">
+                          New
+                        </span>
+                      )}
                       {promo.badgeText ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 border border-white/30 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white backdrop-blur-sm">
                           <Icon name="sparkles" className="h-3 w-3 text-amber-300" />

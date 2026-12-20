@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { contactChannels } from "@/lib/contact-channels";
 import { ContactChannelIcon } from "@/components/layout/contact-channel-icons";
 import {
@@ -90,6 +90,16 @@ function FloatingContactPanel(props: FloatingContactProps) {
   const [open, setOpen] = useState(false);
   const launcher = useAssistantLauncher();
   const { vendorName } = props;
+
+  // #1872 — while the menu is open its buttons reach up the right edge, over the Flash Deals tab, so
+  // the tab steps aside on this attribute (the mirror of `data-offers-open`).
+  useEffect(() => {
+    if (!open) return;
+    document.documentElement.setAttribute("data-contact-open", "");
+    return () => {
+      document.documentElement.removeAttribute("data-contact-open");
+    };
+  }, [open]);
 
   const channels = contactChannels(props);
   if (channels.length === 0) return null;

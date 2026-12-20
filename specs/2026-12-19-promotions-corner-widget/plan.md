@@ -4,10 +4,10 @@ title: "Promotions corner widget with audience-aware eligibility (plan)"
 audience: [dev]
 type: spec
 status: approved
-version: "1.1.0"
+version: "1.2.0"
 updated: 2026-12-20
 visibility: internal
-summary: "Slice B of the promotions UX work (#1872, resolves #1876): store-wide and discount-code promotions move from the landing carousel into an auto-expanding corner widget, and one fail-closed customer-type rule governs the carousel, the widget and checkout auto-apply."
+summary: "Slice B of the promotions UX work (#1872, resolves #1876): genuine Flash Deals (a code, dates at most 72 hours apart) move into a right-edge Flash Deals panel; one fail-closed customer-type rule governs the carousel, the panel and checkout auto-apply."
 tags: [promotions, storefront, checkout, accessibility, privacy, ux]
 related: [promotion-picture-enlarge]
 ---
@@ -27,8 +27,8 @@ Issue `#1872`. Resolves `#1876`. Slice A (`#1871`, channel filter and picture en
 
 The full record is the body of `#1872`. In short:
 
-1. **Split.** Store-wide campaigns and discount-code promotions go to the widget. Product, bundle
-   and department promotions stay in the carousel. Nothing appears in both.
+1. **Split.** (Replaced 20 Dec; see "Flash Deals" below.) Only genuine Flash Deals go to the
+   panel; every other promotion stays in the carousel. Nothing appears in both.
 2. **Pages.** The widget appears on home, departments, search, product and bundle pages only.
 3. **Automatic expansion.** (Narrowed 20 Dec: home, department and search pages only; see below.)
    The top-ranked promotion expands by itself on the first widget page
@@ -36,8 +36,8 @@ The full record is the body of `#1872`. In short:
 4. **Session.** One first-party session cookie, shared by all tabs, deleted when the browser closes.
 5. **Material edit.** A hidden promotion comes back within the session only if its heading,
    description, image, offer, badge, button text or link changes.
-6. **Layouts.** Desktop corner panel, tablet portrait and tablet landscape panels, mobile bottom
-   sheet.
+6. **Layouts.** (Replaced 20 Dec.) A vertical **Flash Deals** tab in the middle of the right edge
+   on every device, and a panel that slides out from the right edge, sized per device.
 7. **Navigation.** Horizontal swipe, plus buttons.
 8. **Ranking.** Eligibility, then audience relevance, then basket relevance, then staff priority.
 9. **#1876.** Customer type filters the carousel, the widget and checkout auto-apply alike.
@@ -60,9 +60,78 @@ Approval clarifications (19 Dec):
   codes stay exactly as they are.
 - **(c) UK cookie rules.** The cookie's basis is set out below.
 
+## Flash Deals (owner decisions, 20 Dec 2026, after the first staging merge)
+
+These came after #1872 merged to `staging` (PR #1885) and before production, so they amend this
+slice rather than open a new one.
+
+**Design.**
+- The tab is renamed **Flash Deals** and set vertically on the right edge, in the middle of the
+  screen, with a `‹` chevron showing it opens. It stays fixed while the page scrolls.
+- The panel slides out from the right edge, with rounded corners, subtle motion and smooth
+  transitions. Motion is off under reduced-motion settings.
+- The same tab and slide-out panel work on desktop, tablet and phone, with the tab slimmer on
+  phones and the panel sized per device. On phones the tab covers a narrow strip at the right
+  edge; the owner accepted that.
+- A slim scrollbar is used inside the panel only.
+- While the help/contact menu is open, the Flash Deals tab steps aside (validation run 3, 20 Dec):
+  the open menu's buttons covered the tab's left edge. This mirrors the help button hiding while
+  the panel is open.
+- The panel's own words change from "offer" to "deal" to match its title.
+
+**What may be called a Flash Deal (the legal basis).** No UK law defines "flash deal". But
+calling a promotion one tells the shopper that the saving is real and ends soon. If that is not
+true, the claim is unlawful:
+- The Digital Markets, Competition and Consumers Act 2024 bans outright "falsely stating that a
+  product will only be available for a limited time, or that it will only be available on
+  particular terms for a limited time" ([Schedule 20, paragraph 7](https://www.legislation.gov.uk/ukpga/2024/13/schedule/20/paragraph/7)).
+  This has applied since 6 April 2025.
+- The CMA's guidance ([CMA207](https://www.gov.uk/government/publications/unfair-commercial-practices-cma207)
+  and [Using urgency and price reduction claims online](https://www.gov.uk/government/publications/using-urgency-and-price-reduction-claims-online))
+  names these as misleading:
+  - an offer that runs past its stated end;
+  - a substantially similar deal offered straight after;
+  - codes reissued in a way that undermines a time limit.
+
+So the panel takes only promotions whose time limit the data can prove (R1):
+- **A real saving:** a discount code is attached.
+- **A real, short limit:** a fixed start and end, at most **72 hours** apart (owner's choice).
+  That matches the ordinary meaning of a flash sale, one to three days.
+- **The saving ends with the deal:** the code has an end, no later than the deal's end. It
+  starts no later than the deal does, so the deal works for its whole stated life.
+- **Any target:** store-wide, department, product or bundle (owner's choice). A 24-hour code on
+  one product is the classic flash deal.
+- **Shown only while it can be had:** a deal whose code is inactive, expired or used up
+  disappears from the panel (R8).
+- **Ending soon (owner's choice, 20 Dec).** A longer deal that passes every other rule joins the
+  panel for its final 72 hours, with an **Ending soon** badge and its end time, and leaves the
+  carousel then. Saying a deal ends on a stated date is lawful when the end is real. The code
+  must end with the deal, which the rules check. The badge keeps it from being passed off as a
+  short flash deal.
+- **New (owner's choice, 20 Dec).** A carousel promotion that started in the last 3 days carries
+  a **New** badge (R30). "New" is a factual claim with no time pressure, so it stays out of the
+  Flash Deals panel.
+- **The end is stated:** each deal shows when it ends, in UK time. There is no countdown timer,
+  so nothing implies more urgency than the stated end.
+
+Everything else goes to the carousel, which makes no time claim. What data cannot prove
+(extending a live deal, re-running it straight after, reissuing codes, "was" prices) is set out
+for staff in the staff guide's "Flash Deals and UK consumer law" section. Staff see each
+promotion's placement, and the reason, on `/staff/promotions` (R29).
+
+This is a product rule built to keep the label truthful, not legal advice. The staff guide says
+so.
+
+**What it replaces.** The 19 Dec split by target (store-wide and coded promotions to the widget)
+is replaced by the Flash Deal test. A store-wide promotion without a code, which went to the
+widget before, now goes to the carousel. A product deal that meets the test now goes to the
+panel.
+
 ## Why the design looks like this
 
-- **Where promotions go is a pure function of the target columns.** `Promotion` has `productId`,
+- **Where promotions go is a pure function of the promotion row.** (Superseded 20 Dec by the
+  Flash Deal test above; the reasoning below is the original 19 Dec split, kept for the record.)
+  Originally, the target columns decided. `Promotion` has `productId`,
   `bundleId`, `categoryId` and `discountCodeId`.
   - The widget takes a promotion with no product and no bundle, provided it is either store-wide
     (no category) or carries a discount code.
@@ -202,6 +271,16 @@ Approval clarifications (19 Dec):
 - **Checking a guest's email against past orders at checkout** to promote them from unknown.
   Clarification (a) asks for unknown to fail closed. Matching on a typed email is identity
   inference, which the owner did not ask for.
+- **Countdown timers.** A deal states its end time instead. A timer adds pressure, and the CMA
+  scrutinises timers closely.
+- **Automatic detection of extended or re-run Flash Deals, and a staff-form warning while editing.**
+  The data keeps no edit history to detect them from. The staff guide forbids both, and the
+  placement line (R29) shows staff the result of each save. If the owner wants enforcement, it is
+  a follow-up that needs a history of each promotion's dates.
+- **A separate New Deals tab.** The owner chose a carousel badge instead. A second floating
+  tab would cover more of the page on phones.
+- **A "Flash Deal" toggle for staff.** Placement stays a pure function of the row, so a label can
+  never be switched on for a promotion that fails the test.
 
 ## Deployment order
 

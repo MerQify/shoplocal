@@ -1,6 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons/Icon";
@@ -18,21 +26,31 @@ import {
 import { classifySwipe } from "@/lib/swipe";
 import { CONSENT_CHANGE_EVENT, readBrowserConsent } from "@/lib/storage-keys";
 
+/** Space kept clear below the panel for the floating basket button (its 24-32 px inset, its height, 8 px). */
+const BASKET_CLEARANCE_PX = 96;
+/** Gap kept between the sticky header and the panel's top edge (R18). */
+const HEADER_GAP_PX = 8;
+
 /**
- * #1872 — the corner offers widget: store-wide campaigns and discount-code promotions, ranked for
- * this visitor by `GET /api/promotions/widget`, fetched after the page has rendered.
+ * #1872 — the Flash Deals panel: genuine Flash Deals and deals in their final 72 hours
+ * (`lib/promotion-placement.ts`), ranked for this visitor by `GET /api/promotions/widget` and fetched
+ * after the page has rendered.
  *
+ * - A vertical "Flash Deals" tab sits fixed in the middle of the right edge on every device; the
+ *   panel slides out from the right with the tab attached to its left edge (owner decisions,
+ *   20 Dec 2026). The tab is slimmer on phones, with a hit area of at least 44 px.
  * - Shown only on shop pages (`isWidgetRoute`); one instance, mounted in `StorefrontChrome`.
- * - Opens by itself once per browser session (the `PROMO_WIDGET_COOKIE` flag), only on home,
- *   department and search pages (`isAutoExpandRoute`), so it never covers a product's add-to-basket
- *   control unasked, and only once the cookie banner has been answered, so the two never compete.
- *   Opening by itself never moves focus.
+ * - Opens by itself once per browser session, only on home, department and search pages
+ *   (`isAutoExpandRoute`), and only once the cookie banner has been answered. Opening by itself
+ *   never moves focus.
  * - `z-30`: below the sticky header's `z-40` layer, which holds the cart drawer and the floating
- *   basket button, so both always cover the widget (`specs/design-system.md`, layer order).
+ *   basket button, so both always cover it (`specs/design-system.md`, layer order).
  * - Non-modal: no focus trap, the page stays usable (`specs/design-system.md`, "Modal surfaces").
+ *   While closed the panel is `invisible`, so nothing in it can take focus off-screen.
  * - While open it sets `data-offers-open` on `<html>`, which `StorefrontChrome` uses to hide the
- *   contact control everywhere and the rewards control below 768 px.
- * - No text sits over the picture, so contrast never depends on the image (#657).
+ *   contact control everywhere and the rewards control below 768 px. In turn the whole widget hides
+ *   while the contact menu is open (`data-contact-open`), whose buttons would cover the tab.
+ * - Each deal states its end in UK time; nothing counts down. No text sits over the picture (#657).
  */
 export function PromotionWidget() {
   const pathname = usePathname();
@@ -41,12 +59,14 @@ export function PromotionWidget() {
   const [session, setSession] = useState<WidgetSessionState>(EMPTY_WIDGET_SESSION);
   const [expanded, setExpanded] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const [maxHeight, setMaxHeight] = useState<number | null>(null);
   const focusTarget = useRef<"heading" | "tab" | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const tabRef = useRef<HTMLButtonElement>(null);
   const dragStart = useRef<{ x: number; y: number } | null>(null);
   const headingId = useId();
+  const panelId = useId();
 
   // Fetched after mount, and again on each move to another shop page. Never server-rendered.
   useEffect(() => {
@@ -103,6 +123,26 @@ export function PromotionWidget() {
     };
   }, [open]);
 
+  // The panel is centred on the viewport's middle, like the tab, so its height is capped to keep
+  // its top below the sticky header and its bottom above the floating basket button (R18).
+  useEffect(() => {
+    if (!renders) return;
+    const measure = () => {
+      const headerBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const half = window.innerHeight / 2;
+      const above = half - Math.max(headerBottom, 0) - HEADER_GAP_PX;
+      const below = half - BASKET_CLEARANCE_PX;
+      setMaxHeight(Math.max(160, Math.floor(2 * Math.min(above, below))));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure);
+    };
+  }, [renders]);
+
   // Focus moves only when the shopper asked: into the panel on opening from the tab, back to the
   // tab on closing from inside. Never on the automatic opening.
   useEffect(() => {
@@ -112,15 +152,19 @@ export function PromotionWidget() {
     if (target === "tab") tabRef.current?.focus();
   });
 
-  const openFromTab = () => {
-    focusTarget.current = "heading";
-    setExpanded(true);
-  };
-
   const close = useCallback(() => {
     if (panelRef.current?.contains(document.activeElement)) focusTarget.current = "tab";
     setExpanded(false);
   }, []);
+
+  const toggleFromTab = () => {
+    if (open) {
+      setExpanded(false);
+      return;
+    }
+    focusTarget.current = "heading";
+    setExpanded(true);
+  };
 
   const go = (delta: number) => {
     const next = visible[index + delta];
@@ -151,135 +195,180 @@ export function PromotionWidget() {
 
   if (!renders || !shown) return null;
 
-  if (!open) {
-    return (
+  const panelStyle: CSSProperties | undefined =
+    maxHeight === null ? undefined : { maxHeight: `${maxHeight}px` };
+
+  return (
+    // One fixed strip on the right edge: the tab, then the panel. Closed, the strip is pushed right
+    // by everything but the tab, so only the tab shows; open, it slides fully into view.
+    <div
+      className={`fixed right-0 top-1/2 z-30 flex -translate-y-1/2 items-center [html[data-contact-open]_&]:hidden motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out ${
+        open ? "translate-x-0" : "translate-x-[calc(100%-2rem)] md:translate-x-[calc(100%-2.75rem)]"
+      }`}
+    >
       <button
         ref={tabRef}
         type="button"
-        onClick={openFromTab}
-        aria-label={`Show offers (${count})`}
-        className="fixed right-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-30 flex min-h-11 items-center gap-2 rounded-l-2xl rounded-tr-none bg-action py-2 pl-3 pr-4 text-sm font-bold text-white shadow-[0_8px_30px_rgb(0,0,0,0.2)] hover:bg-action-hover motion-safe:transition-colors sm:bottom-[calc(10.5rem+env(safe-area-inset-bottom))]"
+        onClick={toggleFromTab}
+        aria-label={`Flash deals (${count})`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        className={`relative flex w-8 shrink-0 flex-col items-center gap-2 rounded-l-2xl bg-action py-3 text-white shadow-[0_8px_30px_rgb(0,0,0,0.2)] before:absolute before:inset-y-0 before:-left-3 before:w-3 before:content-[''] hover:bg-action-hover motion-safe:transition-[transform,background-color] motion-safe:duration-200 motion-safe:ease-out md:w-11 md:py-4 md:before:hidden ${
+          open ? "" : "motion-safe:hover:-translate-x-1"
+        }`}
       >
-        {/* The folded corner. */}
+        <Icon name={open ? "chevron-right" : "chevron-left"} className="h-4 w-4 md:h-5 md:w-5" />
         <span
           aria-hidden
-          className="absolute right-0 top-0 h-3 w-3 bg-white/40 [clip-path:polygon(0_0,100%_100%,0_100%)]"
-        />
-        <Icon name="ticket-percent" className="h-5 w-5" />
-        <span>Offers</span>
-        <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-xs text-action">
+          className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-bold text-action md:h-6 md:min-w-6 md:text-xs"
+        >
           {count}
         </span>
-      </button>
-    );
-  }
-
-  return (
-    // Escape closes the panel from any control inside it, and a sideways swipe on it changes the
-    // offer; both have button equivalents (Close offers, Previous/Next offer).
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <div
-      ref={panelRef}
-      role="dialog"
-      aria-modal="false"
-      aria-labelledby={headingId}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          close();
-        }
-      }}
-      onPointerDown={onPointerDown}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => (dragStart.current = null)}
-      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[60vh] touch-pan-y flex-col overflow-y-auto rounded-t-2xl border border-black/10 bg-white pb-[calc(5rem+env(safe-area-inset-bottom))] text-primary shadow-[0_-8px_30px_rgb(0,0,0,0.2)] md:inset-x-auto md:right-6 md:bottom-24 md:max-h-[calc(100dvh-16rem)] md:w-[400px] md:rounded-2xl md:pb-4 md:shadow-[0_8px_30px_rgb(0,0,0,0.25)] md:max-xl:landscape:max-h-[min(80vh,calc(100dvh-12rem))] md:max-xl:landscape:w-[560px]"
-    >
-      <div className="flex items-center justify-between gap-2 px-4 pt-3">
-        <p className="text-xs font-bold uppercase tracking-wide text-primary-muted">Offers</p>
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close offers"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-primary hover:bg-surface-muted"
+        <span
+          aria-hidden
+          className="text-xs font-extrabold uppercase tracking-widest [writing-mode:vertical-rl] md:text-sm"
         >
-          <Icon name="x" className="h-5 w-5" />
-        </button>
-      </div>
+          Flash Deals
+        </span>
+      </button>
 
-      <div className="flex flex-col gap-3 px-4 md:max-xl:landscape:flex-row md:max-xl:landscape:items-start">
-        {shown.imageUrl && (
-          <div className="flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
-            <ImageWithFallback
-              src={shown.imageUrl}
-              alt={shown.altText ?? ""}
-              className="h-full w-full object-contain"
-              fallback={null}
-            />
-          </div>
-        )}
-        <div className="min-w-0 space-y-2">
-          {shown.badgeText && (
-            <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
-              {shown.badgeText}
-            </span>
-          )}
-          <h2
-            id={headingId}
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
-          >
-            {shown.headline}
-          </h2>
-          {shown.subtitle && <p className="text-sm text-primary-muted">{shown.subtitle}</p>}
-          {shown.addMoreLabel && (
-            <p className="text-sm font-semibold text-action">{shown.addMoreLabel}</p>
-          )}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <Link
-              href={shown.href}
-              prefetch={false}
-              className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-bold text-white hover:opacity-90"
-            >
-              {shown.ctaLabel}
-            </Link>
-            <button
-              type="button"
-              onClick={hideShown}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary-muted hover:bg-surface-muted hover:text-primary"
-            >
-              <Icon name="eye-off" className="h-4 w-4" />
-              Hide this offer
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {count > 1 && (
-        <div className="mt-3 flex items-center justify-between gap-2 px-4">
-          <button
-            type="button"
-            onClick={() => go(-1)}
-            disabled={index === 0}
-            aria-label="Previous offer"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 hover:bg-surface-muted disabled:opacity-40"
-          >
-            <Icon name="chevron-left" className="h-5 w-5" />
-          </button>
-          <p aria-live="polite" className="text-sm font-semibold text-primary-muted">
-            Offer {index + 1} of {count}
+      {/* Escape closes the panel from any control inside it, and a sideways swipe on it changes the
+          deal; both have button equivalents (Close flash deals, Previous/Next deal). */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <div
+        ref={panelRef}
+        id={panelId}
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={headingId}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.stopPropagation();
+            close();
+          }
+        }}
+        onPointerDown={onPointerDown}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (dragStart.current = null)}
+        style={panelStyle}
+        className={`flex w-[min(calc(88vw-2rem),360px)] touch-pan-y flex-col overflow-hidden rounded-l-2xl border border-r-0 border-black/10 bg-white text-primary shadow-[0_8px_30px_rgb(0,0,0,0.25)] md:w-[400px] md:max-xl:landscape:w-[560px] ${
+          // Visible at once on opening, so focus can move to the heading straight away; on closing
+          // it stays visible until the slide-out ends, then nothing off-screen can take focus.
+          open
+            ? "visible"
+            : "invisible motion-safe:transition-[visibility] motion-safe:duration-300"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 pt-3">
+          <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-action">
+            <Icon name="ticket-percent" className="h-4 w-4" />
+            Flash Deals
           </p>
           <button
             type="button"
-            onClick={() => go(1)}
-            disabled={index === count - 1}
-            aria-label="Next offer"
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 hover:bg-surface-muted disabled:opacity-40"
+            onClick={close}
+            aria-label="Close flash deals"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-primary hover:bg-surface-muted motion-safe:transition-colors"
           >
-            <Icon name="chevron-right" className="h-5 w-5" />
+            <Icon name="x" className="h-5 w-5" />
           </button>
         </div>
-      )}
+
+        <div className="thin-scrollbar min-h-0 flex-1 overflow-y-auto pb-4">
+          <div
+            key={shown.id}
+            className="flex flex-col gap-3 px-4 motion-safe:animate-[deal-fade_200ms_ease-out] md:max-xl:landscape:flex-row md:max-xl:landscape:items-start"
+          >
+            {shown.imageUrl && (
+              <div className="flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
+                <ImageWithFallback
+                  src={shown.imageUrl}
+                  alt={shown.altText ?? ""}
+                  className="h-full w-full object-contain"
+                  fallback={null}
+                />
+              </div>
+            )}
+            <div className="min-w-0 space-y-2">
+              {(shown.kind === "ending-soon" || shown.badgeText) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {shown.kind === "ending-soon" && (
+                    <span className="inline-block rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white">
+                      Ending soon
+                    </span>
+                  )}
+                  {shown.badgeText && (
+                    <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
+                      {shown.badgeText}
+                    </span>
+                  )}
+                </div>
+              )}
+              <h2
+                id={headingId}
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
+              >
+                {shown.headline}
+              </h2>
+              {shown.subtitle && <p className="text-sm text-primary-muted">{shown.subtitle}</p>}
+              {shown.endsLabel && (
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+                  <Icon name="clock" className="h-4 w-4" />
+                  {shown.endsLabel}
+                </p>
+              )}
+              {shown.addMoreLabel && (
+                <p className="text-sm font-semibold text-action">{shown.addMoreLabel}</p>
+              )}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Link
+                  href={shown.href}
+                  prefetch={false}
+                  className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-bold text-white hover:opacity-90 motion-safe:transition-opacity"
+                >
+                  {shown.ctaLabel}
+                </Link>
+                <button
+                  type="button"
+                  onClick={hideShown}
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary-muted hover:bg-surface-muted hover:text-primary motion-safe:transition-colors"
+                >
+                  <Icon name="eye-off" className="h-4 w-4" />
+                  Hide this deal
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {count > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-black/5 px-4 py-2">
+            <button
+              type="button"
+              onClick={() => go(-1)}
+              disabled={index === 0}
+              aria-label="Previous deal"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 hover:bg-surface-muted disabled:opacity-40 motion-safe:transition-colors"
+            >
+              <Icon name="chevron-left" className="h-5 w-5" />
+            </button>
+            <p aria-live="polite" className="text-sm font-semibold text-primary-muted">
+              Deal {index + 1} of {count}
+            </p>
+            <button
+              type="button"
+              onClick={() => go(1)}
+              disabled={index === count - 1}
+              aria-label="Next deal"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-black/10 hover:bg-surface-muted disabled:opacity-40 motion-safe:transition-colors"
+            >
+              <Icon name="chevron-right" className="h-5 w-5" />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

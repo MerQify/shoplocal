@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.31.2"
+version: "2.32.0"
 updated: "2026-12-20"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -420,21 +420,42 @@ banner is marked **needs review** until you press **Approve banner**, or replace
 press **Save changes**, because nothing in this section is kept until you save. Both AI buttons are
 for store admins and count against the daily AI allowance.
 
-**Where a promotion appears on the homepage (#1872).** It depends only on what the promotion targets:
+**Where a promotion appears (#1872).** Each promotion goes to exactly one of two places. The shop
+decides automatically from the promotion's code and dates; there is no switch for it.
 
-- **The offers widget** (the "Offers" tab in the bottom-right corner of the shop pages) shows
-  store-wide promotions (no product, bundle or department chosen) and any department promotion that
-  has a discount code.
-- **The homepage carousel** shows product promotions, bundle promotions and department promotions
-  without a discount code.
+- **The Flash Deals panel.** A vertical **Flash Deals** tab sits in the middle of the right edge of
+  the home, department, search, product and bundle pages; the panel slides out from it. It shows:
+  - **Flash Deals:** a promotion with a discount code, a start date and an end date **no more than
+    72 hours apart**, whose code starts no later than the promotion and **ends no later than it**.
+  - **Ending soon:** a longer promotion that meets every other rule, for its **final 72 hours**.
+    It carries an **Ending soon** badge, and it leaves the carousel at that point.
 
-A promotion never appears in both. The widget shows at most four. Its tab appears on the home,
-department, search, product and bundle pages, and it opens by itself once per browser session on
-the first home, department or search page a shopper visits (never on a product or bundle page, so it
-never covers the Add to cart button). A shopper can hide an
-offer for the rest of their session; it comes back if you change its headline, description, picture,
-badge, button text, link or the code's offer. Changing only its priority, dates or the active switch
-does not bring it back.
+  Each deal shows when it ends, in UK time. A deal disappears from the panel as soon as its code
+  is switched off, has expired or has no uses left.
+- **The homepage carousel** shows everything else: promotions without a code, without both dates,
+  longer than 72 hours (until their final 72 hours), or whose code does not match the dates. A
+  carousel promotion that started in the last 3 days carries a **New** badge.
+
+Any target can be a Flash Deal: store-wide, a department, a product or a bundle.
+
+**Checking where yours will show.** The list on this page has a **Shows as** line under each
+promotion:
+
+| It says | What it means |
+| --- | --- |
+| **Flash Deal** | It is in the Flash Deals panel now. |
+| **Flash Deals panel · Ending soon** | A longer deal in its final 72 hours. |
+| **Carousel · no discount code** | Attach a code if it is meant to be a deal. |
+| **Carousel · no start and end date** | Set both dates. |
+| **Carousel · its code stays valid after the deal ends** | The code would outlive the deal, so the time limit would not be true. End the code with the deal. |
+| **Carousel · its code starts after the deal** | The deal would show before it can be used. |
+| **Carousel · runs longer than 72 hours; moves to Flash Deals as Ending soon on …** | It will join the panel at that date and time. |
+
+The panel shows at most four deals. It opens by itself once per browser session, on the first
+home, department or search page a shopper visits (never on a product or bundle page, so it never
+covers the Add to cart button). A shopper can hide a deal for the rest of their session. It comes
+back if you change its headline, description, picture, badge, button text, link or the code's
+offer. Changing only its priority, dates or the active switch does not bring it back.
 
 **What Audience Segment does (#1876).** It decides who sees the promotion, in the carousel and in the
 widget alike:
@@ -465,24 +486,62 @@ Quick checks (no sign-in):
 2. `curl -s -i https://<store-host>/api/promotions/widget` → `200`, `Cache-Control: private,
    no-cache, no-store, must-revalidate`, and a body `{"promotions":[…]}` (empty when no store-wide
    promotion is live).
-3. `curl -s https://<store-host>/ | grep -c "Show offers"` → `0`: the widget is never part of the
+3. `curl -s https://<store-host>/ | grep -c "Flash deals"` → `0`: the panel is never part of the
    page the server sends.
 
 In a browser (a staff login, then a new private window as the shopper):
 
-4. Make one store-wide **Website Storefront** promotion live for **All Customers**. In a new private
-   window on the home page → the cookie banner shows and the offers panel does not. Answer the
-   banner → the panel opens by itself. Close it and open a product page → only the **Offers** tab
-   shows.
+4. Make one store-wide **Website Storefront** Flash Deal live for **All Customers**: a code, and a
+   start and end 24 hours apart, with the code's dates the same. Its **Shows as** line reads
+   **Flash Deal**. In a new private window on the home page → the cookie banner shows and the
+   Flash Deals panel does not. Answer the banner → the panel slides out by itself and the deal
+   shows its end time. Close it and open a product page → only the vertical **Flash Deals** tab
+   shows, in the middle of the right edge.
 5. Open the basket, checkout, account and sign-in pages → no tab and no panel.
 6. With the panel open, open the basket drawer → the drawer covers the panel. On a phone, the
-   basket button stays visible above it.
+   basket button stays visible below the panel.
 7. As a guest, put an item in the basket and go to checkout → that promotion's code is filled in.
    Set the promotion inactive afterwards.
 
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.
 
+
+### Flash Deals and UK consumer law
+
+**Why the rules above exist.** Calling something a "Flash Deal", "Ending soon" or "limited time"
+tells shoppers that the saving is real and will end. If that is not true, the claim is unlawful.
+
+- The [Digital Markets, Competition and Consumers Act 2024, Schedule 20 paragraph 7](https://www.legislation.gov.uk/ukpga/2024/13/schedule/20/paragraph/7)
+  bans outright falsely stating that a product, or particular terms, will only be available for a
+  limited time. This has applied since 6 April 2025, and the CMA can fine a business directly.
+- The CMA's guidance,
+  [Unfair commercial practices (CMA207)](https://www.gov.uk/government/publications/unfair-commercial-practices-cma207)
+  and
+  [Using urgency and price reduction claims online](https://www.gov.uk/government/publications/using-urgency-and-price-reduction-claims-online),
+  names the usual ways a time limit becomes false.
+
+The shop enforces the parts the data can prove: every deal in the panel has a real code, a real
+end date, and a code that stops working at that end date. The rest is up to you.
+
+**Never do these with a Flash Deal or an Ending soon deal:**
+
+1. **Extend it while it is running**, or move its end date later. The end you stated must be the
+   real end.
+2. **Re-run it, or a deal that is substantially the same, straight after it ends.** The first
+   deal's "limited time" would then have been false. Leave a clear gap, and change the offer.
+3. **Reissue a code**, or create a new code with the same terms, to keep a "limited" offer going.
+4. **Put "flash", "ends soon", "last chance" or "today only" in a carousel promotion's headline,
+   description or badge.** Carousel promotions make no time claim, so their text must not either.
+5. **Quote a "was" price, or "x% off", against a price that was not genuinely charged** for a
+   reasonable time beforehand.
+
+**The New badge** is shown automatically for the first 3 days after a carousel promotion starts.
+It only says the promotion is new, which is true, so it makes no time claim.
+
+**If you are unsure,** for example about a deal that repeats every week or one tied to stock
+running out, ask the store owner before running it. This section is guidance on the shop's own
+rules, not legal advice.
 
 ## Bundles — `/staff/bundles`
 
