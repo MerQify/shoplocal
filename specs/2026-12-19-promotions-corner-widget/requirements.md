@@ -322,6 +322,10 @@ R19. **Coexistence.**
        R18 viewport: `FloatingContact`'s toggle, the floating basket button, `RewardsLauncher`'s
        control or the cookie banner. On phones the tab covers a strip of page content at the right
        edge; the owner accepted that on 20 Dec 2026.
+     - While `FloatingContact`'s menu is open, the Flash Deals tab is not visible. It reappears when
+       the menu closes. (Owner decision, 20 Dec 2026, validation run 3: the open menu's buttons
+       covered the tab's left edge.) `FloatingContact` sets `data-contact-open` on `<html>` while
+       its menu is open, and the widget hides on that attribute, mirroring `data-offers-open`.
 
 R20. **Motion, icons, copy.**
      - No file added or changed by this slice contains `transition-all`. Every widget transition

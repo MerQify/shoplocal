@@ -74,6 +74,9 @@ slice rather than open a new one.
   phones and the panel sized per device. On phones the tab covers a narrow strip at the right
   edge; the owner accepted that.
 - A slim scrollbar is used inside the panel only.
+- While the help/contact menu is open, the Flash Deals tab steps aside (validation run 3, 20 Dec):
+  the open menu's buttons covered the tab's left edge. This mirrors the help button hiding while
+  the panel is open.
 - The panel's own words change from "offer" to "deal" to match its title.
 
 **What may be called a Flash Deal (the legal basis).** No UK law defines "flash deal". But
