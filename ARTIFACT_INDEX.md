@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-18T11:39:05.712Z` · commit `9b776a72` · `441` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-20T06:41:08.264Z` · commit `b9ae0e81` · `442` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -424,6 +424,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [A £0.00 price makes the product out of stock](specs/2026-12-14-zero-price-out-of-stock/plan.md) | spec | 1.0.0 | 2026-12-14 | approved | internal | When the staff product form saves a £0.00 price, store the stock as Tracked with a count of 0 so the product cannot be bought, and tell staff why. |
 | [Loaders never write a "£0.00" unit label](specs/2026-12-15-loader-zero-unit-label/plan.md) | spec | 1.0.0 | 2026-12-15 | approved | internal | The catalogue loaders and the stock import write an empty unit label, not "£0.00", for a product with no price, so the next import cannot bring back the labels cleared on go-live day. |
 | [Enlarge a promotion's picture; the storefront shows website promotions only (plan)](specs/2026-12-18-promotion-picture-enlarge/plan.md) | spec | 1.0.0 | 2026-12-18 | approved | internal | Slice A of the promotions UX work (#1871): shoppers can open a promotion's whole picture from the landing-page carousel, and the storefront stops showing promotions saved for WhatsApp, Facebook or Instagram. |
+| [Promotions corner widget with audience-aware eligibility (plan)](specs/2026-12-19-promotions-corner-widget/plan.md) | spec | 1.0.0 | 2026-12-19 | approved | internal | Slice B of the promotions UX work (#1872, resolves #1876): store-wide and discount-code promotions move from the landing carousel into an auto-expanding corner widget, and one fail-closed customer-type rule governs the carousel, the widget and checkout auto-apply. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |

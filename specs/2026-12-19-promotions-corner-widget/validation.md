@@ -1,0 +1,85 @@
+# Promotions corner widget with audience-aware eligibility (validation)
+
+> **Testing Strategy (Lean 80/20 Model)**
+> Provide enough testing to give confidence without creating unnecessary or duplicate tests. Avoid testing the same behaviour multiple times at different levels unless doing so provides additional confidence.
+>
+> **The Main Principle:**
+> - **Build:** Did we build the component correctly?
+> - **Validate:** Does the feature work correctly in the real system?
+> - **Release:** Is the complete system safe, reliable, and ready for users?
+
+## Testing Areas
+
+The rules live in pure modules (placement, eligibility, ranking, fingerprint, routes, cookie, swipe)
+and are unit tested, so each rule is proven once. Two areas carry extra risk and get real-system
+checks:
+
+- **Checkout auto-apply** is a money path. It gets unit tests plus a staging test-card regression
+  (R25), and the manual-code path is proven untouched by `git diff` plus unchanged tests (R22).
+- **The widget** is a UI change across four layouts. It gets a real-browser pass covering what
+  jsdom cannot: media queries, the session cookie's lifetime, focus, layering and swipe.
+  Accessibility is checked in the same pass.
+
+**Where the browser checks run.** Use `npm run preview` (`http://localhost:8787`) if the dev
+database is reachable; the endpoint and the landing page read the database, so `npm run dev` is
+not valid. Otherwise run them on `aheed-staging.merqify.com` after the `staging` merge. Record in
+the result which one was used. The R25 rows run on staging only.
+
+**Test data (staging, Aheed).** Create these through `/staff/promotions`, all with channel
+**Website Storefront**, and set every one **inactive** when validation ends:
+
+| Name | Target | Code | Segment | Priority |
+| --- | --- | --- | --- | --- |
+| A | store-wide | code `VALALL` (10%, min £0) | All customers | 5 |
+| B | store-wide | code `VALNEW` (£2 off, min £20) | New customers | 1 |
+| C | store-wide | code `VALRET` (5%) | Returning customers | 2 |
+| D | store-wide | none | All customers | 9 |
+| E | one department | none | All customers | 3 |
+
+Accounts:
+
+- **N**: a signed-in customer with no order outside `PENDING_PAYMENT`/`CANCELLED`. A fresh
+  registration is fine.
+- **R**: a signed-in customer with at least one confirmed order.
+
+Record which emails were used, never their passwords.
+
+**Fresh session.** Every "new session" step uses a new incognito or InPrivate window, closed
+before the next step that needs a new session.
+
+## Validation Steps
+
+| Req | Testing Area | How to verify |
+| --- | --- | --- |
+| R1 | Unit | `npx vitest run tests/promotion-placement.test.ts` exits 0. Open the test and confirm all 7 target combinations from R1 are asserted. |
+| R2 | Unit | `npx vitest run tests/promotion-eligibility.test.ts` exits 0. Confirm cases for unknown status with each of the 4 segments (only `ALL` true), and a non-`WEBSITE` row that is false for every status. |
+| R3 | Unit, Integration | 1. `npx vitest run tests/repository-purity.test.ts tests/repository-client-injection.test.ts` exits 0, and `git diff origin/staging -- tests/repository-purity.test.ts tests/repository-client-injection.test.ts` prints nothing.<br>2. Read `lib/repositories/customer-status.ts`: every query is a read with `vendorId` in its `where`, and the excluded statuses are exactly `PENDING_PAYMENT` and `CANCELLED`.<br>3. In staging, R25 step 3 (account N) and step 4 (account R) exercise both outcomes against the real database. |
+| R4 | Unit | `npx vitest run tests/customer-status-service.test.ts` exits 0. Confirm it asserts no repository or Prisma call for `userId = null`, and `{ known: false }` when the repository throws. |
+| R5 | Unit | `npx vitest run tests/promotion-eligibility.test.ts` exits 0. Confirm a fixture where a priority-1 `NEW_CUSTOMER` row outranks a priority-9 `ALL` row for a known new customer, a fixture where basket relevance beats priority, and one asserting at most 4 results. |
+| R6 | Unit | `npx vitest run tests/promotion-fingerprint.test.ts` exits 0. Confirm one case per material field (10 inputs) and one per non-material field (7 inputs). |
+| R7 | Unit, Integration | 1. `npx vitest run tests/promotion-eligibility.test.ts` exits 0, including the `selectCarouselPromotions` cases.<br>2. `git diff origin/staging -- lib/landing-promotion-cache.ts lib/promotions-service.ts` prints nothing.<br>3. Browser, signed out, Aheed home page with test data active: the carousel's dots/slides include E, and none of A, B, C or D. |
+| R8 | Unit, Integration | 1. `npx vitest run tests/promotion-widget-route.test.ts` exits 0.<br>2. Browser, signed out: open `/api/promotions/widget`. Status 200, `Cache-Control` is `private, no-cache, no-store, must-revalidate`, the body has at most 4 promotions, and each has exactly the R8 fields.<br>3. With test data active, the guest list contains D and A (in that order) and neither B nor C. |
+| R9 | Unit, System | 1. Unit tests for below, equal to and above the minimum pass (in the R8 or eligibility test file).<br>2. Browser as account N with a basket under £20: the B card shows "Add £X more to use this offer" with the correct X. After adding items to pass £20 and reloading the endpoint, `addMoreLabel` is `null`. |
+| R10 | Unit | `npx vitest run tests/promotion-widget-routes.test.ts` exits 0 and covers every path listed in R10. |
+| R11 | Unit, System | 1. `git grep -n "<PromotionWidget" -- app components` shows exactly one hit, in `components/layout/StorefrontChrome.tsx`.<br>2. Browser: view-source of `/` contains no widget markup (search for `Show offers`). The Network panel shows one request to `/api/promotions/widget` after load.<br>3. On `/cart`, `/checkout` (with a basket) and `/login`, no tab is present. |
+| R12 | Unit, Security | 1. `npx vitest run tests/promotion-widget-session.test.ts tests/storage-keys.test.ts` exits 0.<br>2. Run the R12 `git grep` and confirm the hits are exactly the four files listed.<br>3. Browser DevTools → Application → Cookies, after auto-expansion: `store_promo_widget` shows Expires "Session", `Secure` ticked, `SameSite` Lax, and a value with no email, name or user id. |
+| R13 | System | Browser, fresh session, guest:<br>1. On the expanded D card, select "Hide this offer". D disappears and A shows. Navigate to `/categories`: D is still gone.<br>2. In staff, change D's headline. Reload a shop page in the **same** session: D is back.<br>3. In staff, change only D's priority. Hide D again, then reload: D stays hidden.<br>4. Hide every remaining card: no tab renders. |
+| R14 | System | 1. Fresh session, guest, cookie banner showing on `/`: the widget does not expand while the banner shows. Choose "Essential Only": the widget expands with D at once, and focus is not moved into it (`document.activeElement` is unchanged).<br>2. Close it, then navigate to 2 more shop pages, reload, and open `/` in a new tab of the same window: it never expands by itself.<br>3. Close the window and open a new fresh session on a **product** page: it expands there, since R14 does not require the home page.<br>4. Repeat step 1's expansion check at viewports 375 × 667, 768 × 1024 and 1024 × 768 (tablet) and 1440 × 900. |
+| R15 | Accessibility | Keyboard only:<br>1. Tab to the tab button; its accessible name is "Show offers (N)". Enter opens the panel and focus lands on its heading.<br>2. Esc closes it and focus returns to the tab button.<br>3. Open it, go to offer 2, close it with "Close offers", and reopen: offer 2 shows. |
+| R16 | Accessibility | Browser accessibility tree (DevTools) or a screen reader:<br>1. The panel is `role=dialog`, `aria-modal=false`, named by the headline.<br>2. Tab moves past the panel's last control out into the page, so there is no trap.<br>3. "Offer 2 of 4" is announced on Next.<br>4. On the first offer "Previous offer" is disabled, and on the last "Next offer" is disabled.<br>5. With only 1 eligible offer, no indicator and no arrows render.<br>6. No text overlaps the picture. |
+| R17 | Unit, System | 1. `npx vitest run tests/swipe.test.ts` exits 0.<br>2. DevTools device mode at 375 × 667 with touch emulation: a left drag moves to the next offer, a right drag to the previous one, and a vertical drag over the panel does not change the offer. |
+| R18 | System | At each viewport, 375 × 667, 768 × 1024, 1024 × 768, 1280 × 800 and 1440 × 900, with the panel expanded, run in the console:<br>`const p=document.querySelector('[role=dialog][aria-modal=false]').getBoundingClientRect(),h=document.querySelector('header').getBoundingClientRect(); [p.left>=0,p.right<=innerWidth,p.bottom<=innerHeight,p.top>=h.bottom,document.documentElement.scrollWidth<=innerWidth]`<br>Every value is `true`. Confirm the layout matches the R18 table: sheet / 400 stacked / 560 side-by-side / 400 stacked. Confirm every widget control is at least 44 × 44 px (`getBoundingClientRect` on each button). |
+| R19 | System | 1. With the panel expanded, `FloatingContact`'s toggle is not visible at every viewport, and at 375 × 667 the rewards launcher is not visible either. Both return after closing.<br>2. With the panel expanded on a product page, add to basket: the basket message renders above the panel.<br>3. Open the cart drawer: it covers the panel.<br>4. Collapsed, at each R18 viewport, the tab's and the contact toggle's `getBoundingClientRect()` boxes do not intersect. |
+| R20 | Unit, Accessibility | 1. `git diff origin/staging --name-only \| xargs grep -l "transition-all"` prints nothing.<br>2. `npx vitest run tests/icon-imports.test.ts` exits 0.<br>3. If the registry changed, `npm run icons:build` leaves `git status` clean.<br>4. With DevTools "Emulate prefers-reduced-motion: reduce", opening and paging the panel shows no animation.<br>5. `git grep -n -i "aheed\|srimart\|grocer" -- components/promotions` prints nothing. |
+| R21 | Unit | `npx vitest run tests/promotions-checkout.test.ts` exits 0. In `git diff origin/staging -- tests/promotions-checkout.test.ts`, existing cases change only by the status argument and the `channel`/`audienceSegment` fixture fields, and each new R21 case is present. |
+| R22 | Regression | 1. Run the R22 `git diff --stat` command: it prints nothing.<br>2. `git diff origin/staging --stat -- tests/discounts.test.ts tests/discounts-preview.test.ts tests/discounts-repository.test.ts tests/checkout-code-apply.test.tsx tests/checkout-prefilled-code.test.tsx tests/discount-code-throttle.test.ts` prints nothing.<br>3. `npx vitest run` on those files exits 0.<br>4. The R25 step 5 rows pass. |
+| R23 | Unit, Security | 1. `npx vitest run tests/privacy-cookies-section.test.tsx` exits 0.<br>2. Browser `/privacy#cookies` shows `store_promo_widget` with the R23 wording (session only, deleted when the browser closes, no personal information). |
+| R24 | Docs | Read the three diffs against each R24 point. `npm run kms:check-generated` exits 0. Then run `npm run kms:assemble:internal` and the Next build in `kms/site-internal`, both exiting 0. |
+| R25 | Regression, System | On `aheed-staging.merqify.com` with Stripe test card `4242 4242 4242 4242`, test data active, a basket over £20 (so B's minimum is met), and one row per case in a results table below (expected discount, actual discount, order total, order number):<br>1. Guest: the checkout banner says A (`VALALL`) was applied. Pay, and the order discount equals 10% of the subtotal.<br>2. Make A inactive. Guest: no promotion banner and the code box is empty. Type `VALNEW`: accepted, £2 off, as before this slice. Pay.<br>3. Account N, A still inactive: the banner shows B (`VALNEW`) applied. Pay.<br>4. Account R: B is not auto-applied, and C (`VALRET`) is. Pay.<br>5. In each of cases 1–4, before paying, clear the code and type `VALALL`, then an invalid `NOPE123`: `VALALL` is accepted with 10% and `NOPE123` refused with the same message as before.<br>Refund the test payments in Stripe test mode afterwards. |
+| R25 (SriMart) | System | On `srimart-staging.merqify.com`, create one store-wide `ALL` promotion with no code, then repeat R11 step 3, R14 step 1 and R18 at 375 × 667 and 1440 × 900. The widget uses SriMart's colours (brand tokens, not Aheed's). Set the promotion inactive afterwards. |
+| R26 | Docs | `git diff origin/staging -- CHANGELOG.md` shows an entry for #1872/#1876. |
+| R27 | Gates | `npm run lint`, `npm run typecheck`, `npx vitest run --maxWorkers=4`, `npm run format:check` and `npm run build` all exit 0 locally, and the PR's CI run is green. |
+
+## Results
+
+_Filled in at /validate._
