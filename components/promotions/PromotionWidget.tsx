@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons/Icon";
 import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
-import { isWidgetRoute } from "@/lib/promotion-widget-routes";
+import { isAutoExpandRoute, isWidgetRoute } from "@/lib/promotion-widget-routes";
 import {
   EMPTY_WIDGET_SESSION,
   hidePromotion,
@@ -23,8 +23,12 @@ import { CONSENT_CHANGE_EVENT, readBrowserConsent } from "@/lib/storage-keys";
  * this visitor by `GET /api/promotions/widget`, fetched after the page has rendered.
  *
  * - Shown only on shop pages (`isWidgetRoute`); one instance, mounted in `StorefrontChrome`.
- * - Opens by itself once per browser session (the `PROMO_WIDGET_COOKIE` flag), and only once the
- *   cookie banner has been answered, so the two never compete. Opening by itself never moves focus.
+ * - Opens by itself once per browser session (the `PROMO_WIDGET_COOKIE` flag), only on home,
+ *   department and search pages (`isAutoExpandRoute`), so it never covers a product's add-to-basket
+ *   control unasked, and only once the cookie banner has been answered, so the two never compete.
+ *   Opening by itself never moves focus.
+ * - `z-30`: below the sticky header's `z-40` layer, which holds the cart drawer and the floating
+ *   basket button, so both always cover the widget (`specs/design-system.md`, layer order).
  * - Non-modal: no focus trap, the page stays usable (`specs/design-system.md`, "Modal surfaces").
  * - While open it sets `data-offers-open` on `<html>`, which `StorefrontChrome` uses to hide the
  *   contact control everywhere and the rewards control below 768 px.
@@ -69,10 +73,11 @@ export function PromotionWidget() {
   const count = visible.length;
   const renders = onWidgetRoute && count > 0;
   const open = renders && expanded;
+  const mayAutoExpand = renders && isAutoExpandRoute(pathname);
 
   // Opens by itself once per session, and not while the cookie banner is still asking.
   useEffect(() => {
-    if (!renders || readWidgetSession().autoExpanded) return;
+    if (!mayAutoExpand || readWidgetSession().autoExpanded) return;
     const expandOnce = () => {
       const latest = readWidgetSession();
       if (latest.autoExpanded) return;
@@ -87,7 +92,7 @@ export function PromotionWidget() {
     }
     window.addEventListener(CONSENT_CHANGE_EVENT, expandOnce, { once: true });
     return () => window.removeEventListener(CONSENT_CHANGE_EVENT, expandOnce);
-  }, [renders]);
+  }, [mayAutoExpand]);
 
   // Lets the chrome hide the floating controls the open panel would collide with.
   useEffect(() => {
@@ -153,7 +158,7 @@ export function PromotionWidget() {
         type="button"
         onClick={openFromTab}
         aria-label={`Show offers (${count})`}
-        className="fixed right-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-40 flex min-h-11 items-center gap-2 rounded-l-2xl rounded-tr-none bg-action py-2 pl-3 pr-4 text-sm font-bold text-white shadow-[0_8px_30px_rgb(0,0,0,0.2)] hover:bg-action-hover motion-safe:transition-colors sm:bottom-[calc(10.5rem+env(safe-area-inset-bottom))]"
+        className="fixed right-0 bottom-[calc(9.5rem+env(safe-area-inset-bottom))] z-30 flex min-h-11 items-center gap-2 rounded-l-2xl rounded-tr-none bg-action py-2 pl-3 pr-4 text-sm font-bold text-white shadow-[0_8px_30px_rgb(0,0,0,0.2)] hover:bg-action-hover motion-safe:transition-colors sm:bottom-[calc(10.5rem+env(safe-area-inset-bottom))]"
       >
         {/* The folded corner. */}
         <span
@@ -187,7 +192,7 @@ export function PromotionWidget() {
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
       onPointerCancel={() => (dragStart.current = null)}
-      className="fixed inset-x-0 bottom-0 z-40 flex max-h-[60vh] touch-pan-y flex-col overflow-y-auto rounded-t-2xl border border-black/10 bg-white pb-[calc(5rem+env(safe-area-inset-bottom))] text-primary shadow-[0_-8px_30px_rgb(0,0,0,0.2)] md:inset-x-auto md:right-6 md:bottom-24 md:max-h-[calc(100dvh-16rem)] md:w-[400px] md:rounded-2xl md:pb-4 md:shadow-[0_8px_30px_rgb(0,0,0,0.25)] md:max-xl:landscape:max-h-[min(80vh,calc(100dvh-12rem))] md:max-xl:landscape:w-[560px]"
+      className="fixed inset-x-0 bottom-0 z-30 flex max-h-[60vh] touch-pan-y flex-col overflow-y-auto rounded-t-2xl border border-black/10 bg-white pb-[calc(5rem+env(safe-area-inset-bottom))] text-primary shadow-[0_-8px_30px_rgb(0,0,0,0.2)] md:inset-x-auto md:right-6 md:bottom-24 md:max-h-[calc(100dvh-16rem)] md:w-[400px] md:rounded-2xl md:pb-4 md:shadow-[0_8px_30px_rgb(0,0,0,0.25)] md:max-xl:landscape:max-h-[min(80vh,calc(100dvh-12rem))] md:max-xl:landscape:w-[560px]"
     >
       <div className="flex items-center justify-between gap-2 px-4 pt-3">
         <p className="text-xs font-bold uppercase tracking-wide text-primary-muted">Offers</p>

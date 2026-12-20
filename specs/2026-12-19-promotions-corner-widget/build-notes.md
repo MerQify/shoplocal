@@ -90,8 +90,16 @@ Spec commit `64eb2648`. Base `origin/staging` at `b9ae0e81` (includes `#1871`). 
   - `GET /api/promotions/widget` returned `200` with `Cache-Control: private, no-cache, no-store, must-revalidate` and `{"promotions":[]}`. That list is correct: dev's only active promotion (Aheed "Weekend Meat Sale", a department one with a code) has ended.
   - The server-rendered `/` HTML contained none of "Show offers", "Offer 1 of", "Close offers" or "Hide this offer".
 
+**Fix after validation run 1 (spec amended in `71c6747b`, owner decisions 20 Dec 2026):**
+
+- **R19: the widget moved from `z-40` to `z-30`.** The cart drawer and the floating basket button render inside the sticky `<header>` (`components/layout/Header.tsx`, `sticky top-0 z-40`). That is a stacking context, so their own `z-50` only orders them within the header. A `z-40` widget later in the DOM painted over the open drawer, and on phones over the basket button. Both surfaces (tab and panel) are now `z-30`. `specs/design-system.md` records the header as a stacking context in the layer table. No other fixed or sticky storefront surface uses `z-30` or `z-40`.
+- **R10/R14: automatic opening only on home, department and search pages.** `isAutoExpandRoute` was added to `lib/promotion-widget-routes.ts`. The component's auto-expand effect now keys on `mayAutoExpand = renders && isAutoExpandRoute(pathname)`. Arriving on a product page first leaves the session flag unset, and moving on to a department page flips `mayAutoExpand` to true, which runs the effect.
+- **R24:** the spec commit replaced `plan.md`'s bare `<https://…>` autolink with a Markdown link. The MDX docs build failed on it.
+- **Docs:** the staff guide (2.31.1), shopper guide (1.14.1), design system (1.28.1) and the CHANGELOG wording now say where the panel opens by itself.
+
 ## Decisions taken during the build
 
+- **Layer (superseded).** The build placed the widget at `z-40`; see the fix above, now `z-30`.
 - **Tab position.**
   - The collapsed tab sits on the right edge (`right-0`), at `bottom-[calc(9.5rem+safe-area)]`, or `10.5rem` from `sm`.
   - That is just above `FloatingContact`'s toggle, whose top edge is at 144 px, or 160 px from `sm`. This satisfies R19's no-intersection rule.

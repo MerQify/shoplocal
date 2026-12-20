@@ -4,7 +4,7 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.14.0"
+version: "1.14.1"
 updated: 2026-12-20
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
@@ -17,7 +17,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
 
 ## Browsing & Finding Products
 - **Homepage:** Check the top banner and featured products carousel for the latest offers. To see the whole picture of an offer, select **Enlarge picture** (the button in its top corner); press Esc or **×** to close it.
-- **Offers:** Store-wide offers and discount codes are in the **Offers** panel at the bottom right of the shop pages (on a phone, along the bottom of the screen). It opens by itself the first time you visit in a browser session. Swipe sideways or use the arrows to move between offers, and choose **Close offers** (or press Esc) to fold it away; the **Offers** tab on the right edge opens it again. **Hide this offer** stops that offer showing until you close your browser. If an offer needs a minimum spend, the panel tells you how much more to add.
+- **Offers:** Store-wide offers and discount codes are in the **Offers** panel at the bottom right of the shop pages (on a phone, along the bottom of the screen). It opens by itself once per browser session, on the home, department or search page. Swipe sideways or use the arrows to move between offers, and choose **Close offers** (or press Esc) to fold it away; the **Offers** tab on the right edge opens it again. **Hide this offer** stops that offer showing until you close your browser. If an offer needs a minimum spend, the panel tells you how much more to add.
 - **Categories:** Use the menu to browse by category (e.g., Fresh Produce, Meat).
 - **Product Details:** Click on any product to see more information, including whether it is Organic, Fresh, or Halal. You can also read reviews left by other customers.
 - **Search:** Use the search bar to find specific items quickly.

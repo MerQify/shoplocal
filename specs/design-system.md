@@ -4,7 +4,7 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.28.0"
+version: "1.28.1"
 updated: 2026-12-20
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
@@ -638,11 +638,17 @@ Several controls share the bottom of the storefront. Their order is fixed, lowes
 
 | Layer | Surfaces |
 | --- | --- |
-| `z-40` | The offers widget (tab and panel), level with the sticky header |
-| `z-50` | Cookie banner, `FloatingContact`, the floating cart button and the cart drawer, `RewardsLauncher` |
+| `z-30` | The offers widget (tab and panel) |
+| `z-40` | The sticky `<header>`, **a stacking context**: the floating cart button and the cart drawer render inside it, so their own `z-50` only orders them within the header |
+| `z-50` | Cookie banner, `FloatingContact`, `RewardsLauncher` |
 | `z-[60]` | `CartFeedback` (the "added to basket" message) |
 
-So the consent choice, the basket and the basket message are never hidden by an offer. While the
+So the consent choice, the basket and the basket message are never hidden by an offer. **A fixed
+surface meant to sit below the cart drawer must be below `z-40`, not below `z-50`**: the widget first
+shipped to validation at `z-40`, and being later in the DOM it painted over the open drawer and, on
+phones, over the basket button (#1872, 20 Dec 2026). The widget opens by itself only on home,
+department and search pages, never on a product or bundle page, so it never covers an
+add-to-basket control unasked. While the
 offers panel is open it sets `data-offers-open` on `<html>`, and `StorefrontChrome` hides
 `FloatingContact` (all widths) and `RewardsLauncher` (below 768 px, where the offers sheet spans the
 width) through that attribute. The collapsed tab sits on the right edge above `FloatingContact`, so

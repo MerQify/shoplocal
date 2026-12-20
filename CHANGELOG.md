@@ -9,7 +9,9 @@ every branch merges.
 - **Feature: corner offers widget, and customer type now counts (#1872, resolves #1876).**
   Store-wide and discount-code promotions move from the home-page carousel into an **Offers** panel
   in the bottom-right corner of the shop pages (a bottom sheet on phones). It opens by itself once
-  per browser session, after the cookie banner is answered, without taking focus; offers can be
+  per browser session on a home, department or search page (never on a product or bundle page),
+  after the cookie banner is answered, without taking focus, and the basket and cart drawer always
+  stay on top of it; offers can be
   swiped or stepped through, closed and hidden for the session. A promotion's **Audience Segment**
   now decides who sees it in the carousel and the widget, and whether checkout fills in its code:
   a guest or unrecognised visitor gets "All Customers" promotions only, and checkout auto-apply

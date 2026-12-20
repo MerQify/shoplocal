@@ -15,3 +15,19 @@ export function isWidgetRoute(pathname: string | null): boolean {
     pathname.startsWith("/bundles/")
   );
 }
+
+/**
+ * #1872 (owner decision, 20 Dec 2026) — the pages where the widget may open by itself: home,
+ * departments and search. Product and bundle pages show only the tab, so the panel never covers a
+ * page's add-to-basket control unasked; the session's one automatic opening waits for the next of
+ * these pages instead.
+ */
+export function isAutoExpandRoute(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return (
+    pathname === "/" ||
+    pathname === "/categories" ||
+    pathname.startsWith("/categories/") ||
+    pathname === "/search"
+  );
+}

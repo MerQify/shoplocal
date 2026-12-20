@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.31.0"
+version: "2.31.1"
 updated: "2026-12-20"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -428,8 +428,10 @@ for store admins and count against the daily AI allowance.
 - **The homepage carousel** shows product promotions, bundle promotions and department promotions
   without a discount code.
 
-A promotion never appears in both. The widget shows at most four, and opens by itself once per
-browser session on the home, department, search, product and bundle pages. A shopper can hide an
+A promotion never appears in both. The widget shows at most four. Its tab appears on the home,
+department, search, product and bundle pages, and it opens by itself once per browser session on
+the first home, department or search page a shopper visits (never on a product or bundle page, so it
+never covers the Add to cart button). A shopper can hide an
 offer for the rest of their session; it comes back if you change its headline, description, picture,
 badge, button text, link or the code's offer. Changing only its priority, dates or the active switch
 does not bring it back.
