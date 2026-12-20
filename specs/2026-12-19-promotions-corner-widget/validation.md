@@ -167,6 +167,35 @@ When finished, set every test promotion **inactive**.
 
 ## Results
 
+### Run 2 — 2026-12-20, fix `93b1051d` on spec `71c6747b`: PASS locally, R25 pending
+
+Same conditions as run 1: **not independent** (same context, Opus 5.5, no Clear), preview on the
+dev database with A–E reseeded and then set inactive, and a Chrome viewport fixed at 1280 × 551. Run
+from the top.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1–R6, R10 | Pass | Tests pass, including `isAutoExpandRoute` (39 route tests); purity tests unchanged; repository reads unchanged. |
+| R7, R8, R11 | Pass | Cache and service diff empty; guest endpoint 200, exact header, 10 fields, D then A; SSR `/` shows only E and no widget markup; one mount; no tab or panel on `/cart` (live DOM) or in the SSR of `/checkout`, `/login`, `/privacy`. |
+| R9 | Partly unverified | Unit tests pass; the account-N browser step was not run. |
+| R12 | Pass (spec note as run 1) | Cookie has no expiry, Secure, SameSite Lax, path `/`, value `1.1[.<uuid>~<hex>]…`. |
+| R13 | Pass | Hide; headline edit brings it back; priority-only edit does not; hiding all removes the tab and clears `data-offers-open`. |
+| R14 | Pass at 1280 px | Waits for the banner, opens on the answer at `z-30` without moving focus. **Amended step 3:** a new session on a product page shows only the tab and leaves the flag unset; following a link to `/categories` then opens it by itself, without moving focus. A new session on `/bundles` shows only the tab. A new tab in the same session does not reopen it. |
+| R15, R16, R17 | Pass | As run 1: names, focus in and back, Esc, offer 2 on reopen, dialog semantics, no trap (real Tab leaves the panel), disabled ends, single-offer case, no text over the picture, swipe classification, `touch-action: pan-y`. |
+| R18 | Pass at 1280 × 551 only | Five checks true, 400 px, picture above, no control under 44 px. Compiled CSS as run 1. Mobile and tablet unverified in a browser. |
+| **R19** | **Pass at 1280 px** | Widget `z-30`. With the panel open, the cart drawer covers it at all three hit-test points (screenshot), and the basket button hit-tests to itself. Contact toggle hidden while open; tab and toggle do not intersect. The 375 × 667 basket-button check is unverified (viewport) but follows from the same stacking order: the button sits in the header's `z-40` context above `z-30`. |
+| R20 | Pass (spec note as run 1) | No code file contains `transition-all`; no vendor words; icon registry unchanged. |
+| R21, R22 | Pass (staging part pending) | Tests and diffs as run 1; guest checkout on dev shows "VALALL automatically applied". |
+| R23 | Pass | Privacy entry wording present. |
+| **R24** | **Pass** | `kms:check-generated` and `kms:assemble:internal` pass; the `kms/site-internal` build compiles and generates 446/446 pages. |
+| R25 | Unverified | Staging only, after the `staging` merge. |
+| R26 | Pass | CHANGELOG entry present and updated for the fix. |
+| R27 | Pass locally | lint, typecheck, 558 test files (7869 tests), build and the iOS 15.4 check pass. `format:check` flagged only the untracked scratch scripts used for this run (since deleted). CI pending. |
+
+**Still open before production:** R25 on staging (test-card matrix and SriMart), the R14, R17, R18
+and R19 checks at phone and tablet sizes (SC-3, on a real device or device mode), R9's account-N
+step, and the owner's cookie-classification sign-off.
+
 ### Run 1 — 2026-12-20, build `7d190579`: FAIL
 
 **Not independent.** Run in the same context that built the slice, on Opus 5.5, without a Clear
