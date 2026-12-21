@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.32.0"
-updated: "2026-12-20"
+version: "2.33.0"
+updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -475,6 +475,23 @@ only for a **Website Storefront** promotion the customer qualifies for under the
 the shopper types in, or one from a referral link, works exactly as before, whatever the
 promotion's channel or customer type.
 
+**Discount codes never stack on items already on offer (`#1889`).** A percentage or fixed-amount
+code takes money off only the basket lines that are not already discounted. A line is skipped when:
+
+- the product shows a **was-price** (its original price is above its current price);
+- the line is charged a **multi-buy price** (for example "4 for £18"). Bundles add their products
+  one by one at their multi-buy prices, so this is how a bundle's saving is recognised;
+- another live promotion **with its own code** targets that product, its department or its bundle.
+  A code still works on its own promotion's target, so "20% off Rice" applies to full-price rice.
+
+Skipped lines don't count towards the code's minimum spend either. At checkout the shopper sees
+what the code applied to ("on £24.50 of eligible items"), or, when everything in the basket is
+already discounted, "This code doesn't apply to items already on offer, multi-buy prices or items
+in another promotion." Every code-backed promotion in the carousel and the Flash Deals panel says
+"Excludes items already on offer and bundles." Free-delivery codes are not affected. Checkout fills
+in a code by itself only when it would apply to the basket. Don't attach a code to a bundle
+promotion: its products are usually multi-buy priced, so the code would take nothing off.
+
 **Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-20 on
 staging after PR #1885 (`e87563e`), steps 1-3 only; steps 4-7 have not run. Any other result: stop
 and reopen `#1872`.
@@ -535,6 +552,9 @@ end date, and a code that stops working at that end date. The rest is up to you.
    description or badge.** Carousel promotions make no time claim, so their text must not either.
 5. **Quote a "was" price, or "x% off", against a price that was not genuinely charged** for a
    reasonable time beforehand.
+6. **Hide the code's conditions.** A code never applies to items already on offer, multi-buy
+   prices or bundles (`#1889`), and the shop says so under every code-backed promotion. Don't
+   word a headline or description as if it did ("10% off everything").
 
 **The New badge** is shown automatically for the first 3 days after a carousel promotion starts.
 It only says the promotion is new, which is true, so it makes no time claim.

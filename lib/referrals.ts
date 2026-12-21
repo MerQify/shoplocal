@@ -13,6 +13,18 @@ export const REFERRAL_REWARD_POINTS = 100; // 100 points reward for referrer
 export const MIN_REFERRAL_ORDER_PENCE = 2000; // £20.00 minimum order
 
 /**
+ * #1889 R17 — the referral offer's terms, stated wherever the offer is. A referral code is a
+ * FIXED_AMOUNT code, so it skips items already on offer (`lib/discount-eligibility.ts`) and its
+ * minimum is judged on the eligible items only. Owner's wording, 21 Dec 2026.
+ */
+export function referralTerms(minimumPence: number = MIN_REFERRAL_ORDER_PENCE): string {
+  return `Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded, as are items in other promotions. Only full-price items count towards the ${formatPrice(minimumPence)} minimum.`;
+}
+
+/** #1889 R17 — the short form for share messages with little room. */
+export const REFERRAL_TERMS_SHORT = "Full-price items only.";
+
+/**
  * #987 — the 32 characters a referral code is drawn from: A–Z and 2–9 without `0`, `1`, `O` and
  * `I`, so a code read aloud or retyped is not ambiguous. 32 is a power of two, so `byte & 31` picks
  * every character with equal probability (no modulo bias).
@@ -122,9 +134,10 @@ export function buildShareLinks(
   // friend on ANY order at or over MIN_REFERRAL_ORDER_PENCE (evaluateCode), and nothing restricts
   // it to a first order. These messages leave the site, so they must not promise a rule that isn't.
   const minimum = formatPrice(MIN_REFERRAL_ORDER_PENCE);
-  const shareMessage = `Join me on ${storeName}! Use my invite link to get ${discount} off an order of ${minimum} or more:`;
+  // #1889 R17 — every message states the terms: the short form where room is tight, in full by email.
+  const shareMessage = `Join me on ${storeName}! Use my invite link to get ${discount} off an order of ${minimum} or more. ${REFERRAL_TERMS_SHORT}`;
   const emailSubject = `Special invitation to shop at ${storeName}`;
-  const emailBody = `Hi,\n\nI thought you would like ${storeName}. Use my personal referral link to get ${discount} off an order of ${minimum} or more:\n\n${referralUrl}\n\nHappy shopping!`;
+  const emailBody = `Hi,\n\nI thought you would like ${storeName}. Use my personal referral link to get ${discount} off an order of ${minimum} or more:\n\n${referralUrl}\n\n${referralTerms()}\n\nHappy shopping!`;
 
   return {
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralUrl)}`,

@@ -8,6 +8,7 @@ import {
   buildReferralUrl,
   buildShareLinks,
   MIN_REFERRAL_ORDER_PENCE,
+  referralTerms,
 } from "@/lib/referrals";
 import { formatPrice } from "@/components/product/format-price";
 
@@ -110,6 +111,15 @@ describe("referral rules and helpers", () => {
       const decoded = decodeURIComponent(link);
       expect(decoded).toContain(`off an order of ${formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more`);
       expect(decoded).not.toMatch(/first order/i);
+    }
+  });
+
+  // #1889 R17 — the full terms by email, the short form where room is tight.
+  it("states the referral terms in every share message", () => {
+    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500);
+    expect(decodeURIComponent(share.email)).toContain(referralTerms());
+    for (const link of [share.twitter, share.whatsapp]) {
+      expect(decodeURIComponent(link)).toContain("Full-price items only.");
     }
   });
 });

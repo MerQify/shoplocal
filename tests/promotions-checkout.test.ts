@@ -1,10 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
+
+// #1889 R10 — the eligibility read is the discounts repository's (tested in
+// tests/discounts-preview.test.ts); here it answers "the code applies" unless a case says otherwise.
+const { loadCodeEligibility } = vi.hoisted(() => ({
+  loadCodeEligibility: vi.fn(async () => ({
+    lines: [],
+    eligibleSubtotalPence: 1000,
+    inScopeCount: 1,
+  })),
+}));
+vi.mock("@/lib/db", () => ({ getPrisma: vi.fn(), getPrismaWs: vi.fn() }));
+vi.mock("@/lib/repositories/discounts", () => ({ loadCodeEligibility }));
+
 import { resolveAutoPromotionAtCheckout } from "@/lib/promotions-checkout";
 import type { getPrisma } from "@/lib/db";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 import type { CustomerStatus } from "@/lib/promotion-eligibility";
 
 type MockPrisma = ReturnType<typeof getPrisma>;
+
+/** #1889 — auto-apply now takes basket lines, not bare product ids. */
+const lines = (...productIds: string[]) =>
+  productIds.map((productId) => ({ productId, quantity: 1, lineTotalPence: 1000 }));
 
 // #1876 — the existing cases run as a known returning, non-loyalty customer.
 const RETURNING: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: false };
@@ -87,7 +104,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), RETURNING);
     expect(result).not.toBeNull();
     expect(result?.discountCode).toBe("SAVE10");
     expect(result?.headline).toBe("Summer Sale");
@@ -119,7 +136,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-juice"], RETURNING);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-juice"), RETURNING);
     expect(result?.discountCode).toBe("DRINKS5");
   });
 
@@ -149,7 +166,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-meat"], RETURNING);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-meat"), RETURNING);
     expect(result).toBeNull();
   });
 
@@ -179,7 +196,7 @@ describe("resolveAutoPromotionAtCheckout (R9, R10)", () => {
       },
     } as unknown as MockPrisma;
 
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-lamb"], RETURNING);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-lamb"), RETURNING);
     expect(result?.discountCode).toBe("LAMB20");
   });
 });
@@ -206,23 +223,23 @@ describe("resolveAutoPromotionAtCheckout eligibility (#1876, #1872 R21)", () => 
 
   it("asks the repository for website promotions only", async () => {
     const { prisma, findMany } = prismaWith([mockPromo()]);
-    await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING);
+    await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), RETURNING);
     expect(findMany.mock.calls[0][0].where.channel).toBe("WEBSITE");
   });
 
   it("never auto-applies a WhatsApp promotion", async () => {
     const { prisma } = prismaWith([mockPromo({ channel: "WHATSAPP" })]);
-    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], RETURNING)).toBeNull();
+    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), RETURNING)).toBeNull();
   });
 
   it("does not auto-apply a new-customer promotion for an unknown visitor", async () => {
     const { prisma } = prismaWith([mockPromo({ audienceSegment: "NEW_CUSTOMER" })]);
-    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], UNKNOWN)).toBeNull();
+    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), UNKNOWN)).toBeNull();
   });
 
   it("auto-applies a new-customer promotion for a known new customer", async () => {
     const { prisma } = prismaWith([mockPromo({ audienceSegment: "NEW_CUSTOMER" })]);
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], NEW);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), NEW);
     expect(result?.discountCode).toBe("SAVE10");
   });
 
@@ -234,7 +251,7 @@ describe("resolveAutoPromotionAtCheckout eligibility (#1876, #1872 R21)", () => 
       [UNKNOWN, false],
     ] as const) {
       const { prisma } = prismaWith([promo]);
-      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], status);
+      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), status);
       expect(result !== null).toBe(applies);
     }
   });
@@ -247,7 +264,7 @@ describe("resolveAutoPromotionAtCheckout eligibility (#1876, #1872 R21)", () => 
       [UNKNOWN, false],
     ] as const) {
       const { prisma } = prismaWith([promo]);
-      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], status);
+      const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), status);
       expect(result !== null).toBe(applies);
     }
   });
@@ -267,8 +284,56 @@ describe("resolveAutoPromotionAtCheckout eligibility (#1876, #1872 R21)", () => 
         },
       }),
     ]);
-    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", ["p-1"], UNKNOWN);
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), UNKNOWN);
     expect(result?.promotionId).toBe("low");
     expect(result?.discountCode).toBe("EVERYONE");
+  });
+});
+
+describe("#1889 R10 — auto-apply skips a code the basket would refuse", () => {
+  it("moves past a candidate whose in-scope lines are all already discounted", async () => {
+    const first = mockPromo({ id: "promo-first", priority: 20, discountCodeId: "dc-1" });
+    const second = mockPromo({
+      id: "promo-second",
+      priority: 10,
+      discountCodeId: "dc-2",
+      discountCode: {
+        id: "dc-2",
+        code: "NEXT5",
+        kind: "FIXED_AMOUNT",
+        value: 500,
+        minSubtotalPence: 0,
+      },
+    });
+    const prisma = {
+      promotion: { findMany: vi.fn().mockResolvedValue([first, second]) },
+      product: {
+        findMany: vi.fn().mockResolvedValue([{ id: "p-1", categoryId: "c-1", category: null }]),
+      },
+    } as unknown as MockPrisma;
+    loadCodeEligibility.mockResolvedValueOnce({
+      lines: [],
+      eligibleSubtotalPence: 0,
+      inScopeCount: 1,
+    });
+
+    const result = await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), RETURNING);
+    expect(result?.promotionId).toBe("promo-second");
+    expect(result?.discountCode).toBe("NEXT5");
+  });
+
+  it("returns null when no candidate's code applies", async () => {
+    const prisma = {
+      promotion: { findMany: vi.fn().mockResolvedValue([mockPromo()]) },
+      product: {
+        findMany: vi.fn().mockResolvedValue([{ id: "p-1", categoryId: "c-1", category: null }]),
+      },
+    } as unknown as MockPrisma;
+    loadCodeEligibility.mockResolvedValueOnce({
+      lines: [],
+      eligibleSubtotalPence: 0,
+      inScopeCount: 1,
+    });
+    expect(await resolveAutoPromotionAtCheckout(prisma, "v-1", lines("p-1"), RETURNING)).toBeNull();
   });
 });

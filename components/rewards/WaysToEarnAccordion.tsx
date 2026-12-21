@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { formatPrice } from "@/components/product/format-price";
-import { MIN_REFERRAL_ORDER_PENCE, REFERRAL_DISCOUNT_PENCE } from "@/lib/referrals";
+import { MIN_REFERRAL_ORDER_PENCE, REFERRAL_DISCOUNT_PENCE, referralTerms } from "@/lib/referrals";
 import { Icon } from "@/components/icons/Icon";
 
 export function WaysToEarnAccordion({
@@ -114,6 +114,10 @@ export function WaysToEarnAccordion({
                 Give a friend {formatPrice(discountOffPence)} off an order of{" "}
                 {formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more. Each friend can use it once, and
                 you earn {rewardPoints} bonus points when their order is confirmed.
+              </p>
+              {/* #1889 R17 */}
+              <p data-referral-terms className="mt-1">
+                {referralTerms(MIN_REFERRAL_ORDER_PENCE)}
               </p>
             </div>
           </div>

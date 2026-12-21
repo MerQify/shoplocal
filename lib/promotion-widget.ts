@@ -4,6 +4,7 @@
  * apart from the route.
  */
 import { formatPrice } from "@/components/product/format-price";
+import { codeExcludesOffers } from "@/lib/discount-eligibility";
 import { promotionFingerprint } from "@/lib/promotion-fingerprint";
 import { promotionHref, promotionLabel } from "@/lib/promotion-cta";
 import { dealKind, ukDateTime, type DealKind } from "@/lib/promotion-placement";
@@ -20,6 +21,8 @@ export interface WidgetPromotion {
   imageUrl: string | null;
   altText: string | null;
   addMoreLabel: string | null;
+  /** #1889 R11 — the deal's code skips items already on offer, so the panel says so. */
+  excludesOffers: boolean;
   kind: DealKind;
   endsLabel: string;
   fingerprint: string;
@@ -64,6 +67,8 @@ export function toWidgetPromotion(
   cdnBaseUrl: string | null,
   subtotalPence: number,
   now: Date,
+  /** #1889 R12 — the part of the basket this deal's code can apply to; defaults to all of it. */
+  eligibleSubtotalPence: number = subtotalPence,
 ): WidgetPromotion {
   return {
     id: row.id,
@@ -74,7 +79,8 @@ export function toWidgetPromotion(
     href: promotionHref(row),
     imageUrl: row.imageKey && cdnBaseUrl ? composePublicUrl(cdnBaseUrl, row.imageKey) : null,
     altText: row.altText,
-    addMoreLabel: addMoreLabel(row.discountCode?.minSubtotalPence, subtotalPence),
+    addMoreLabel: addMoreLabel(row.discountCode?.minSubtotalPence, eligibleSubtotalPence),
+    excludesOffers: codeExcludesOffers(row.discountCode?.kind),
     kind: dealKind(row, now) ?? "flash",
     endsLabel: row.endsAt ? endsLabel(row.endsAt) : "",
     fingerprint: promotionFingerprint(row),

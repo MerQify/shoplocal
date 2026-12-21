@@ -8,6 +8,13 @@ import {
 } from "@/lib/discounts";
 import { isSelfReferral } from "@/lib/referrals";
 import { getLoyaltyConfig } from "@/lib/repositories/loyalty";
+import {
+  evaluateLineEligibility,
+  isStoreWide,
+  type EligibilityProduct,
+  type LineEligibility,
+  type PromotionTarget,
+} from "@/lib/discount-eligibility";
 
 /**
  * Discount-code read/write path (P5b, #145) — the ONLY DB access for codes.
@@ -55,10 +62,17 @@ export type ClaimResult =
  * #967 — what `previewCode` concludes: the same answer `claimCode` would reach,
  * without reserving anything.
  */
-export type PreviewResult = ({ ok: true } & ClaimedCode) | { ok: false; reason: CodeRefusalReason };
+export type PreviewResult =
+  | ({
+      ok: true;
+      /** #1889 — what the code was applied to. */ eligibleSubtotalPence: number;
+    } & ClaimedCode)
+  | { ok: false; reason: CodeRefusalReason };
 
 export interface CartItemForDiscount {
   productId: string;
+  /** #1889 — needed to recognise a multi-buy-priced line (`lineTotalPence < basePrice × quantity`). */
+  quantity: number;
   lineTotalPence: number;
 }
 
@@ -178,47 +192,25 @@ export async function previewCode(
     (p) => (!p.startsAt || p.startsAt <= now) && (!p.endsAt || p.endsAt >= now),
   );
 
-  const hasStorewidePromo = activePromos.some((p) => !p.categoryId && !p.productId && !p.bundleId);
-
   let eligibleSubtotalPence: number | undefined;
+  // #1889 — whether the code's in-scope lines were all skipped as already discounted, which turns
+  // evaluateCode's NO_ELIGIBLE_ITEMS into the more truthful ALREADY_DISCOUNTED below.
+  let allInScopeAlreadyDiscounted = false;
 
-  // When a promotion scopes to a department or product (and no store-wide promo overrides it),
-  // discount arithmetic applies strictly to eligible items in that department/product.
-  if (activePromos.length > 0 && !hasStorewidePromo && input.cartItems) {
-    const scopedCategoryIds = activePromos
-      .map((p) => p.categoryId)
-      .filter((id): id is string => typeof id === "string" && id !== "");
-    const scopedProductIds = activePromos
-      .map((p) => p.productId)
-      .filter((id): id is string => typeof id === "string" && id !== "");
-
-    if (scopedCategoryIds.length > 0 || scopedProductIds.length > 0) {
-      if (input.cartItems.length === 0) {
-        eligibleSubtotalPence = 0;
-      } else {
-        const matchingProducts = await db.product.findMany({
-          where: {
-            vendorId,
-            id: { in: input.cartItems.map((c) => c.productId) },
-            OR: [
-              ...(scopedProductIds.length > 0 ? [{ id: { in: scopedProductIds } }] : []),
-              ...(scopedCategoryIds.length > 0
-                ? [
-                    { categoryId: { in: scopedCategoryIds } },
-                    { category: { parentId: { in: scopedCategoryIds } } },
-                  ]
-                : []),
-            ],
-          },
-          select: { id: true },
-        });
-
-        const matchingIdSet = new Set(matchingProducts.map((p) => p.id));
-        eligibleSubtotalPence = input.cartItems
-          .filter((c) => matchingIdSet.has(c.productId))
-          .reduce((sum, c) => sum + c.lineTotalPence, 0);
-      }
-    }
+  if (row.kind === "FREE_DELIVERY") {
+    // Free delivery takes nothing off goods, so there is nothing to stack on: the pre-#1889
+    // department/product narrowing is kept exactly as it was.
+    eligibleSubtotalPence = await legacyScopedSubtotal(db, vendorId, activePromos, input.cartItems);
+  } else if (input.cartItems && input.cartItems.length > 0) {
+    const eligibility = await loadCodeEligibility(db, vendorId, {
+      codeId: row.id,
+      ownPromotions: activePromos,
+      cartItems: input.cartItems,
+      now,
+    });
+    eligibleSubtotalPence = eligibility.eligibleSubtotalPence;
+    allInScopeAlreadyDiscounted =
+      eligibility.inScopeCount > 0 && eligibility.eligibleSubtotalPence <= 0;
   }
 
   const evaluation = evaluateCode({
@@ -238,9 +230,157 @@ export async function previewCode(
     now,
     eligibleSubtotalPence,
   });
-  if (!evaluation.ok) return { ok: false, reason: evaluation.reason };
+  if (!evaluation.ok) {
+    if (evaluation.reason === "NO_ELIGIBLE_ITEMS" && allInScopeAlreadyDiscounted) {
+      return { ok: false, reason: "ALREADY_DISCOUNTED" };
+    }
+    return { ok: false, reason: evaluation.reason };
+  }
 
-  return { ok: true, codeId: row.id, discountPence: evaluation.discountPence, seq };
+  return {
+    ok: true,
+    codeId: row.id,
+    discountPence: evaluation.discountPence,
+    seq,
+    eligibleSubtotalPence: eligibleSubtotalPence ?? input.subtotalPence,
+  };
+}
+
+/**
+ * The department/product narrowing `previewCode` applied to every code before #1889, kept for
+ * FREE_DELIVERY codes only. `undefined` means "the whole basket".
+ */
+async function legacyScopedSubtotal(
+  db: AnyDb,
+  vendorId: string,
+  activePromos: readonly PromotionTarget[],
+  cartItems: CartItemForDiscount[] | undefined,
+): Promise<number | undefined> {
+  if (activePromos.length === 0 || activePromos.some(isStoreWide) || !cartItems) return undefined;
+  const scopedCategoryIds = activePromos
+    .map((p) => p.categoryId)
+    .filter((id): id is string => typeof id === "string" && id !== "");
+  const scopedProductIds = activePromos
+    .map((p) => p.productId)
+    .filter((id): id is string => typeof id === "string" && id !== "");
+  if (scopedCategoryIds.length === 0 && scopedProductIds.length === 0) return undefined;
+  if (cartItems.length === 0) return 0;
+
+  const matchingProducts = await db.product.findMany({
+    where: {
+      vendorId,
+      id: { in: cartItems.map((c) => c.productId) },
+      OR: [
+        ...(scopedProductIds.length > 0 ? [{ id: { in: scopedProductIds } }] : []),
+        ...(scopedCategoryIds.length > 0
+          ? [
+              { categoryId: { in: scopedCategoryIds } },
+              { category: { parentId: { in: scopedCategoryIds } } },
+            ]
+          : []),
+      ],
+    },
+    select: { id: true },
+  });
+  const matchingIdSet = new Set(matchingProducts.map((p) => p.id));
+  return cartItems
+    .filter((c) => matchingIdSet.has(c.productId))
+    .reduce((sum, c) => sum + c.lineTotalPence, 0);
+}
+
+/**
+ * #1889 — loads the facts `lib/discount-eligibility.ts` needs and returns its verdict. One
+ * `findMany` per entity on the client it is given (products, other promotions, bundle items), so
+ * it runs inside `placeOrder`'s transaction as well as on a plain read client.
+ *
+ * Exported for the two other readers of the rule: checkout auto-apply and the Flash Deals panel's
+ * "Add £X more" line.
+ */
+export async function loadCodeEligibility(
+  db: AnyDb,
+  vendorId: string,
+  input: {
+    codeId: string;
+    ownPromotions: readonly PromotionTarget[];
+    cartItems: readonly CartItemForDiscount[];
+    now: Date;
+  },
+): Promise<LineEligibility> {
+  const productIds = [...new Set(input.cartItems.map((c) => c.productId))];
+  const [productRows, otherRows] = await Promise.all([
+    db.product.findMany({
+      where: { vendorId, id: { in: productIds } },
+      select: {
+        id: true,
+        basePrice: true,
+        originalPrice: true,
+        categoryId: true,
+        category: { select: { parentId: true } },
+      },
+    }),
+    db.promotion.findMany({
+      where: {
+        vendorId,
+        isActive: true,
+        discountCodeId: { not: null },
+        NOT: { discountCodeId: input.codeId },
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: input.now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gte: input.now } }] },
+          {
+            OR: [
+              { productId: { not: null } },
+              { categoryId: { not: null } },
+              { bundleId: { not: null } },
+            ],
+          },
+        ],
+      },
+      select: { productId: true, categoryId: true, bundleId: true },
+    }),
+  ]);
+
+  const bundleIds = [
+    ...new Set(
+      [...input.ownPromotions, ...otherRows]
+        .map((p) => p.bundleId)
+        .filter((id): id is string => typeof id === "string" && id !== ""),
+    ),
+  ];
+  const bundleItems =
+    bundleIds.length === 0
+      ? []
+      : await db.bundleItem.findMany({
+          where: { bundleId: { in: bundleIds }, bundle: { vendorId } },
+          select: { bundleId: true, productId: true },
+        });
+  const bundleProducts = new Map<string, string[]>();
+  for (const item of bundleItems) {
+    bundleProducts.set(item.bundleId, [
+      ...(bundleProducts.get(item.bundleId) ?? []),
+      item.productId,
+    ]);
+  }
+
+  const products = new Map<string, EligibilityProduct>(
+    productRows.map((p) => [
+      p.id,
+      {
+        basePrice: p.basePrice,
+        originalPrice: p.originalPrice,
+        categoryId: p.categoryId,
+        parentCategoryId: p.category?.parentId ?? null,
+      },
+    ]),
+  );
+
+  return evaluateLineEligibility({
+    lines: input.cartItems,
+    products,
+    ownPromotions: input.ownPromotions,
+    otherPromotions: otherRows,
+    bundleProducts,
+  });
 }
 
 /**

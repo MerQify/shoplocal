@@ -11,7 +11,19 @@ const state = vi.hoisted(() => ({
   subtotalPence: 0,
   productCategories: [] as { categoryId: string; category: { parentId: string | null } }[],
   throwOn: null as null | "session" | "promotions",
+  /** #1889 R12 — what the code-eligibility read reports for the basket. */
+  eligibleSubtotalPence: 0,
 }));
+
+// #1889 R12 — the eligibility rule itself is tested in tests/discount-eligibility.test.ts.
+const loadCodeEligibility = vi.hoisted(() =>
+  vi.fn(async () => ({
+    lines: [],
+    eligibleSubtotalPence: state.eligibleSubtotalPence,
+    inScopeCount: 1,
+  })),
+);
+vi.mock("@/lib/repositories/discounts", () => ({ loadCodeEligibility }));
 
 const prisma = {
   promotion: {
@@ -91,6 +103,7 @@ beforeEach(() => {
     subtotalPence: 0,
     productCategories: [],
     throwOn: null,
+    eligibleSubtotalPence: 0,
   });
 });
 
@@ -124,6 +137,7 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
         "imageUrl",
         "altText",
         "addMoreLabel",
+        "excludesOffers",
         "kind",
         "endsLabel",
         "fingerprint",
@@ -253,6 +267,35 @@ describe("addMoreLabel (#1872 R9)", () => {
     state.rows = [flashRow({ id: "min", ...code(2000) })];
     state.subtotalPence = 1500;
     expect((await call()).body.promotions[0].addMoreLabel).toBe("Add £5.00 more to use this deal");
+  });
+});
+
+describe("#1889 R11, R12 — codes that skip items already on offer", () => {
+  it("flags a percentage or fixed-amount code, and not free delivery", async () => {
+    state.rows = [
+      withCode({ kind: "PERCENTAGE" }, { id: "pct", priority: 3 }),
+      withCode({ kind: "FIXED_AMOUNT" }, { id: "fix", priority: 2 }),
+      withCode({ kind: "FREE_DELIVERY" }, { id: "free", priority: 1 }),
+    ];
+    const flags = Object.fromEntries(
+      (await call()).body.promotions.map((p) => [p.id, p.excludesOffers]),
+    );
+    expect(flags).toEqual({ pct: true, fix: true, free: false });
+  });
+
+  it("never sends the code itself", async () => {
+    state.rows = [flashRow({ id: "w" })];
+    const [p] = (await call()).body.promotions;
+    expect(JSON.stringify(p)).not.toContain(flashRow().discountCode!.code);
+  });
+
+  it("counts only the eligible part of the basket towards the minimum", async () => {
+    state.rows = [flashRow({ id: "min", ...code(3000) })];
+    state.productCategories = [{ categoryId: "c-1", category: { parentId: null } }];
+    state.subtotalPence = 2800;
+    state.eligibleSubtotalPence = 1000;
+    expect((await call()).body.promotions[0].addMoreLabel).toBe("Add £20.00 more to use this deal");
+    expect(loadCodeEligibility).toHaveBeenCalledTimes(1);
   });
 });
 

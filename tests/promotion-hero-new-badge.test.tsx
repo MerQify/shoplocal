@@ -2,7 +2,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { PromotionHero } from "@/components/layout/PromotionHero";
-import { promotionRow } from "./fixtures/promotion-row";
+import { flashRow, promotionRow } from "./fixtures/promotion-row";
+
+const flashCode = () => flashRow().discountCode!;
 
 /**
  * #1872 R30 — the carousel shows a "New" badge only on the slides the page names. The page decides
@@ -35,5 +37,34 @@ describe("PromotionHero New badge (#1872 R30)", () => {
   it("badges nothing by default", () => {
     render(<PromotionHero promotions={rows} cdnBaseUrl={null} />);
     expect(screen.queryByText("New")).toBeNull();
+  });
+});
+
+describe("PromotionHero excludes-offers note (#1889 R11)", () => {
+  const NOTE = "Excludes items already on offer and bundles.";
+  const withKind = (id: string, kind: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY" | null) => {
+    const row = promotionRow({ id, headline: `Offer ${id}` });
+    return {
+      ...row,
+      discountCode: kind === null ? null : { ...(row.discountCode ?? flashCode()), kind },
+    };
+  };
+
+  it("shows the note under a percentage or fixed-amount code only", () => {
+    render(
+      <PromotionHero
+        promotions={[
+          withKind("pct", "PERCENTAGE"),
+          withKind("fix", "FIXED_AMOUNT"),
+          withKind("free", "FREE_DELIVERY"),
+          withKind("none", null),
+        ]}
+        cdnBaseUrl={null}
+      />,
+    );
+    expect(within(slide("Offer pct")).getByText(NOTE)).toBeTruthy();
+    expect(within(slide("Offer fix")).getByText(NOTE)).toBeTruthy();
+    expect(within(slide("Offer free")).queryByText(NOTE)).toBeNull();
+    expect(within(slide("Offer none")).queryByText(NOTE)).toBeNull();
   });
 });
