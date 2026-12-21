@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.31.0"
-updated: 2026-11-29
+version: "2.32.0"
+updated: 2026-12-21
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -361,6 +361,19 @@ change, and it will email only shoppers whose consent counts. **Have the wording
 with legal knowledge before you switch it on.** Switching it off later hides the sign-up checkbox,
 the privacy wording and the opt-in, but a shopper who is currently opted in can still withdraw from
 their **Your data** page.
+
+### Ending Soon deals
+
+**Ending Soon deals** is a separate section after **Marketing consent**, with one number, **Most
+Ending Soon deals shown**, and a **Save** button (`#1896`). It is **10** until you change it, and
+it takes any whole number from **1 to 20**; anything else is refused with "Enter a whole number
+from 1 to 20." and nothing is saved.
+
+It sets how many deals ending in the next 14 days your **Ending Soon** panel (the tab on the right
+edge) and the **Ending Soon** row on your Shop page show, soonest ending first. Deals beyond the
+number are not lost: they appear first in **All deals** on the Shop page, with their badges, and
+move up into Ending Soon as earlier deals end. Which promotions count as Ending Soon deals, and the
+badges they carry, are explained in the staff guide's Promotions section.
 
 ## Help Centre Answers — `/staff/faqs`
 

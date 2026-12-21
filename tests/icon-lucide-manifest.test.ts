@@ -45,6 +45,9 @@ describe("lucide icons in use at BASE", () => {
       "trust-payment",
       "trust-updates",
       "upload",
+      // #1896 — the Ending Soon urgency badges (Noto artwork, not Lucide).
+      "flame",
+      "lightning",
       ...LUCIDE_ADDED_SINCE_BASE.map((i) => i.key),
     ]);
     for (const [key] of Object.entries(ICON_REGISTRY)) {

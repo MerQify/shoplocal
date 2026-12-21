@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   throwOn: null as null | "session" | "promotions",
   /** #1889 R12 — what the code-eligibility read reports for the basket. */
   eligibleSubtotalPence: 0,
+  /** #1896 R20 — the store's "Most Ending Soon deals shown", as stored. */
+  maxDeals: 10 as number,
 }));
 
 // #1889 R12 — the eligibility rule itself is tested in tests/discount-eligibility.test.ts.
@@ -52,6 +54,9 @@ vi.mock("@/lib/auth", () => ({
     },
   }),
 }));
+vi.mock("@/lib/vendor-service", () => ({
+  getCurrentVendorProfile: async () => ({ endingSoonMaxDeals: state.maxDeals }),
+}));
 vi.mock("@/lib/cart-identity", () => ({
   getCartIdentity: async () => ({ userId: state.userId, guestToken: null }),
 }));
@@ -66,8 +71,9 @@ vi.mock("@/lib/cart-service", () => ({
 
 const { GET } = await import("@/app/api/promotions/widget/route");
 const { addMoreLabel, endsLabel } = await import("@/lib/promotion-widget");
+const { getAllDealsForVisitor } = await import("@/lib/promotion-widget-service");
 
-// The service judges Flash Deals against the request time; pin it to the fixtures' instant.
+// The service judges Ending Soon deals against the request time; pin it to the fixtures' instant.
 vi.useFakeTimers({ toFake: ["Date"] });
 vi.setSystemTime(FIXTURE_NOW);
 afterAll(() => vi.useRealTimers());
@@ -79,7 +85,7 @@ async function call() {
   return { res, body: (await res.json()) as { promotions: Record<string, unknown>[] } };
 }
 
-/** A Flash Deal (at FIXTURE_NOW) whose code has this minimum spend. */
+/** An Ending Soon deal (at FIXTURE_NOW) whose code has this minimum spend. */
 function code(minSubtotalPence: number): Partial<PromotionRow> {
   const deal = flashRow();
   return { discountCode: { ...deal.discountCode!, minSubtotalPence } };
@@ -104,8 +110,17 @@ beforeEach(() => {
     productCategories: [],
     throwOn: null,
     eligibleSubtotalPence: 0,
+    maxDeals: 10,
   });
 });
+
+const DAY = 24 * HOUR;
+/** A qualifying deal ending `days` after FIXTURE_NOW (started a month ago, code inside it). */
+function endingIn(days: number, row: Partial<PromotionRow> = {}): PromotionRow {
+  const startsAt = new Date(FIXTURE_NOW.getTime() - 30 * DAY);
+  const endsAt = new Date(FIXTURE_NOW.getTime() + days * DAY);
+  return withCode({ startsAt, endsAt }, { startsAt, endsAt, ...row });
+}
 
 describe("GET /api/promotions/widget (#1872 R8)", () => {
   it("returns the ranked widget promotions in the agreed shape, never cached", async () => {
@@ -138,7 +153,8 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
         "altText",
         "addMoreLabel",
         "excludesOffers",
-        "kind",
+        "urgency",
+        "urgencyLabel",
         "endsLabel",
         "fingerprint",
       ].sort(),
@@ -151,24 +167,52 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
       imageUrl: "https://cdn.example/promotions/a.webp",
       altText: "A picture",
       addMoreLabel: null,
-      kind: "flash",
+      urgency: "last-chance",
+      urgencyLabel: "Last Chance!",
       endsLabel: "Ends Mon 21 Dec, 11:00 am",
     });
     expect(p.fingerprint).toMatch(/^[0-9a-f]{8}$/);
   });
 
-  it("asks for up to 50 live website promotions", async () => {
+  it("reads live, coded website deals ending in the next 14 days, soonest first (#1896 R7a)", async () => {
     await call();
-    const args = prisma.promotion.findMany.mock.calls[0] as unknown as [
-      { where: { channel: string }; take: number },
+    expect(prisma.promotion.findMany).toHaveBeenCalledTimes(1);
+    const [args] = prisma.promotion.findMany.mock.calls[0] as unknown as [
+      {
+        where: {
+          vendorId: string;
+          isActive: boolean;
+          channel: string;
+          discountCodeId: unknown;
+          AND: unknown[];
+        };
+        orderBy: unknown[];
+        take: number;
+      },
     ];
-    expect(args[0].where.channel).toBe("WEBSITE");
-    expect(args[0].take).toBe(50);
+    expect(args.where).toMatchObject({
+      vendorId: "v-1",
+      isActive: true,
+      channel: "WEBSITE",
+      discountCodeId: { not: null },
+    });
+    expect(args.where.AND).toEqual([
+      { OR: [{ startsAt: null }, { startsAt: { lte: FIXTURE_NOW } }] },
+      { endsAt: { gt: FIXTURE_NOW, lte: new Date(FIXTURE_NOW.getTime() + 14 * DAY) } },
+    ]);
+    expect(args.orderBy).toEqual([{ endsAt: "asc" }, { priority: "desc" }, { createdAt: "desc" }]);
+    expect(args.take).toBe(200);
   });
 
-  it("returns at most 4", async () => {
-    state.rows = Array.from({ length: 6 }, (_, i) => flashRow({ id: `w${i}` }));
-    expect((await call()).body.promotions).toHaveLength(4);
+  it("returns at most the store's limit, clamped to 1-20 (#1896 R20, R21)", async () => {
+    state.rows = Array.from({ length: 25 }, (_, i) => endingIn(1 + i * 0.5, { id: `w${i}` }));
+    expect((await call()).body.promotions).toHaveLength(10);
+    state.maxDeals = 2;
+    expect((await call()).body.promotions.map((p) => p.id)).toEqual(["w0", "w1"]);
+    state.maxDeals = 0;
+    expect((await call()).body.promotions).toHaveLength(1);
+    state.maxDeals = 99;
+    expect((await call()).body.promotions).toHaveLength(20);
   });
 
   it("an unknown visitor never gets a segment-only promotion", async () => {
@@ -176,13 +220,13 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
     expect((await call()).body.promotions).toEqual([]);
   });
 
-  it("ranks a department campaign in the basket first, using the department's parent too", async () => {
+  it("orders soonest end first, whatever the priority (#1896 R7)", async () => {
     state.rows = [
-      flashRow({ id: "store-wide", priority: 9 }),
-      flashRow({ id: "dept", categoryId: "parent", priority: 1 }),
+      endingIn(5, { id: "+5d", priority: 9 }),
+      endingIn(1, { id: "+1d" }),
+      endingIn(10, { id: "+10d", priority: 9 }),
     ];
-    state.productCategories = [{ categoryId: "child", category: { parentId: "parent" } }];
-    expect((await call()).body.promotions.map((p) => p.id)).toEqual(["dept", "store-wide"]);
+    expect((await call()).body.promotions.map((p) => p.id)).toEqual(["+1d", "+5d", "+10d"]);
   });
 
   it("answers an empty list when there is no store", async () => {
@@ -208,7 +252,7 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
     },
   );
 
-  it("sends only Flash Deals and Ending soon deals, never a promotion without a code", async () => {
+  it("sends only Ending Soon deals with their badge, never a promotion without a code", async () => {
     const startsAt = new Date(FIXTURE_NOW.getTime() - 100 * HOUR);
     const endsAt = new Date(FIXTURE_NOW.getTime() + 48 * HOUR);
     state.rows = [
@@ -217,9 +261,9 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
       flashRow({ id: "flash" }),
     ];
     const { body } = await call();
-    expect(body.promotions.map((p) => [p.id, p.kind])).toEqual([
-      ["ending", "ending-soon"],
-      ["flash", "flash"],
+    expect(body.promotions.map((p) => [p.id, p.urgency, p.urgencyLabel])).toEqual([
+      ["flash", "last-chance", "Last Chance!"],
+      ["ending", "hurry", "Hurry, Ends Soon!"],
     ]);
   });
 
@@ -305,5 +349,38 @@ describe("endsLabel (#1872 R8)", () => {
   });
   it("states the end in UK time in summer (BST)", () => {
     expect(endsLabel(new Date("2026-07-05T22:59:00Z"))).toBe("Ends Sun 5 Jul, 11:59 pm");
+  });
+});
+
+describe("getAllDealsForVisitor (#1896 R24)", () => {
+  it("splits the store's limit from everything else, with no deal twice and no code", async () => {
+    state.maxDeals = 2;
+    state.rows = [
+      endingIn(5, { id: "+5d" }),
+      endingIn(1, { id: "+1d" }),
+      endingIn(10, { id: "+10d" }),
+      endingIn(3, { id: "+3d" }),
+      endingIn(7, { id: "+7d" }),
+      endingIn(4, { id: "returning-only", audienceSegment: "RETURNING_CUSTOMER" }),
+      promotionRow({ id: "carousel", productId: "p-9" }),
+      promotionRow({ id: "carousel-new-only", productId: "p-8", audienceSegment: "NEW_CUSTOMER" }),
+    ];
+    const deals = await getAllDealsForVisitor(null);
+    expect(deals.endingSoon.map((d) => d.id)).toEqual(["+1d", "+3d"]);
+    expect(deals.more.map((d) => [d.id, d.urgency])).toEqual([
+      ["+5d", "within-week"],
+      ["+7d", "within-week"],
+      ["+10d", "dont-miss"],
+      ["carousel", null],
+    ]);
+    const all = [...deals.endingSoon, ...deals.more].map((d) => d.id);
+    expect(new Set(all).size).toBe(all.length);
+    expect(JSON.stringify(deals)).not.toContain(flashRow().discountCode!.code);
+    expect(JSON.stringify(deals)).not.toContain('"code"');
+  });
+
+  it("is empty with no store", async () => {
+    state.vendorId = null;
+    expect(await getAllDealsForVisitor(null)).toEqual({ endingSoon: [], more: [] });
   });
 });

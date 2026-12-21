@@ -14,8 +14,6 @@ const NEW_LOYAL: CustomerStatus = { known: true, hasCompletedOrder: false, loyal
 const RETURNING: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: false };
 const LOYAL: CustomerStatus = { known: true, hasCompletedOrder: true, loyaltyMember: true };
 
-const NO_BASKET = { categoryIds: new Set<string>(), subtotalPence: 0 };
-
 describe("isPromotionEligible (#1872 R2)", () => {
   const table: [AudienceSegment, CustomerStatus, boolean][] = [
     ["ALL", UNKNOWN, true],
@@ -65,8 +63,22 @@ describe("isPromotionEligible (#1872 R2)", () => {
   );
 });
 
-describe("rankWidgetPromotions (#1872 R5)", () => {
-  it("keeps only Flash Deals (any target) that are eligible", () => {
+const DAY = 24 * 60 * 60 * 1000;
+/** A qualifying deal ending `days` after FIXTURE_NOW (started a month ago, code inside it). */
+function endingIn(days: number, overrides: Parameters<typeof flashRow>[0] = {}) {
+  const startsAt = new Date(FIXTURE_NOW.getTime() - 30 * DAY);
+  const endsAt = new Date(FIXTURE_NOW.getTime() + days * DAY);
+  const base = flashRow();
+  return flashRow({
+    startsAt,
+    endsAt,
+    discountCode: { ...base.discountCode!, startsAt, endsAt },
+    ...overrides,
+  });
+}
+
+describe("rankWidgetPromotions (#1896 R7)", () => {
+  it("keeps only eligible Ending Soon deals (any target)", () => {
     const rows = [
       flashRow({ id: "store-wide" }),
       flashRow({ id: "product", productId: "p" }),
@@ -74,71 +86,59 @@ describe("rankWidgetPromotions (#1872 R5)", () => {
       flashRow({ id: "dept-code", categoryId: "c" }),
       flashRow({ id: "whatsapp", channel: "WHATSAPP" }),
       flashRow({ id: "new-only", audienceSegment: "NEW_CUSTOMER" }),
+      endingIn(20, { id: "too-far" }),
     ];
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
-      "store-wide",
-      "product",
-      "dept-code",
+    expect(
+      rankWidgetPromotions(rows, UNKNOWN, FIXTURE_NOW, 20)
+        .map((r) => r.id)
+        .sort(),
+    ).toEqual(["dept-code", "product", "store-wide"]);
+  });
+
+  it("orders soonest end first, whatever the audience or priority", () => {
+    const rows = [
+      endingIn(5, { id: "+5d", priority: 9 }),
+      endingIn(1, { id: "+1d" }),
+      endingIn(10, { id: "+10d", audienceSegment: "NEW_CUSTOMER", priority: 9 }),
+      endingIn(3, { id: "returning-only", audienceSegment: "RETURNING_CUSTOMER" }),
+    ];
+    expect(rankWidgetPromotions(rows, NEW, FIXTURE_NOW, 20).map((r) => r.id)).toEqual([
+      "+1d",
+      "+5d",
+      "+10d",
     ]);
   });
 
-  it("audience beats priority: a priority-1 NEW_CUSTOMER ranks above a priority-9 ALL", () => {
+  it("breaks an equal end by priority, then newest", () => {
     const rows = [
-      flashRow({ id: "all-9", priority: 9 }),
-      flashRow({ id: "new-1", priority: 1, audienceSegment: "NEW_CUSTOMER" }),
+      endingIn(2, { id: "old-high", priority: 5, createdAt: new Date("2026-01-01") }),
+      endingIn(2, { id: "new-low", priority: 1, createdAt: new Date("2026-12-01") }),
+      endingIn(2, { id: "new-high", priority: 5, createdAt: new Date("2026-06-01") }),
     ];
-    expect(rankWidgetPromotions(rows, NEW, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
-      "new-1",
-      "all-9",
-    ]);
-  });
-
-  it("audience relevance beats basket relevance", () => {
-    const rows = [
-      flashRow({ id: "basket", categoryId: "c", priority: 9 }),
-      flashRow({ id: "segment", audienceSegment: "RETURNING_CUSTOMER" }),
-    ];
-    const basket = { categoryIds: new Set(["c"]), subtotalPence: 0 };
-    expect(rankWidgetPromotions(rows, RETURNING, basket, FIXTURE_NOW).map((r) => r.id)).toEqual([
-      "segment",
-      "basket",
-    ]);
-  });
-
-  it("basket relevance beats priority", () => {
-    const rows = [
-      flashRow({ id: "high", priority: 9 }),
-      flashRow({ id: "in-basket", categoryId: "c", priority: 1 }),
-    ];
-    const basket = { categoryIds: new Set(["c"]), subtotalPence: 0 };
-    expect(rankWidgetPromotions(rows, UNKNOWN, basket, FIXTURE_NOW).map((r) => r.id)).toEqual([
-      "in-basket",
-      "high",
-    ]);
-  });
-
-  it("priority beats age, and the newest wins a priority tie", () => {
-    const rows = [
-      flashRow({ id: "old-high", priority: 5, createdAt: new Date("2026-01-01") }),
-      flashRow({ id: "new-low", priority: 1, createdAt: new Date("2026-12-01") }),
-      flashRow({ id: "new-high", priority: 5, createdAt: new Date("2026-06-01") }),
-    ];
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW).map((r) => r.id)).toEqual([
+    expect(rankWidgetPromotions(rows, UNKNOWN, FIXTURE_NOW, 20).map((r) => r.id)).toEqual([
       "new-high",
       "old-high",
       "new-low",
     ]);
   });
 
-  it("returns at most 4 by default", () => {
-    const rows = Array.from({ length: 7 }, (_, i) => flashRow({ id: `p${i}`, priority: i }));
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW)).toHaveLength(4);
-    expect(rankWidgetPromotions(rows, UNKNOWN, NO_BASKET, FIXTURE_NOW, 2)).toHaveLength(2);
+  it("returns at most `limit`, the soonest ones", () => {
+    const rows = [
+      endingIn(5, { id: "+5d" }),
+      endingIn(1, { id: "+1d" }),
+      endingIn(10, { id: "+10d" }),
+    ];
+    expect(rankWidgetPromotions(rows, UNKNOWN, FIXTURE_NOW, 2).map((r) => r.id)).toEqual([
+      "+1d",
+      "+5d",
+    ]);
+    const many = Array.from({ length: 10 }, (_, i) => endingIn(i + 1, { id: `d${i}` }));
+    expect(rankWidgetPromotions(many, UNKNOWN, FIXTURE_NOW, 20)).toHaveLength(10);
   });
 });
 
 describe("selectCarouselPromotions (#1872 R7)", () => {
-  it("drops Flash Deals and ineligible rows and keeps the input order", () => {
+  it("drops Ending Soon deals and ineligible rows and keeps the input order", () => {
     const rows = [
       promotionRow({ id: "bundle", bundleId: "b", priority: 1 }),
       flashRow({ id: "flash-store-wide" }),
@@ -161,21 +161,12 @@ describe("selectCarouselPromotions (#1872 R7)", () => {
     ]);
   });
 
-  it("a long deal leaves the carousel when its final 72 hours begin", () => {
-    const HOUR = 60 * 60 * 1000;
-    const base = flashRow();
-    const startsAt = new Date(FIXTURE_NOW.getTime() - 100 * HOUR);
-    const endsAt = new Date(FIXTURE_NOW.getTime() + 80 * HOUR);
-    const week = flashRow({
-      id: "week",
-      startsAt,
-      endsAt,
-      discountCode: { ...base.discountCode!, startsAt, endsAt },
-    });
-    expect(selectCarouselPromotions([week], UNKNOWN, FIXTURE_NOW).map((r) => r.id)).toEqual([
-      "week",
+  it("a deal leaves the carousel when its last 14 days begin (#1896)", () => {
+    const deal = endingIn(15, { id: "month" });
+    expect(selectCarouselPromotions([deal], UNKNOWN, FIXTURE_NOW).map((r) => r.id)).toEqual([
+      "month",
     ]);
-    const later = new Date(FIXTURE_NOW.getTime() + 8 * HOUR);
-    expect(selectCarouselPromotions([week], UNKNOWN, later)).toEqual([]);
+    const later = new Date(FIXTURE_NOW.getTime() + 1.5 * DAY);
+    expect(selectCarouselPromotions([deal], UNKNOWN, later)).toEqual([]);
   });
 });

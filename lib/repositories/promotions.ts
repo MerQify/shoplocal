@@ -1,5 +1,6 @@
 import type { getPrisma } from "@/lib/db";
 import type { AudienceSegment, PromotionChannel } from "@prisma/client";
+import { ENDING_SOON_DAYS } from "@/lib/promotion-placement";
 
 export type { AudienceSegment, PromotionChannel } from "@prisma/client";
 
@@ -54,7 +55,7 @@ export interface PromotionRow {
     kind: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
     value: number;
     minSubtotalPence: number;
-    /** #1872 — the Flash Deal test (`lib/promotion-placement.ts`) and "can it be had now". */
+    /** #1872, #1896 — the Ending Soon test (`lib/promotion-placement.ts`) and "can it be had now". */
     startsAt: Date;
     endsAt: Date | null;
     isActive: boolean;
@@ -230,6 +231,39 @@ export async function listLivePromotions(
     select: PROMOTION_SELECT,
     orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
     take: limit,
+  });
+  return rows as PromotionRow[];
+}
+
+/** #1896 R7a — a safety bound on one store's Ending Soon candidates; the 14-day window is the real one. */
+export const ENDING_SOON_CANDIDATE_LIMIT = 200;
+
+/**
+ * #1896 R7a — the website promotions that could be Ending Soon deals at `now`: live (the same filter
+ * as `listLivePromotions`), carrying a code, and ending within `ENDING_SOON_DAYS`. Soonest end
+ * first, so no deal ending soon is lost to a priority-ordered cut (the old 50-row read could).
+ * `lib/promotion-placement.ts` still decides each row; this only narrows the read.
+ */
+export async function listEndingSoonCandidates(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  now: Date,
+): Promise<PromotionRow[]> {
+  const horizon = new Date(now.getTime() + ENDING_SOON_DAYS * 24 * 60 * 60 * 1000);
+  const rows = await prisma.promotion.findMany({
+    where: {
+      vendorId,
+      isActive: true,
+      channel: "WEBSITE",
+      discountCodeId: { not: null },
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { endsAt: { gt: now, lte: horizon } },
+      ],
+    },
+    select: PROMOTION_SELECT,
+    orderBy: [{ endsAt: "asc" }, { priority: "desc" }, { createdAt: "desc" }],
+    take: ENDING_SOON_CANDIDATE_LIMIT,
   });
   return rows as PromotionRow[];
 }
@@ -436,26 +470,4 @@ export async function deletePromotion(
     const message = err instanceof Error ? err.message : "Failed to delete promotion";
     return { ok: false, error: message };
   }
-}
-
-/**
- * #1872 — the departments a basket touches: each product's department and that department's
- * parent, this vendor's products only. Ranks the Flash Deals panel's department campaigns.
- */
-export async function listBasketCategoryIds(
-  prisma: ReturnType<typeof getPrisma>,
-  vendorId: string,
-  productIds: string[],
-): Promise<Set<string>> {
-  if (productIds.length === 0) return new Set();
-  const products = await prisma.product.findMany({
-    where: { id: { in: productIds }, vendorId },
-    select: { categoryId: true, category: { select: { parentId: true } } },
-  });
-  const ids = new Set<string>();
-  for (const p of products) {
-    ids.add(p.categoryId);
-    if (p.category?.parentId) ids.add(p.category.parentId);
-  }
-  return ids;
 }

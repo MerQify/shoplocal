@@ -40,6 +40,9 @@ export function PromotionHero({
   const dialogHeadingId = useId();
 
   const count = promotions.length;
+  // #1896 R23 — the promotions plus one "More Deals" card at the end. Rotation, the dots and every
+  // slide label count it; `HERO_PROMOTION_LIMIT` (12) still caps the promotions alone.
+  const slides = count + 1;
 
   useEffect(() => {
     reducedMotion.current =
@@ -50,17 +53,18 @@ export function PromotionHero({
 
   // An open picture stops rotation; on close the usual rules apply again, so a shopper who pressed
   // Pause (or has reduced motion on) stays paused.
-  const rotating = count >= 2 && !paused && enlarged === null && (choiceMade || !interactionPaused);
+  const rotating =
+    slides >= 2 && !paused && enlarged === null && (choiceMade || !interactionPaused);
 
   useEffect(() => {
     if (!rotating) return;
-    const timer = setInterval(() => setCurrent((prev) => (prev + 1) % count), ROTATE_MS);
+    const timer = setInterval(() => setCurrent((prev) => (prev + 1) % slides), ROTATE_MS);
     return () => clearInterval(timer);
-  }, [count, rotating]);
+  }, [slides, rotating]);
 
   const go = useCallback(
-    (delta: number) => setCurrent((prev) => (prev + delta + count) % count),
-    [count],
+    (delta: number) => setCurrent((prev) => (prev + delta + slides) % slides),
+    [slides],
   );
 
   const openPicture = useCallback((event: MouseEvent<HTMLAnchorElement>, index: number) => {
@@ -117,7 +121,7 @@ export function PromotionHero({
                 className={`dept-panel relative flex w-full shrink-0 flex-col justify-center overflow-hidden ${PANEL_TONES[index % PANEL_TONES.length]} p-6 md:p-10`}
                 role="group"
                 aria-roledescription="slide"
-                aria-label={`${index + 1} of ${count}`}
+                aria-label={`${index + 1} of ${slides}`}
                 aria-hidden={!isCurrent}
               >
                 {imageUrl ? (
@@ -226,10 +230,46 @@ export function PromotionHero({
               </div>
             );
           })}
+
+          {/* #1896 R23 — the last slide: every other deal is on the Shop page's "All deals". */}
+          <div
+            data-more-deals
+            className={`dept-panel relative flex w-full shrink-0 flex-col justify-center overflow-hidden ${PANEL_TONES[count % PANEL_TONES.length]} p-6 md:p-10`}
+            role="group"
+            aria-roledescription="slide"
+            aria-label={`${slides} of ${slides}`}
+            aria-hidden={current !== count}
+          >
+            <div
+              className="dept-chevron pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-white/10"
+              aria-hidden
+            />
+            <div className="relative z-10 max-w-lg space-y-4 text-white">
+              <div className="space-y-2">
+                <h2 className="flex items-center gap-2 text-2xl font-extrabold leading-tight md:text-4xl">
+                  <Icon name="ticket-percent" className="h-6 w-6" />
+                  More Deals
+                </h2>
+                <p className="max-w-md text-sm leading-relaxed text-white/90 md:text-base">
+                  See every offer, including deals ending soon
+                </p>
+              </div>
+              <div className="pt-2">
+                <Link
+                  href="/categories#all-deals"
+                  tabIndex={current === count ? undefined : -1}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-primary shadow-md transition-transform hover:bg-surface-muted active:scale-95 motion-reduce:active:scale-100"
+                >
+                  See all deals
+                  <Icon name="arrow-right" className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Pause / Resume Controls & Indicator Dots - Outside slides so hidden slides never contain focusable controls */}
-        {count >= 2 && (
+        {slides >= 2 && (
           <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/10">
             <button
               type="button"
@@ -243,12 +283,14 @@ export function PromotionHero({
               <Icon name={paused ? "play" : "pause"} className="h-3.5 w-3.5" />
             </button>
             <div className="flex items-center gap-0.5">
-              {promotions.map((_, dotIdx) => (
+              {Array.from({ length: slides }, (_, dotIdx) => (
                 <button
                   key={dotIdx}
                   type="button"
                   onClick={() => setCurrent(dotIdx)}
-                  aria-label={`Go to promotion ${dotIdx + 1}`}
+                  aria-label={
+                    dotIdx === count ? "Go to More Deals" : `Go to promotion ${dotIdx + 1}`
+                  }
                   className="flex items-center justify-center min-w-[24px] min-h-[24px] p-1"
                 >
                   <span

@@ -301,7 +301,7 @@ async function legacyScopedSubtotal(
  * `findMany` per entity on the client it is given (products, other promotions, bundle items), so
  * it runs inside `placeOrder`'s transaction as well as on a plain read client.
  *
- * Exported for the two other readers of the rule: checkout auto-apply and the Flash Deals panel's
+ * Exported for the two other readers of the rule: checkout auto-apply and the Ending Soon panel's
  * "Add £X more" line.
  */
 export async function loadCodeEligibility(

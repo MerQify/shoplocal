@@ -4,8 +4,8 @@ title: "Icon & Visual Asset Standards Guide"
 audience: [store-admin, platform-admin, staff, dev]
 type: guide
 status: approved
-version: "1.2.0"
-updated: 2026-10-27
+version: "1.3.0"
+updated: 2026-12-21
 visibility: internal
 summary: "Technical specifications, photorealistic 3D rendering guidelines, lighting models, alpha transparency cutouts, dedicated icon gallery, and client onboarding requirements for store icons and UI visual assets."
 tags: [icons, 3d-icons, design-system, visual-assets, standards, onboarding, store-admin]
@@ -217,6 +217,7 @@ The table lists every slot (the source of truth is `lib/icon-slots.ts`; a test k
 | `icon:credit-card` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:croissant` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:featured-star` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
+| `icon:flame` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:folder-tree` | Flat icon | Staff categories empty state; asset gallery and category manager placeholders |
 | `icon:gauge` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:gift` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
@@ -227,6 +228,7 @@ The table lists every slot (the source of truth is `lib/icon-slots.ts`; a test k
 | `icon:image-up` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:layers` | Flat icon | Subcategories navigation: 'All' filter tile |
 | `icon:layout-dashboard` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
+| `icon:lightning` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:list-checks` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:lock` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |
 | `icon:mail` | Flat icon | Inline only (below 32 px) today, so an override is stored but not shown until the icon is used at 32 px or more |

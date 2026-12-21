@@ -6,6 +6,28 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: Ending Soon replaces Flash Deals, with urgency badges, a per-store limit and All deals
+  (#1896).**
+  - **Rule:** a promotion with a code, fixed dates and a code inside them is an Ending Soon deal for
+    its last 14 days (`lib/promotion-placement.ts` `urgencyTier`); #1872's 72-hour length rule is
+    gone. Badges by whole days left: Last Chance! (1), Flash Deal! (2-3, deals of 72 hours or less),
+    Hurry, Ends Soon! (2-3, longer deals), Ends Within a Week! (4-7), Don't Miss Out! (8-14), each
+    with a registry icon (new `flame`, `lightning`) on a new `--color-urgency-*` token, all at
+    4.5:1.
+  - **Order and limit:** soonest end first; a new read of coded deals ending within 14 days
+    (`listEndingSoonCandidates`) replaces the 50-by-priority read. Store admins set **Most Ending
+    Soon deals shown** (1-20, default 10) at `/staff/storefront`; migration
+    `20261221120000_ending_soon_max_deals` adds `VendorConfig.endingSoonMaxDeals` (additive, default
+    10).
+  - **Surfaces:** the right-edge tab and panel read "Ending Soon" and no longer open by themselves
+    on `/categories`. The Shop page gains an Ending Soon row and an "All deals" section after the
+    WhatsApp banner, from one per-visitor read (`getAllDealsForVisitor`); "All deals" lists deals past
+    the limit, then everything else. The home carousel ends with a "More Deals" card linking to
+    `/categories#all-deals`.
+  - **Docs:** staff guide 2.35.0 (rules, badges, "How many deals show, and where", "Ending Soon and
+    UK consumer law", sanity check), store-admin guide 2.32.0, shopper guide 1.17.0, design system
+    1.30.0.
+
 - **Fix: discount follow-ups before production (#1893, #1891, #1894).**
   - **VAT (#1893):** a discount code's share of an order's discount now reduces the VAT of only the
     lines it applied to (`computeVatBreakdown`'s optional code split, fed by `previewCode`'s

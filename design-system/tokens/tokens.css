@@ -76,6 +76,18 @@
   --color-danger-tint: var(--color-brand-red-tint);
 
   /*
+   * #1896 — Ending Soon urgency badges (components/promotions/UrgencyBadge.tsx). Fixed across
+   * vendors and deliberately absent from brandStyle(): the colour says "how soon", not "whose
+   * store". Each badge's text/background pair is >= 4.5:1, asserted by
+   * tests/design-tokens-contrast.test.ts.
+   */
+  --color-urgency-red: #c62828;
+  --color-urgency-yellow: #ffd54f;
+  --color-urgency-orange: #bf360c;
+  --color-urgency-purple: #6a1b9a;
+  --color-urgency-ink: #3e2723;
+
+  /*
    * #653 — Tailwind v4's @theme MERGES with its default radius scale rather
    * than replacing it. Overriding only sm/md (as this block used to) left two
    * silent aliases: rounded-sm/rounded-lg both resolved to 0.5rem, and

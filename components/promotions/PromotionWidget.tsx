@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons/Icon";
 import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
+import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
 import { isAutoExpandRoute, isWidgetRoute } from "@/lib/promotion-widget-routes";
 import {
@@ -33,16 +34,16 @@ const BASKET_CLEARANCE_PX = 96;
 const HEADER_GAP_PX = 8;
 
 /**
- * #1872 — the Flash Deals panel: genuine Flash Deals and deals in their final 72 hours
- * (`lib/promotion-placement.ts`), ranked for this visitor by `GET /api/promotions/widget` and fetched
- * after the page has rendered.
+ * #1872, #1896 — the Ending Soon panel: deals the data proves will end, in their last 14 days, each
+ * with its urgency badge (`lib/promotion-placement.ts`), soonest first and cut to the store's limit
+ * by `GET /api/promotions/widget`, and fetched after the page has rendered.
  *
- * - A vertical "Flash Deals" tab sits fixed in the middle of the right edge on every device; the
+ * - A vertical "Ending Soon" tab sits fixed in the middle of the right edge on every device; the
  *   panel slides out from the right with the tab attached to its left edge (owner decisions,
  *   20 Dec 2026). The tab is slimmer on phones, with a hit area of at least 44 px.
  * - Shown only on shop pages (`isWidgetRoute`); one instance, mounted in `StorefrontChrome`.
  * - Opens by itself once per browser session, only on home, department and search pages
- *   (`isAutoExpandRoute`), and only once the cookie banner has been answered. Opening by itself
+ *   (`isAutoExpandRoute`; not `/categories` itself, whose own Ending Soon row shows the same deals), and only once the cookie banner has been answered. Opening by itself
  *   never moves focus.
  * - `z-30`: below the sticky header's `z-40` layer, which holds the cart drawer and the floating
  *   basket button, so both always cover it (`specs/design-system.md`, layer order).
@@ -211,7 +212,7 @@ export function PromotionWidget() {
         ref={tabRef}
         type="button"
         onClick={toggleFromTab}
-        aria-label={`Flash deals (${count})`}
+        aria-label={`Ending soon deals (${count})`}
         aria-expanded={open}
         aria-controls={panelId}
         className={`relative flex w-8 shrink-0 flex-col items-center gap-2 rounded-l-2xl bg-action py-3 text-white shadow-[0_8px_30px_rgb(0,0,0,0.2)] before:absolute before:inset-y-0 before:-left-3 before:w-3 before:content-[''] hover:bg-action-hover motion-safe:transition-[transform,background-color] motion-safe:duration-200 motion-safe:ease-out md:w-11 md:py-4 md:before:hidden ${
@@ -229,12 +230,12 @@ export function PromotionWidget() {
           aria-hidden
           className="text-xs font-extrabold uppercase tracking-widest [writing-mode:vertical-rl] md:text-sm"
         >
-          Flash Deals
+          Ending Soon
         </span>
       </button>
 
       {/* Escape closes the panel from any control inside it, and a sideways swipe on it changes the
-          deal; both have button equivalents (Close flash deals, Previous/Next deal). */}
+          deal; both have button equivalents (Close ending soon deals, Previous/Next deal). */}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <div
         ref={panelRef}
@@ -263,12 +264,12 @@ export function PromotionWidget() {
         <div className="flex items-center justify-between gap-2 px-4 pt-3">
           <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-action">
             <Icon name="ticket-percent" className="h-4 w-4" />
-            Flash Deals
+            Ending Soon
           </p>
           <button
             type="button"
             onClick={close}
-            aria-label="Close flash deals"
+            aria-label="Close ending soon deals"
             className="flex h-11 w-11 items-center justify-center rounded-full text-primary hover:bg-surface-muted motion-safe:transition-colors"
           >
             <Icon name="x" className="h-5 w-5" />
@@ -291,20 +292,14 @@ export function PromotionWidget() {
               </div>
             )}
             <div className="min-w-0 space-y-2">
-              {(shown.kind === "ending-soon" || shown.badgeText) && (
-                <div className="flex flex-wrap gap-1.5">
-                  {shown.kind === "ending-soon" && (
-                    <span className="inline-block rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-white">
-                      Ending soon
-                    </span>
-                  )}
-                  {shown.badgeText && (
-                    <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
-                      {shown.badgeText}
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1.5">
+                <UrgencyBadge tier={shown.urgency} />
+                {shown.badgeText && (
+                  <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
+                    {shown.badgeText}
+                  </span>
+                )}
+              </div>
               <h2
                 id={headingId}
                 ref={headingRef}

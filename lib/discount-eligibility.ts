@@ -1,7 +1,7 @@
 /**
  * #1889 — which basket lines a discount code may take money off. Pure: no database, no request
  * context, so every rule is provable from a unit test and the preview, the charged order, checkout
- * auto-apply and the Flash Deals panel all reach the same answer (`lib/repositories/discounts.ts`
+ * auto-apply and the Ending Soon panel all reach the same answer (`lib/repositories/discounts.ts`
  * loads the facts; this module decides).
  *
  * Owner rule (20 Dec 2026): a code does not stack on a line that is already discounted. A line is

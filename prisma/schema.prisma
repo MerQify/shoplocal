@@ -728,6 +728,9 @@ model VendorConfig {
   // #1134 — whether this store asks shoppers for marketing consent (/register, /account/data,
   // /privacy). OFF by default so it ships dark; a store admin turns it on at /staff/storefront.
   marketingConsentEnabled     Boolean            @default(false)
+  // #1896 — how many Ending Soon deals the panel and the Shop page row show, soonest first. Set by
+  // a store admin at /staff/storefront (1-20, validated on write and clamped on read).
+  endingSoonMaxDeals          Int                @default(10)
   // #1572 — the store-wide low-stock default. A new stock record starts at this number and a
   // product still on the old default moves with it when an admin changes it at /staff/products.
   // Each Inventory row keeps its own lowStockThreshold, so a product can still differ.

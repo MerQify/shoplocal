@@ -313,6 +313,12 @@ Policy: `specs/tech-stack.md`. Failures: `docs/developer-portal/runtime-pitfalls
   drop `-o` and pipe the body instead. `-o NUL` does **not** avoid it. **`-w '%{http_code}'`
   failed the same way** (`curl: (43)`, `000`) on hub DELETEs at `#1677`'s ship even without `-o`;
   read the status line with `curl -sS -i … | head -1` instead.
+- **Windows curl (schannel) can fail a healthy host's TLS handshake.** It fails with
+  `curl: (35) … CRYPT_E_REVOCATION_OFFLINE` when it can't reach the certificate's revocation
+  server, and sometimes with `curl: (35) Recv failure: Connection was reset`. Both read like a
+  down deploy. At `#1893`'s ship, `staging.aheedfoodcentre.co.uk/api/health` failed this way three
+  times and was healthy. Retry with `--ssl-no-revoke` (it skips only the local revocation lookup)
+  before reporting an outage.
 - **Stopping `npm run preview` does not stop it** — kill the whole `node`/`workerd` chain first, or
   the next build fails with `EBUSY`.
 - **Server actions and staff pages are drivable with `curl`, no browser needed.**

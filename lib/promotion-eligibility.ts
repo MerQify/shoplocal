@@ -1,6 +1,6 @@
 /**
  * #1872 / #1876 — who may see or be auto-applied a promotion, and the widget's ranking. Pure, so the
- * carousel, the Flash Deals panel and checkout auto-apply share one rule and it is unit-tested.
+ * carousel, the Ending Soon panel and checkout auto-apply share one rule and it is unit-tested.
  *
  * Customer type is computed, never stored (`lib/repositories/customer-status.ts`). A visitor whose
  * type cannot be established — a guest, or any failure to read it — is UNKNOWN, never "new"
@@ -35,7 +35,7 @@ export function isPromotionEligible(p: EligibilityInput, status: CustomerStatus)
 
 /**
  * The carousel's rows: placed in the carousel and eligible for this visitor, in input order. `now`
- * is the request time, so a long deal leaves the carousel the moment its final 72 hours begin even
+ * is the request time, so a deal leaves the carousel the moment its last 14 days begin (#1896) even
  * when the rows came from the landing cache.
  */
 export function selectCarouselPromotions<T extends PlacementInput & EligibilityInput>(
@@ -48,40 +48,24 @@ export function selectCarouselPromotions<T extends PlacementInput & EligibilityI
   );
 }
 
-export interface WidgetBasket {
-  /** Each basket line's department and that department's parent. */
-  categoryIds: ReadonlySet<string>;
-  /** `CartSummary.subtotalPence`: before any discount. */
-  subtotalPence: number;
-}
-
-export const WIDGET_PROMOTION_LIMIT = 4;
-
 type RankInput = PlacementInput & EligibilityInput & Pick<PromotionRow, "priority" | "createdAt">;
 
 /**
- * The Flash Deals panel's stack: widget-placed (flash or ending-soon) and eligible rows, ordered by audience relevance (a promotion
- * for this visitor's own type before an "All customers" one), then basket relevance (its department
- * is in the basket), then staff priority, then newest first. At most `limit`.
+ * #1896 R7 — the Ending Soon stack: widget-placed and eligible rows, soonest end first, then staff
+ * priority, then newest. At most `limit` (the store's "Most Ending Soon deals shown").
  */
 export function rankWidgetPromotions<T extends RankInput>(
   rows: readonly T[],
   status: CustomerStatus,
-  basket: WidgetBasket,
   now: Date,
-  limit = WIDGET_PROMOTION_LIMIT,
+  limit: number,
 ): T[] {
-  const audience = (p: T) => (p.audienceSegment === "ALL" ? 0 : 1);
-  const inBasket = (p: T) =>
-    p.categoryId !== null && basket.categoryIds.has(p.categoryId) ? 1 : 0;
+  const end = (p: T) => p.endsAt?.getTime() ?? Number.POSITIVE_INFINITY;
   return rows
     .filter((p) => promotionPlacement(p, now) === "widget" && isPromotionEligible(p, status))
     .sort(
       (a, b) =>
-        audience(b) - audience(a) ||
-        inBasket(b) - inBasket(a) ||
-        b.priority - a.priority ||
-        b.createdAt.getTime() - a.createdAt.getTime(),
+        end(a) - end(b) || b.priority - a.priority || b.createdAt.getTime() - a.createdAt.getTime(),
     )
     .slice(0, limit);
 }

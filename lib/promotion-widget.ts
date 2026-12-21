@@ -1,5 +1,5 @@
 /**
- * #1872 — what `GET /api/promotions/widget` sends the Flash Deals panel for each deal. Pure, so the
+ * #1872, #1896 — what `GET /api/promotions/widget` sends the Ending Soon panel for each deal. Pure, so the
  * shape, the "add £X more" rule, the end label and the "can it be had now" rule are unit-tested
  * apart from the route.
  */
@@ -7,7 +7,12 @@ import { formatPrice } from "@/components/product/format-price";
 import { codeExcludesOffers } from "@/lib/discount-eligibility";
 import { promotionFingerprint } from "@/lib/promotion-fingerprint";
 import { promotionHref, promotionLabel } from "@/lib/promotion-cta";
-import { dealKind, ukDateTime, type DealKind } from "@/lib/promotion-placement";
+import {
+  URGENCY_BADGES,
+  ukDateTime,
+  urgencyTier,
+  type UrgencyTier,
+} from "@/lib/promotion-placement";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 import { composePublicUrl } from "@/lib/storage";
 
@@ -23,7 +28,9 @@ export interface WidgetPromotion {
   addMoreLabel: string | null;
   /** #1889 R11 — the deal's code skips items already on offer, so the panel says so. */
   excludesOffers: boolean;
-  kind: DealKind;
+  /** #1896 R8 — the urgency badge's tier and its text. */
+  urgency: UrgencyTier;
+  urgencyLabel: string;
   endsLabel: string;
   fingerprint: string;
 }
@@ -61,7 +68,7 @@ export function isDealCodeUsable(row: Pick<PromotionRow, "discountCode">, now: D
   return code.remainingRedemptions === null || code.remainingRedemptions > 0;
 }
 
-/** Only ever called for a row `rankWidgetPromotions` placed in the panel, so `dealKind` is set. */
+/** Only ever called for a row `rankWidgetPromotions` placed in Ending Soon, so `urgencyTier` is set. */
 export function toWidgetPromotion(
   row: PromotionRow,
   cdnBaseUrl: string | null,
@@ -70,6 +77,7 @@ export function toWidgetPromotion(
   /** #1889 R12 — the part of the basket this deal's code can apply to; defaults to all of it. */
   eligibleSubtotalPence: number = subtotalPence,
 ): WidgetPromotion {
+  const urgency = urgencyTier(row, now) ?? "dont-miss";
   return {
     id: row.id,
     headline: row.headline,
@@ -81,8 +89,38 @@ export function toWidgetPromotion(
     altText: row.altText,
     addMoreLabel: addMoreLabel(row.discountCode?.minSubtotalPence, eligibleSubtotalPence),
     excludesOffers: codeExcludesOffers(row.discountCode?.kind),
-    kind: dealKind(row, now) ?? "flash",
+    urgency,
+    urgencyLabel: URGENCY_BADGES[urgency].label,
     endsLabel: row.endsAt ? endsLabel(row.endsAt) : "",
+    fingerprint: promotionFingerprint(row),
+  };
+}
+
+/**
+ * #1896 R24 — one card in the Shop page's "All deals": an Ending Soon deal past the store's limit
+ * (a full `WidgetPromotion`, badge and all) or a carousel deal, which makes no time claim, so it has
+ * no badge, no end line and no "add £X more".
+ */
+export type DealCard = Omit<WidgetPromotion, "urgency" | "urgencyLabel"> & {
+  urgency: UrgencyTier | null;
+  urgencyLabel: string | null;
+};
+
+export function toCarouselDealCard(row: PromotionRow, cdnBaseUrl: string | null): DealCard {
+  return {
+    id: row.id,
+    headline: row.headline,
+    subtitle: row.subtitle,
+    badgeText: row.badgeText,
+    ctaLabel: promotionLabel(row),
+    href: promotionHref(row),
+    imageUrl: row.imageKey && cdnBaseUrl ? composePublicUrl(cdnBaseUrl, row.imageKey) : null,
+    altText: row.altText,
+    addMoreLabel: null,
+    excludesOffers: codeExcludesOffers(row.discountCode?.kind),
+    urgency: null,
+    urgencyLabel: null,
+    endsLabel: "",
     fingerprint: promotionFingerprint(row),
   };
 }

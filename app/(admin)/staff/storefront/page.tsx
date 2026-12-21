@@ -12,6 +12,8 @@ import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { ReviewLinksManager } from "@/components/staff/ReviewLinksManager";
 import { FooterSettingsForms } from "@/components/staff/FooterSettingsForms";
 import { MarketingConsentSettingsForm } from "@/components/staff/MarketingConsentSettingsForm";
+import { EndingSoonSettingsForm } from "@/components/staff/EndingSoonSettingsForm";
+import { clampEndingSoonMaxDeals } from "@/lib/ending-soon-settings";
 import { getVendorReviewLinkRepository } from "@/lib/vendor-review-links-service";
 import { getStorage } from "@/lib/storage";
 import { markFileKeys } from "@/lib/vendor-mark";
@@ -97,10 +99,19 @@ export default async function StorefrontAdminPage() {
           />
         }
         marketingSlot={
-          <section className="flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-black">Marketing consent</h2>
-            <MarketingConsentSettingsForm enabled={config.marketingConsentEnabled} />
-          </section>
+          <>
+            <section className="flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-bold text-black">Marketing consent</h2>
+              <MarketingConsentSettingsForm enabled={config.marketingConsentEnabled} />
+            </section>
+            {/* #1896 R22 — the Ending Soon panel's and Shop page row's per-store limit. */}
+            <section className="flex flex-col gap-4 rounded-2xl border border-black/10 bg-white p-6 shadow-sm">
+              <h2 className="text-xl font-bold text-black">Ending Soon deals</h2>
+              <EndingSoonSettingsForm
+                maxDeals={clampEndingSoonMaxDeals(config.endingSoonMaxDeals)}
+              />
+            </section>
+          </>
         }
         reviewsSlot={
           <div className="rounded-2xl border border-black/10 bg-white p-6 shadow-sm">
