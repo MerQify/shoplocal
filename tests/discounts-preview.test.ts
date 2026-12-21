@@ -475,6 +475,8 @@ describe("#1889 codes skip items already on offer", () => {
     expect(result).toEqual(
       expect.objectContaining({ ok: true, discountPence: 200, eligibleSubtotalPence: 2000 }),
     );
+    // #1893 R3 — the lines it applied to, for the order's VAT split.
+    if (result.ok) expect(result.eligibleProductIds).toEqual([FULL]);
   });
 
   it("refuses with ALREADY_DISCOUNTED when every in-scope line is already discounted", async () => {
@@ -534,6 +536,8 @@ describe("#1889 codes skip items already on offer", () => {
     });
     expect(result).toEqual(expect.objectContaining({ ok: true, discountPence: 300 }));
     expect(db.promotion.findMany).not.toHaveBeenCalled();
+    // #1893 R3 — no eligibility ran, so no VAT split.
+    if (result.ok) expect(result.eligibleProductIds).toBeUndefined();
   });
 
   it("claimCode reaches the same decision as previewCode", async () => {
@@ -557,5 +561,7 @@ describe("#1889 codes skip items already on offer", () => {
     expect(preview).toEqual(expect.objectContaining({ ok: true, discountPence: 200 }));
     expect(claim).toEqual(expect.objectContaining({ ok: true }));
     if (claim.ok) expect(claim.claim.discountPence).toBe(200);
+    // #1893 R3 — the claim carries the eligible lines out to placeOrder.
+    if (claim.ok) expect(claim.claim.eligibleProductIds).toEqual([FULL]);
   });
 });

@@ -53,6 +53,11 @@ export interface ClaimedCode {
   discountPence: number;
   /** This shopper's zero-based use index — becomes DiscountRedemption.seq. */
   seq: number;
+  /**
+   * #1893 — the basket lines the code took money off, when #1889's eligibility ran (a goods code
+   * with a basket). Absent for FREE_DELIVERY. Lets the order's VAT follow the discounted lines.
+   */
+  eligibleProductIds?: string[];
 }
 
 export type ClaimResult =
@@ -193,6 +198,7 @@ export async function previewCode(
   );
 
   let eligibleSubtotalPence: number | undefined;
+  let eligibleProductIds: string[] | undefined;
   // #1889 — whether the code's in-scope lines were all skipped as already discounted, which turns
   // evaluateCode's NO_ELIGIBLE_ITEMS into the more truthful ALREADY_DISCOUNTED below.
   let allInScopeAlreadyDiscounted = false;
@@ -209,6 +215,7 @@ export async function previewCode(
       now,
     });
     eligibleSubtotalPence = eligibility.eligibleSubtotalPence;
+    eligibleProductIds = eligibility.lines.filter((l) => l.eligible).map((l) => l.productId);
     allInScopeAlreadyDiscounted =
       eligibility.inScopeCount > 0 && eligibility.eligibleSubtotalPence <= 0;
   }
@@ -243,6 +250,7 @@ export async function previewCode(
     discountPence: evaluation.discountPence,
     seq,
     eligibleSubtotalPence: eligibleSubtotalPence ?? input.subtotalPence,
+    ...(eligibleProductIds ? { eligibleProductIds } : {}),
   };
 }
 
@@ -423,7 +431,12 @@ export async function claimCode(
 
   return {
     ok: true,
-    claim: { codeId: preview.codeId, discountPence: preview.discountPence, seq: preview.seq },
+    claim: {
+      codeId: preview.codeId,
+      discountPence: preview.discountPence,
+      seq: preview.seq,
+      ...(preview.eligibleProductIds ? { eligibleProductIds: preview.eligibleProductIds } : {}),
+    },
   };
 }
 

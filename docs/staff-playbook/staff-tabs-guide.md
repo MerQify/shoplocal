@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.33.1"
+version: "2.34.0"
 updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -489,8 +489,16 @@ what the code applied to ("on £24.50 of eligible items"), or, when everything i
 already discounted, "This code doesn't apply to items already on offer, multi-buy prices or items
 in another promotion." Every code-backed promotion in the carousel and the Flash Deals panel says
 "Excludes items already on offer and bundles." Free-delivery codes are not affected. Checkout fills
-in a code by itself only when it would apply to the basket. Don't attach a code to a bundle
-promotion: its products are usually multi-buy priced, so the code would take nothing off.
+in a code by itself only when checkout would accept it for that customer and basket, so a code
+below its minimum, already used up by them or out of date is never filled in (`#1891`). Don't
+attach a code to a bundle promotion: its products are usually multi-buy priced, so the code would
+take nothing off.
+
+The VAT on the order follows the items the code applied to (`#1893`). A code that took money off
+only zero-rated food leaves the VAT on a 20% item untouched. Checkout-recovery emails, the
+Discount Codes screen and the promotion form all state the rule too (`#1894`): the email adds
+"Excludes items already on offer and bundles." and gives its minimum as "£X or more of full-price
+items".
 
 **Checking discount codes skip offers (post-ship sanity check, `#1889`).** Last run: 2026-12-21
 on staging after PR #1892 (`6cae5ff`): steps 1-3 passed on all three staging hosts; steps 4-8

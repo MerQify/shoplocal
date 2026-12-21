@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: discount follow-ups before production (#1893, #1891, #1894).**
+  - **VAT (#1893):** a discount code's share of an order's discount now reduces the VAT of only the
+    lines it applied to (`computeVatBreakdown`'s optional code split, fed by `previewCode`'s
+    eligible lines through `claimCode`, `placeOrder` and the checkout summary). Points still spread
+    over the basket. Orders without a code, or with a free-delivery code, are unchanged.
+  - **Auto-apply (#1891):** checkout fills in a promotion's code only when the Apply button's own
+    preview accepts it, so a code below its minimum, used up or out of date is never filled in and
+    then refused. The next matching promotion is tried instead.
+  - **Stated terms (#1894):** recovery emails add "Excludes items already on offer and bundles."
+    and state a goods code's minimum as "£X or more of full-price items"; the staff Discount Codes
+    panel and promotion form state the rule.
+
 - **Fix: discount codes no longer stack on items already on offer (#1889).**
   - **Rule:** a percentage or fixed-amount code skips basket lines with a was-price, lines charged
     a multi-buy price (which covers every bundle saving) and lines another live coded promotion

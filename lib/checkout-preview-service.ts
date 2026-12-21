@@ -80,7 +80,12 @@ export async function previewCheckoutCode(rawCode: string | null): Promise<CodeP
           ok: true,
           discountPence: preview.discountPence,
           ...(preview.eligibleSubtotalPence < preDiscount.subtotalPence
-            ? { eligibleSubtotalPence: preview.eligibleSubtotalPence }
+            ? {
+                eligibleSubtotalPence: preview.eligibleSubtotalPence,
+                ...(preview.eligibleProductIds
+                  ? { eligibleProductIds: preview.eligibleProductIds }
+                  : {}),
+              }
             : {}),
         }
       : { code, ok: false, message: refusalMessage(preview.reason) };

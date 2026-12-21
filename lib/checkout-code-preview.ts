@@ -16,6 +16,8 @@ export type CodePreview =
        * offer, multi-buy prices or another promotion's items were skipped), so the form can say so.
        */
       eligibleSubtotalPence?: number;
+      /** #1893 — set with `eligibleSubtotalPence`: the lines the code applied to, for the VAT split. */
+      eligibleProductIds?: string[];
     }
   | { code: string; ok: false; message: string };
 

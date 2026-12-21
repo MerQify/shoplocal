@@ -173,7 +173,22 @@ describe("buildRecoveryEmail (#1554 R4, #1733 R16)", () => {
     const { subject, html } = buildRecoveryEmail({ ...input, code });
     expect(subject).toBe("Your basket is waiting for you (10% off inside)");
     expect(html).toContain("BACK&lt;10&gt;");
-    expect(html).toContain("on orders over £20.00, until 20 November");
+    // #1894 R9 — a goods code's minimum counts full-price items only, and the terms are stated.
+    expect(html).toContain("on £20.00 or more of full-price items, until 20 November");
+    expect(html).toContain("Excludes items already on offer and bundles.");
+  });
+
+  it("a free-delivery code keeps its wording and carries no offer exclusion (#1894 R9)", () => {
+    const code: RecoveryCode = {
+      code: "SHIPFREE",
+      kind: "FREE_DELIVERY",
+      value: 0,
+      minSubtotalPence: 2000,
+      endsAt: null,
+    };
+    const { html } = buildRecoveryEmail({ ...input, code });
+    expect(html).toContain("on orders over £20.00");
+    expect(html).not.toContain("Excludes items already on offer");
   });
 
   it("without a canonical host there is no button and the opt-out says reply", () => {
