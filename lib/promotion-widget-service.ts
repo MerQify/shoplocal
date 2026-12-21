@@ -3,51 +3,71 @@ import { getEnv } from "@/lib/config";
 import { getCartIdentity } from "@/lib/cart-identity";
 import { getCartRepository } from "@/lib/cart-service";
 import { resolveCustomerStatus } from "@/lib/customer-status-service";
-import { rankWidgetPromotions } from "@/lib/promotion-eligibility";
-import { isDealCodeUsable, toWidgetPromotion, type WidgetPromotion } from "@/lib/promotion-widget";
+import { clampEndingSoonMaxDeals } from "@/lib/ending-soon-settings";
+import { rankWidgetPromotions, selectCarouselPromotions } from "@/lib/promotion-eligibility";
+import {
+  isDealCodeUsable,
+  toCarouselDealCard,
+  toWidgetPromotion,
+  type DealCard,
+  type WidgetPromotion,
+} from "@/lib/promotion-widget";
 import { codeExcludesOffers } from "@/lib/discount-eligibility";
 import { loadCodeEligibility } from "@/lib/repositories/discounts";
 import {
-  listBasketCategoryIds,
+  ENDING_SOON_CANDIDATE_LIMIT,
+  listEndingSoonCandidates,
   listLivePromotions,
   type PromotionRow,
 } from "@/lib/repositories/promotions";
 import { getCurrentVendorIdOrNull } from "@/lib/tenant";
+import { getCurrentVendorProfile } from "@/lib/vendor-service";
 
-/** How many live website promotions the widget ranks from before taking the top four. */
-export const WIDGET_CANDIDATE_LIMIT = 50;
+/** #1896 R24 — how many other live website promotions "All deals" reads. */
+export const ALL_DEALS_LIMIT = 200;
+
+export interface VisitorDeals {
+  /** The Ending Soon panel's and Shop page row's deals: within the store's limit, soonest first. */
+  endingSoon: WidgetPromotion[];
+  /** #1896 R24 — everything else this visitor can use: Ending Soon deals past the limit, then the rest. */
+  more: DealCard[];
+}
+
+const NO_DEALS: VisitorDeals = { endingSoon: [], more: [] };
 
 /**
- * Request-scoped read behind `GET /api/promotions/widget` (#1872): this visitor's ranked Flash Deals.
- * Reads only. Separate from the landing page's shared promotion cache, which holds nothing
- * per-visitor and stays shared.
+ * #1872, #1896 — one visitor's deals, shared by `GET /api/promotions/widget` (the panel) and the
+ * Shop page (`/categories`), so the two can never disagree. Reads only. Separate from the landing
+ * page's shared promotion cache, which holds nothing per-visitor and stays shared.
+ *
+ * `withMore` skips the "All deals" read for the panel, which never shows it.
  */
-export async function getWidgetPromotionsForVisitor(
+async function readVisitorDeals(
   userId: string | null,
-  now = new Date(),
-): Promise<WidgetPromotion[]> {
+  now: Date,
+  withMore: boolean,
+): Promise<VisitorDeals> {
   const vendorId = await getCurrentVendorIdOrNull();
-  if (!vendorId) return [];
+  if (!vendorId) return NO_DEALS;
   const prisma = getPrisma();
-  const [rows, status, summary] = await Promise.all([
-    listLivePromotions(prisma, vendorId, now, WIDGET_CANDIDATE_LIMIT, "WEBSITE"),
+  const [candidates, status, summary, profile, liveRows] = await Promise.all([
+    listEndingSoonCandidates(prisma, vendorId, now),
     resolveCustomerStatus(vendorId, userId),
     getCartIdentity().then((identity) => getCartRepository().getSummary(identity)),
+    getCurrentVendorProfile(),
+    withMore
+      ? listLivePromotions(prisma, vendorId, now, ALL_DEALS_LIMIT, "WEBSITE")
+      : Promise.resolve([] as PromotionRow[]),
   ]);
-  const categoryIds = await listBasketCategoryIds(
-    prisma,
-    vendorId,
-    summary.lines.map((l) => l.productId),
-  );
   const { CDN_BASE_URL } = getEnv();
-  // A deal whose code cannot be had right now is dropped before ranking (R8).
-  const usable = rows.filter((row) => isDealCodeUsable(row, now));
-  const ranked = rankWidgetPromotions(
-    usable,
-    status,
-    { categoryIds, subtotalPence: summary.subtotalPence },
-    now,
-  );
+  const cdn = CDN_BASE_URL ?? null;
+  const limit = clampEndingSoonMaxDeals(profile?.endingSoonMaxDeals);
+
+  // A deal whose code cannot be had right now is dropped before ranking (#1872 R8).
+  const usable = candidates.filter((row) => isDealCodeUsable(row, now));
+  const ranked = rankWidgetPromotions(usable, status, now, ENDING_SOON_CANDIDATE_LIMIT);
+  const shown = ranked.slice(0, limit);
+  const overflow = withMore ? ranked.slice(limit) : [];
 
   // #1889 R12 — "Add £X more" counts only the basket lines this deal's code can apply to: items
   // already on offer, multi-buy priced or in another coded promotion don't count, the same rule
@@ -64,14 +84,47 @@ export async function getWidgetPromotionsForVisitor(
     }
     const eligibility = await loadCodeEligibility(prisma, vendorId, {
       codeId: code.id,
-      ownPromotions: rows.filter((r) => r.discountCode?.id === code.id),
+      ownPromotions: candidates.filter((r) => r.discountCode?.id === code.id),
       cartItems,
       now,
     });
     return eligibility.eligibleSubtotalPence;
   };
-  const eligible = await Promise.all(ranked.map(eligibleFor));
-  return ranked.map((row, i) =>
-    toWidgetPromotion(row, CDN_BASE_URL ?? null, summary.subtotalPence, now, eligible[i]),
+  const toWidget = async (rows: PromotionRow[]) => {
+    const eligible = await Promise.all(rows.map(eligibleFor));
+    return rows.map((row, i) =>
+      toWidgetPromotion(row, cdn, summary.subtotalPence, now, eligible[i]),
+    );
+  };
+
+  const endingSoon = await toWidget(shown);
+  if (!withMore) return { endingSoon, more: [] };
+
+  // The rest: what the carousel would offer this visitor, minus anything already listed above (a
+  // deal is in Ending Soon or the carousel, never both, so this filter is a guard, not a rule).
+  const listed = new Set(ranked.map((row) => row.id));
+  const others = selectCarouselPromotions(liveRows, status, now).filter(
+    (row) => !listed.has(row.id),
   );
+  const more: DealCard[] = [
+    ...(await toWidget(overflow)),
+    ...others.map((row) => toCarouselDealCard(row, cdn)),
+  ];
+  return { endingSoon, more };
+}
+
+/** The Ending Soon panel's deals for this visitor (`GET /api/promotions/widget`). */
+export async function getWidgetPromotionsForVisitor(
+  userId: string | null,
+  now = new Date(),
+): Promise<WidgetPromotion[]> {
+  return (await readVisitorDeals(userId, now, false)).endingSoon;
+}
+
+/** #1896 R24 — the Shop page's Ending Soon row and "All deals" section for this visitor. */
+export async function getAllDealsForVisitor(
+  userId: string | null,
+  now = new Date(),
+): Promise<VisitorDeals> {
+  return readVisitorDeals(userId, now, true);
 }

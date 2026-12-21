@@ -1,33 +1,33 @@
 /**
- * #1872 — where a live promotion appears on the storefront, and the labels that make a time claim.
+ * #1872, #1896 — where a live promotion appears on the storefront, and the urgency badge it carries.
  * Pure: decided only by the promotion row (and the request time), so no schema change and no staff
- * setting can switch the "Flash Deals" label on for a promotion that fails the test.
+ * setting can switch an urgency badge on for a promotion that fails the test.
  *
- * The panel is titled "Flash Deals", which tells a shopper the saving is real and ends soon. A false
- * time-limit claim is banned outright by the DMCC Act 2024, Schedule 20 paragraph 7, and the CMA's
- * guidance (CMA207, "Using urgency and price reduction claims online") names deals that run past
- * their stated end. So the panel takes only what the data proves (owner decisions, 20 Dec 2026):
- *
- * - "flash": a discount code, fixed dates at most `FLASH_DEAL_MAX_HOURS` apart, and a code that
- *   starts no later and ends no later than the deal;
- * - "ending-soon": a longer deal that passes every other rule, during its final
- *   `FLASH_DEAL_MAX_HOURS`.
- *
- * Everything else goes to the carousel, which makes no time claim. A promotion never appears in
- * both. Rationale: `specs/2026-12-19-promotions-corner-widget/plan.md`, "Flash Deals".
+ * The panel is titled "Ending Soon", and every badge ("Last Chance!", "Flash Deal!", …) tells a
+ * shopper the saving is real and ends soon. A false time-limit claim is banned outright by the DMCC
+ * Act 2024, Schedule 20 paragraph 7, and the CMA's guidance (CMA207, "Using urgency and price
+ * reduction claims online") names deals that run past their stated end. So only a deal the data
+ * proves will end qualifies (owner decisions, 20 and 21 Dec 2026): a discount code, fixed dates, and
+ * a code that starts no later and ends no later than the deal. A qualifying deal is in Ending Soon
+ * during its last `ENDING_SOON_DAYS`; everything else goes to the carousel, which makes no time
+ * claim. A promotion never appears in both. Rationale: `specs/2026-12-21-ending-soon/plan.md`.
  */
+import type { IconName } from "@/components/icons/registry";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 
+export const ENDING_SOON_DAYS = 14;
+/** "Flash Deal!" is only for a deal whose whole run is at most this long (#1896 R3). */
 export const FLASH_DEAL_MAX_HOURS = 72;
 export const NEW_DEAL_DAYS = 3;
 
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const FLASH_DEAL_MAX_MS = FLASH_DEAL_MAX_HOURS * HOUR_MS;
+const ENDING_SOON_MS = ENDING_SOON_DAYS * DAY_MS;
 
 export type PromotionPlacement = "widget" | "carousel";
-export type DealKind = "flash" | "ending-soon";
-export type FlashDealIssue =
-  "no-code" | "no-dates" | "code-outlives-deal" | "code-starts-late" | "too-long";
+export type UrgencyTier = "last-chance" | "flash" | "hurry" | "within-week" | "dont-miss";
+export type EndingSoonIssue = "no-code" | "no-dates" | "code-outlives-deal" | "code-starts-late";
 
 export type PlacementInput = Pick<
   PromotionRow,
@@ -36,8 +36,8 @@ export type PlacementInput = Pick<
   discountCode?: { startsAt: Date; endsAt: Date | null } | null;
 };
 
-/** The first rule a promotion fails to be a Flash Deal, in the R1 order; null when it qualifies. */
-export function flashDealIssue(p: PlacementInput): FlashDealIssue | null {
+/** The first rule a promotion fails to be an Ending Soon deal, in the R1 order; null when it qualifies. */
+export function endingSoonIssue(p: PlacementInput): EndingSoonIssue | null {
   const code = p.discountCode;
   if (p.discountCodeId === null || !code) return "no-code";
   if (p.startsAt === null || p.endsAt === null) return "no-dates";
@@ -45,34 +45,54 @@ export function flashDealIssue(p: PlacementInput): FlashDealIssue | null {
     return "code-outlives-deal";
   }
   if (code.startsAt.getTime() > p.startsAt.getTime()) return "code-starts-late";
-  if (p.endsAt.getTime() - p.startsAt.getTime() > FLASH_DEAL_MAX_MS) return "too-long";
   return null;
 }
 
-/** When a long deal joins the panel as "Ending soon": its end less `FLASH_DEAL_MAX_HOURS`. */
-export function endingSoonFrom(endsAt: Date): Date {
-  return new Date(endsAt.getTime() - FLASH_DEAL_MAX_MS);
+/** Whole days left, rounded up: 1 ms to 24 h is 1 day (#1896 R3). */
+export function daysLeft(endsAt: Date, now: Date): number {
+  return Math.ceil((endsAt.getTime() - now.getTime()) / DAY_MS);
 }
 
-export function dealKind(p: PlacementInput, now: Date): DealKind | null {
-  const issue = flashDealIssue(p);
-  if (issue === null) return "flash";
-  if (issue !== "too-long" || p.endsAt === null) return null;
-  const t = now.getTime();
-  return t >= endingSoonFrom(p.endsAt).getTime() && t < p.endsAt.getTime() ? "ending-soon" : null;
+/** When a qualifying deal joins Ending Soon: its end less `ENDING_SOON_DAYS`. */
+export function endingSoonFrom(endsAt: Date): Date {
+  return new Date(endsAt.getTime() - ENDING_SOON_MS);
 }
+
+/** The deal's urgency badge at `now`, or null when it is not in Ending Soon (#1896 R3). */
+export function urgencyTier(p: PlacementInput, now: Date): UrgencyTier | null {
+  if (endingSoonIssue(p) !== null || p.endsAt === null) return null;
+  if (p.endsAt.getTime() <= now.getTime()) return null;
+  const days = daysLeft(p.endsAt, now);
+  if (days > ENDING_SOON_DAYS) return null;
+  if (days <= 1) return "last-chance";
+  if (days <= 3) {
+    const short =
+      p.startsAt !== null && p.endsAt.getTime() - p.startsAt.getTime() <= FLASH_DEAL_MAX_MS;
+    return short ? "flash" : "hurry";
+  }
+  if (days <= 7) return "within-week";
+  return "dont-miss";
+}
+
+/** Each tier's badge text and registry icon (#1896 R4). Colours live in `UrgencyBadge`. */
+export const URGENCY_BADGES: Record<UrgencyTier, { label: string; icon: IconName }> = {
+  "last-chance": { label: "Last Chance!", icon: "flame" },
+  flash: { label: "Flash Deal!", icon: "lightning" },
+  hurry: { label: "Hurry, Ends Soon!", icon: "lightning" },
+  "within-week": { label: "Ends Within a Week!", icon: "clock" },
+  "dont-miss": { label: "Don't Miss Out!", icon: "timer" },
+};
 
 export function promotionPlacement(p: PlacementInput, now: Date): PromotionPlacement {
-  return dealKind(p, now) === null ? "carousel" : "widget";
+  return urgencyTier(p, now) === null ? "carousel" : "widget";
 }
 
-/** Plain-words reasons for the staff placement line (R29). One per issue, checked by a test. */
-export const FLASH_DEAL_ISSUE_REASONS: Record<FlashDealIssue, string> = {
+/** Plain-words reasons for the staff placement line (R6). One per issue, checked by a test. */
+export const ENDING_SOON_ISSUE_REASONS: Record<EndingSoonIssue, string> = {
   "no-code": "no discount code",
   "no-dates": "no start and end date",
   "code-outlives-deal": "its code stays valid after the deal ends",
   "code-starts-late": "its code starts after the deal",
-  "too-long": "runs longer than 72 hours",
 };
 
 const UK_DATE_TIME = new Intl.DateTimeFormat("en-GB", {
@@ -92,19 +112,17 @@ export function ukDateTime(d: Date): string {
 }
 
 /**
- * The staff placement line (R29): where the promotion shows right now, and why it is not a Flash
- * Deal. A long deal that will join the panel says when.
+ * The staff placement line (#1896 R6): where the promotion shows right now, and why it is not in
+ * Ending Soon. A qualifying deal that will join Ending Soon says when.
  */
 export function placementSummary(p: PlacementInput, now: Date): string {
-  const kind = dealKind(p, now);
-  if (kind === "flash") return "Flash Deal";
-  if (kind === "ending-soon") return "Flash Deals panel · Ending soon";
-  const issue = flashDealIssue(p);
-  const reason = issue === null ? "" : FLASH_DEAL_ISSUE_REASONS[issue];
-  if (issue === "too-long" && p.endsAt && now.getTime() < endingSoonFrom(p.endsAt).getTime()) {
-    return `Carousel · ${reason}; moves to Flash Deals as Ending soon on ${ukDateTime(endingSoonFrom(p.endsAt))}`;
+  const tier = urgencyTier(p, now);
+  if (tier !== null) return `Ending Soon · ${URGENCY_BADGES[tier].label}`;
+  const issue = endingSoonIssue(p);
+  if (issue === null && p.endsAt && now.getTime() < endingSoonFrom(p.endsAt).getTime()) {
+    return `Carousel · moves to Ending Soon on ${ukDateTime(endingSoonFrom(p.endsAt))}`;
   }
-  return reason ? `Carousel · ${reason}` : "Carousel";
+  return issue === null ? "Carousel" : `Carousel · ${ENDING_SOON_ISSUE_REASONS[issue]}`;
 }
 
 /**

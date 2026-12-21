@@ -61,8 +61,8 @@ export default async function HomePage() {
       ]),
   );
   // #1872 — the shared cache holds every live website promotion; this visitor's carousel keeps the
-  // ones they qualify for that are not Flash Deals (those go to the Flash Deals panel). Placement is
-  // decided against the request time, so a long deal leaves the carousel when its last 72 hours begin.
+  // ones they qualify for that are not Ending Soon deals (those go to the Ending Soon panel). Placement is
+  // decided against the request time, so a deal leaves the carousel when its last 14 days begin.
   const now = new Date();
   const livePromotions = selectCarouselPromotions(cachedPromotions, customerStatus, now);
   const newPromotionIds = livePromotions.filter((p) => isNewPromotion(p, now)).map((p) => p.id);

@@ -68,7 +68,7 @@ export default async function CheckoutPage() {
   let autoPromotion: AutoAppliedPromotion | null = null;
   let initialDiscountCode = cookieDiscountCode;
   if (!initialDiscountCode && vendor) {
-    // #1876 — the same customer-type rule as the carousel and the Flash Deals panel; a guest is
+    // #1876 — the same customer-type rule as the carousel and the Ending Soon panel; a guest is
     // unknown, never "new". A referral-cookie code above still wins, and a typed code is untouched.
     autoPromotion = await getAutoPromotionForCheckout(
       vendor.id,

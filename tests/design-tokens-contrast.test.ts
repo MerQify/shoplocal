@@ -109,6 +109,11 @@ const PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["--color-primary-muted", "--color-action-tint"],
   ["--color-primary-muted", "--color-accent-tint"],
   ["--color-primary-muted", "--color-danger-tint"],
+  // #1896 R10 — the four Ending Soon urgency badges (text on background)
+  [WHITE, "--color-urgency-red"],
+  ["--color-urgency-ink", "--color-urgency-yellow"],
+  [WHITE, "--color-urgency-orange"],
+  [WHITE, "--color-urgency-purple"],
 ];
 
 /**

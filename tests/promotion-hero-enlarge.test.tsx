@@ -155,22 +155,23 @@ describe("PromotionHero enlarge picture (#1871)", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
+  // Two promotions plus the #1896 "More Deals" card: three slides.
   it("R8: no rotation while open; rotation resumes after close once focus leaves", () => {
     vi.useFakeTimers();
     const { container } = renderHero();
     const link = screen.getByRole("link", { name: /^Enlarge picture:/ });
-    expect(currentSlideLabel(container)).toBe("1 of 2");
+    expect(currentSlideLabel(container)).toBe("1 of 3");
 
     fireEvent.click(link);
     act(() => vi.advanceTimersByTime(6000));
-    expect(currentSlideLabel(container)).toBe("1 of 2");
+    expect(currentSlideLabel(container)).toBe("1 of 3");
 
     fireEvent.click(document.querySelector('button[aria-label="Close picture"]')!);
     // Focus returns to the control inside the carousel, and focus inside a carousel pauses it
     // (WCAG 2.2.2, the existing rule). Rotation resumes once focus leaves.
     act(() => link.blur());
     act(() => vi.advanceTimersByTime(6000));
-    expect(currentSlideLabel(container)).toBe("2 of 2");
+    expect(currentSlideLabel(container)).toBe("2 of 3");
   });
 
   it("R8: a carousel the shopper paused stays paused after close", () => {
@@ -183,6 +184,6 @@ describe("PromotionHero enlarge picture (#1871)", () => {
     fireEvent.click(document.querySelector('button[aria-label="Close picture"]')!);
     act(() => link.blur());
     act(() => vi.advanceTimersByTime(6000));
-    expect(currentSlideLabel(container)).toBe("1 of 2");
+    expect(currentSlideLabel(container)).toBe("1 of 3");
   });
 });

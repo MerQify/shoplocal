@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.34.1"
+version: "2.35.0"
 updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -420,42 +420,73 @@ banner is marked **needs review** until you press **Approve banner**, or replace
 press **Save changes**, because nothing in this section is kept until you save. Both AI buttons are
 for store admins and count against the daily AI allowance.
 
-**Where a promotion appears (#1872).** Each promotion goes to exactly one of two places. The shop
-decides automatically from the promotion's code and dates; there is no switch for it.
+**Where a promotion appears (#1872, #1896).** Each promotion goes to exactly one of two places. The
+shop decides automatically from the promotion's code and dates; there is no switch for it.
 
-- **The Flash Deals panel.** A vertical **Flash Deals** tab sits in the middle of the right edge of
-  the home, department, search, product and bundle pages; the panel slides out from it. It shows:
-  - **Flash Deals:** a promotion with a discount code, a start date and an end date **no more than
-    72 hours apart**, whose code starts no later than the promotion and **ends no later than it**.
-  - **Ending soon:** a longer promotion that meets every other rule, for its **final 72 hours**.
-    It carries an **Ending soon** badge, and it leaves the carousel at that point.
+- **Ending Soon.** A vertical **Ending Soon** tab sits in the middle of the right edge of the home,
+  department, search, product and bundle pages, and the panel slides out from it. The same deals
+  also show as an **Ending Soon** row on the Shop page (`/categories`), after the WhatsApp banner.
+  A promotion is an Ending Soon deal when **all** of these are true:
+  - it has a discount code;
+  - it has a start date and an end date;
+  - its code starts no later than the promotion and **ends no later than it**;
+  - it has **14 days or less** left.
 
-  Each deal shows when it ends, in UK time. A deal disappears from the panel as soon as its code
-  is switched off, has expired or has no uses left.
+  Each deal carries a badge for how soon it ends, counted in whole days (23 hours left counts as
+  1 day), and states its exact end in UK time:
+
+  | Days left | Badge |
+  | --- | --- |
+  | 1 | 🔥 **Last Chance!** (red) |
+  | 2-3, and the whole deal runs 72 hours or less | ⚡ **Flash Deal!** (yellow) |
+  | 2-3, a longer deal | ⚡ **Hurry, Ends Soon!** (yellow) |
+  | 4-7 | 🕒 **Ends Within a Week!** (orange) |
+  | 8-14 | ⏳ **Don't Miss Out!** (purple) |
+
+  A deal disappears as soon as its code is switched off, has expired or has no uses left. The
+  badges are the same colours for every store.
 - **The homepage carousel** shows everything else: promotions without a code, without both dates,
-  longer than 72 hours (until their final 72 hours), or whose code does not match the dates. A
-  carousel promotion that started in the last 3 days carries a **New** badge.
+  whose code does not match the dates, or with more than 14 days left (until their last 14 days).
+  A carousel promotion that started in the last 3 days carries a **New** badge.
 
-Any target can be a Flash Deal: store-wide, a department, a product or a bundle.
+Any target can be an Ending Soon deal: store-wide, a department, a product or a bundle.
 
 **Checking where yours will show.** The list on this page has a **Shows as** line under each
 promotion:
 
 | It says | What it means |
 | --- | --- |
-| **Flash Deal** | It is in the Flash Deals panel now. |
-| **Flash Deals panel · Ending soon** | A longer deal in its final 72 hours. |
+| **Ending Soon · Last Chance!** (or another badge) | It is in Ending Soon now, with that badge. |
 | **Carousel · no discount code** | Attach a code if it is meant to be a deal. |
 | **Carousel · no start and end date** | Set both dates. |
 | **Carousel · its code stays valid after the deal ends** | The code would outlive the deal, so the time limit would not be true. End the code with the deal. |
 | **Carousel · its code starts after the deal** | The deal would show before it can be used. |
-| **Carousel · runs longer than 72 hours; moves to Flash Deals as Ending soon on …** | It will join the panel at that date and time. |
+| **Carousel · moves to Ending Soon on …** | It qualifies, and joins Ending Soon at that date and time (14 days before it ends). |
 
-The panel shows at most four deals. It opens by itself once per browser session, on the first
-home, department or search page a shopper visits (never on a product or bundle page, so it never
-covers the Add to cart button). A shopper can hide a deal for the rest of their session. It comes
-back if you change its headline, description, picture, badge, button text, link or the code's
-offer. Changing only its priority, dates or the active switch does not bring it back.
+**How many deals show, and where (#1896).**
+
+- **Homepage carousel:** at most **12** promotions at a time. Those 12 are your store's 12
+  highest-priority live website promotions. Any of them that is in Ending Soon, or is not for that
+  customer, is left out, so a customer may see fewer than 12. A **More Deals** card always comes
+  last and is not counted in the 12.
+- **More Deals card:** shows whenever the carousel shows at least one promotion. Its **See all
+  deals** button takes the customer to the Shop page (`/categories`), straight to its **All deals**
+  section. That section sits after the WhatsApp banner and the Ending Soon row, and lists every
+  other live deal the customer can use, with no limit: first any Ending Soon deals beyond your
+  limit (with their badges), then all the rest.
+- **Ending Soon (the panel and the Shop page row):** up to your store's **Most Ending Soon deals
+  shown** (Storefront settings), **10** unless you change it, anything from **1 to 20**, soonest
+  ending first. **Flash Deal!** deals are not counted separately: they are Ending Soon deals with
+  that badge, inside the same limit.
+- Nothing is lost: a deal beyond the Ending Soon limit, or beyond the carousel's 12, still appears
+  in **All deals** on the Shop page.
+
+The panel opens by itself once per browser session, on the first home, department or search page a
+shopper visits. It never opens by itself on a product or bundle page (so it never covers the Add to
+cart button), or on the Shop page itself, whose own Ending Soon row shows the same deals. A shopper
+can hide a deal for the rest of their session. It comes back if you change its headline,
+description, picture, badge, button text, link or the code's offer. Changing only its priority,
+dates or the active switch does not bring it back.
 
 **What Audience Segment does (#1876).** It decides who sees the promotion, in the carousel and in the
 widget alike:
@@ -487,7 +518,7 @@ code takes money off only the basket lines that are not already discounted. A li
 Skipped lines don't count towards the code's minimum spend either. At checkout the shopper sees
 what the code applied to ("on £24.50 of eligible items"), or, when everything in the basket is
 already discounted, "This code doesn't apply to items already on offer, multi-buy prices or items
-in another promotion." Every code-backed promotion in the carousel and the Flash Deals panel says
+in another promotion." Every code-backed promotion in the carousel and in Ending Soon says
 "Excludes items already on offer and bundles." Free-delivery codes are not affected. Checkout fills
 in a code by itself only when checkout would accept it for that customer and basket, so a code
 below its minimum, already used up by them or out of date is never filled in (`#1891`). Don't
@@ -527,7 +558,7 @@ In a browser (a staff login, then the demo customer with Stripe test cards):
 7. A basket of full-price items only → 10% of the whole basket, with no "(on … )" text.
 8. Open the Rewards panel → the referral terms ("Referral discounts apply to full-price items
    only. …") sit under the "Refer your friends" offer, and again in "Ways to earn".
-9. VAT (`#1893`): give the 10% code a £30.00 minimum and put it on a live store-wide Flash Deal.
+9. VAT (`#1893`): give the 10% code a £30.00 minimum and put it on a live store-wide Ending Soon deal.
    Fill the basket with zero-rated full-price food worth more than £30.00, plus one 20% item with
    a was-price → the code is applied to the food only, and checkout's "Standard-rated (20%)" VAT
    equals the 20% item's price ÷ 6, untouched by the discount.
@@ -541,43 +572,50 @@ In a browser (a staff login, then the demo customer with Stripe test cards):
 
 Afterwards, set the test codes and promotions inactive and refund the test payments.
 
-**Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-21 on
-staging after PR #1892 (`6cae5ff`, which includes the Flash Deals amendment, PR #1887): steps 1-3
-passed on AFC staging, and step 3 also on ShopLocal Aheed staging; steps 4-7 have not run. Any
-other result: stop and reopen `#1872`.
+**Checking it still works (post-ship sanity check, `#1872`, `#1876`, `#1896`).** Last run:
+2026-12-21 on staging after PR #1892 (`6cae5ff`), before the Ending Soon change (`#1896`): steps
+1-3 passed then. Steps 4-10 have not run, and none has run on the Ending Soon build yet. Any other
+result: stop and reopen the issue named in that step.
 
 Quick checks (no sign-in):
 
 1. Health: `curl -s https://<store-host>/api/health` → `commit` is the deployed merge, `db.ok` is
    `true`.
 2. `curl -s -i https://<store-host>/api/promotions/widget` → `200`, `Cache-Control: private,
-   no-cache, no-store, must-revalidate`, and a body `{"promotions":[…]}` (empty when no store-wide
-   promotion is live).
-3. `curl -s https://<store-host>/ | grep -c "Flash deals"` → `0`: the panel is never part of the
-   page the server sends.
+   no-cache, no-store, must-revalidate`, and a body `{"promotions":[…]}` (empty when no Ending
+   Soon deal is live). Each deal has an `urgency` and an `urgencyLabel`, and no `"code"` key.
+3. `curl -s https://<store-host>/ | grep -c "Ending soon deals"` → `0`: the panel is never part of
+   the page the server sends.
 
 In a browser (a staff login, then a new private window as the shopper):
 
-4. Make one store-wide **Website Storefront** Flash Deal live for **All Customers**: a code, and a
-   start and end 24 hours apart, with the code's dates the same. Its **Shows as** line reads
-   **Flash Deal**. In a new private window on the home page → the cookie banner shows and the
-   Flash Deals panel does not. Answer the banner → the panel slides out by itself and the deal
-   shows its end time. Close it and open a product page → only the vertical **Flash Deals** tab
-   shows, in the middle of the right edge.
+4. Make one store-wide **Website Storefront** promotion live for **All Customers**: a code, a start
+   and an end 20 hours from now, with the code's dates the same. Its **Shows as** line reads
+   **Ending Soon · Last Chance!**. In a new private window on the home page → the cookie banner
+   shows and the panel does not. Answer the banner → the **Ending Soon** panel slides out by
+   itself, and the deal shows a red **Last Chance!** badge and its end time. Close it and open a
+   product page → only the vertical **Ending Soon** tab shows, in the middle of the right edge
+   (`#1896`).
 5. Open the basket, checkout, account and sign-in pages → no tab and no panel.
 6. With the panel open, open the basket drawer → the drawer covers the panel. On a phone, the
    basket button stays visible below the panel.
 7. As a guest, put an item in the basket and go to checkout → that promotion's code is filled in.
-   Set the promotion inactive afterwards.
+8. Open the Shop page (`/categories`) in a new private window → the panel stays closed, and after
+   the WhatsApp banner come the **Ending Soon** row (the same deal) and then **All deals** (`#1896`).
+9. Set **Most Ending Soon deals shown** to 1 with two deals live → the panel and the row show the
+   sooner one, and the other is first in **All deals** with its badge. Set it back to 10.
+10. On the home page, go to the last carousel slide → **More Deals**; **See all deals** opens the Shop
+    page at **All deals**. Set the test promotions inactive afterwards.
 
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.
 
 
-### Flash Deals and UK consumer law
+### Ending Soon and UK consumer law
 
-**Why the rules above exist.** Calling something a "Flash Deal", "Ending soon" or "limited time"
-tells shoppers that the saving is real and will end. If that is not true, the claim is unlawful.
+**Why the rules above exist.** Every Ending Soon badge ("Last Chance!", "Flash Deal!", "Hurry, Ends
+Soon!", "Ends Within a Week!", "Don't Miss Out!") is a claim that the saving is real and **will
+end**. If that is not true, the claim is unlawful.
 
 - The [Digital Markets, Competition and Consumers Act 2024, Schedule 20 paragraph 7](https://www.legislation.gov.uk/ukpga/2024/13/schedule/20/paragraph/7)
   bans outright falsely stating that a product, or particular terms, will only be available for a
@@ -588,15 +626,17 @@ tells shoppers that the saving is real and will end. If that is not true, the cl
   [Using urgency and price reduction claims online](https://www.gov.uk/government/publications/using-urgency-and-price-reduction-claims-online),
   names the usual ways a time limit becomes false.
 
-The shop enforces the parts the data can prove: every deal in the panel has a real code, a real
-end date, and a code that stops working at that end date. The rest is up to you.
+The shop enforces the parts the data can prove: every Ending Soon deal has a real code, a real end
+date, and a code that stops working at that end date. **"Flash Deal!"** only ever appears on a deal
+that runs 72 hours or less in total, because "flash" tells shoppers the whole sale is short; a
+longer deal in its last days says **"Hurry, Ends Soon!"** instead. The rest is up to you.
 
-**Never do these with a Flash Deal or an Ending soon deal:**
+**Never do these with a deal that has shown an Ending Soon badge:**
 
-1. **Extend it while it is running**, or move its end date later. The end you stated must be the
-   real end.
-2. **Re-run it, or a deal that is substantially the same, straight after it ends.** The first
-   deal's "limited time" would then have been false. Leave a clear gap, and change the offer.
+1. **Extend it, re-date it or move its end later** once it has shown a badge. The end you stated
+   must be the real end.
+2. **Re-run it, or a deal that is substantially the same, straight after it ends.** Its "Last
+   Chance!" would then have been false. Leave a clear gap, and change the offer.
 3. **Reissue a code**, or create a new code with the same terms, to keep a "limited" offer going.
 4. **Put "flash", "ends soon", "last chance" or "today only" in a carousel promotion's headline,
    description or badge.** Carousel promotions make no time claim, so their text must not either.

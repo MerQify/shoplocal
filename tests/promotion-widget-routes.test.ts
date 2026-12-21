@@ -38,8 +38,8 @@ describe("isWidgetRoute (#1872 R10)", () => {
   });
 });
 
-describe("isAutoExpandRoute (#1872 R10, R14, amended 20 Dec 2026)", () => {
-  it.each(["/", "/categories", "/categories/fresh", "/categories/fresh/sub", "/search"])(
+describe("isAutoExpandRoute (#1872 R10, R14, amended 20 Dec 2026; #1896 R13)", () => {
+  it.each(["/", "/categories/fresh", "/categories/fresh/sub", "/search"])(
     "may open by itself on %s",
     (path) => {
       expect(isAutoExpandRoute(path)).toBe(true);
@@ -57,6 +57,8 @@ describe("isAutoExpandRoute (#1872 R10, R14, amended 20 Dec 2026)", () => {
     "/privacy",
     "/whatsapp-offers",
     "/categoriesx",
+    // #1896 R13 — the Shop page's own Ending Soon row shows the same deals.
+    "/categories",
   ])("never opens by itself on %s", (path) => {
     expect(isAutoExpandRoute(path)).toBe(false);
   });

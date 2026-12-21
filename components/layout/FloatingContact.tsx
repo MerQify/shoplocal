@@ -91,7 +91,7 @@ function FloatingContactPanel(props: FloatingContactProps) {
   const launcher = useAssistantLauncher();
   const { vendorName } = props;
 
-  // #1872 — while the menu is open its buttons reach up the right edge, over the Flash Deals tab, so
+  // #1872 — while the menu is open its buttons reach up the right edge, over the Ending Soon tab, so
   // the tab steps aside on this attribute (the mirror of `data-offers-open`).
   useEffect(() => {
     if (!open) return;

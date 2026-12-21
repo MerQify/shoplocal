@@ -83,7 +83,7 @@ export async function StorefrontChrome({
                 assistantAvailable={assistantAvailable}
                 ownDomain={ownDomain}
               />
-              {/* #1872 — hidden while the Flash Deals panel is open (`data-offers-open` on <html>), so
+              {/* #1872 — hidden while the Ending Soon panel is open (`data-offers-open` on <html>), so
                   the two never stack on the right edge. `contents` keeps the wrapper out of layout. */}
               <div className="contents [html[data-offers-open]_&]:hidden">
                 <FloatingContact
@@ -101,7 +101,7 @@ export async function StorefrontChrome({
             <PromotionWidget />
             <CookieBanner />
             {!isLanding && <QuickViewDrawer />}
-            {/* #1872 — below 768 px the open Flash Deals panel spans most of the width, so the
+            {/* #1872 — below 768 px the open Ending Soon panel spans most of the width, so the
                 bottom-left rewards control steps aside while it is open. */}
             <div className="contents max-md:[html[data-offers-open]_&]:hidden">
               <Suspense fallback={null}>
