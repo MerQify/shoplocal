@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.33.0"
+version: "2.33.1"
 updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -492,9 +492,38 @@ in another promotion." Every code-backed promotion in the carousel and the Flash
 in a code by itself only when it would apply to the basket. Don't attach a code to a bundle
 promotion: its products are usually multi-buy priced, so the code would take nothing off.
 
-**Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-20 on
-staging after PR #1885 (`e87563e`), steps 1-3 only; steps 4-7 have not run. Any other result: stop
-and reopen `#1872`.
+**Checking discount codes skip offers (post-ship sanity check, `#1889`).** Last run: 2026-12-21
+on staging after PR #1892 (`6cae5ff`): steps 1-3 passed on all three staging hosts; steps 4-8
+have not run. Any other result: stop and reopen `#1889`.
+
+Quick checks (no sign-in):
+
+1. `curl -s https://<store-host>/api/health` → `commit` is the deployed merge, `db.ok` is `true`.
+2. `curl -s https://<store-host>/api/promotions/widget` → each code-backed deal has
+   `"excludesOffers":true`, and the body has no `"code"` key.
+3. `curl -s https://<store-host>/ | grep -c "Excludes items already on offer and bundles."` → at
+   least 1 while a code-backed promotion is in the carousel, otherwise 0.
+
+In a browser (a staff login, then the demo customer with Stripe test cards):
+
+4. Make a live store-wide 10% code. As the customer, put a full-price item, an item with a
+   was-price, a multi-buy quantity and an item in another coded promotion in the basket, then enter
+   the code → only the full-price item is discounted, and the status reads "Code X applied: −£…
+   (on £… of eligible items)."
+5. Pay with the test card `4242 4242 4242 4242` → the order's discount equals what step 4 showed.
+6. A basket of only the was-price item and the multi-buy quantity, with the same code → "This code
+   doesn't apply to items already on offer, multi-buy prices or items in another promotion." No
+   discount.
+7. A basket of full-price items only → 10% of the whole basket, with no "(on … )" text.
+8. Open the Rewards panel → the referral terms ("Referral discounts apply to full-price items
+   only. …") sit under the "Refer your friends" offer, and again in "Ways to earn".
+
+Afterwards, set the test code and promotions inactive and refund the test payment.
+
+**Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-21 on
+staging after PR #1892 (`6cae5ff`, which includes the Flash Deals amendment, PR #1887): steps 1-3
+passed on AFC staging, and step 3 also on ShopLocal Aheed staging; steps 4-7 have not run. Any
+other result: stop and reopen `#1872`.
 
 Quick checks (no sign-in):
 

@@ -4,8 +4,8 @@ title: "Local Development Playbook — Windows shell, and proving things live wi
 audience: [dev]
 type: runbook
 status: approved
-version: "1.40.0"
-updated: 2026-11-05
+version: "1.41.0"
+updated: 2026-12-21
 visibility: internal
 summary: How to work on this repo on Windows and prove a change works live — shell/encoding traps, process cleanup, vitest forks-pool, KMS coverage vs gitignore, TZ overrides, curl-driven server actions, grep-vs-HTML pitfalls, vendor hosts, and what a session can and cannot drive when proving a payment path.
 tags: [local-dev, windows, validation, playbook]
@@ -1049,3 +1049,14 @@ switch there is global to that folder. `#1390` was built and shipped from a sepa
   logging `status=sent`. That looks like a provider outage, but it is local config. Set any
   `EMAIL_FROM` in `.dev.vars` before testing a send. To test the queue, make the failure deliberate
   instead, for example with an invalid `RESEND_API_KEY`.
+
+## The dev catalogue cannot check out, and has no offers, until a script gives it some (#1889)
+
+On the dev database, almost every active product has an `Inventory` row with `stockMode` `UNKNOWN` and quantity 0. That fails closed, so the product page shows "out of stock" and nothing reaches checkout. Many products are also `isActive: false`, so their pages return 404. In December 2026 no active product had a was-price or a multi-buy tier either.
+
+So a checkout check on `npm run preview` needs a guarded scratch script that:
+- refuses any host but the dev branch;
+- saves each touched `Inventory` row, `originalPrice` and `ProductPriceTier` before changing it, and restores them in an `off` mode;
+- is deleted afterwards, never committed.
+
+`#1889`'s validation did exactly this for five products ("tier removed 1, stock restored 5"). Stopping `npm run preview` then ended every `workerd.exe` on the machine, so warn any other session running a preview.
