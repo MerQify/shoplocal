@@ -4,8 +4,8 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.15.0"
-updated: 2026-12-20
+version: "1.16.0"
+updated: 2026-12-21
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
 tags: ["shopper", "help", "orders"]
@@ -33,6 +33,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
 - **Delivery Rules:** 
   - This store's delivery fee, minimum order, free-delivery threshold and the postcode areas it covers are shown exactly, for this store, in the **Delivery & Minimums** panel at the top of this page — and again in your cart and at checkout. They are not restated here, because a store changes them and this guide would not.
 - **Discounts:** If you have a promotional code, type it in the **Discount code** section of the checkout page and press **Apply** (or Enter). The total then includes the discount, or the reason the code can't be used is shown under the field. If you change the code afterwards, press **Apply** again. If you try several codes that aren't recognised, the checkout asks you to wait a minute before trying another.
+  - **Codes don't stack on offers:** a code takes money off full-price items only. Items already on offer (showing a "was" price), items at a multi-buy price such as "4 for £18" (which is how bundle savings work) and items in another promotion with its own code are left out, and don't count towards a code's minimum spend. When some items were left out, the checkout says what the code applied to, for example "on £24.50 of eligible items". Promotions with a code say "Excludes items already on offer and bundles."
 - **Referral links:** If you arrived through a friend's referral link, its code is already filled in at checkout and the total you see includes its discount. If the code can't be used for this order (for example, you need to sign in first, or the order is below its minimum), the reason is shown under the code field. Your own referral code is for sharing with friends: it can't be used on your own orders.
 - **Reordering:** When you reorder a past order, or cancel a payment and your items go back into your cart, anything we couldn't add in full is listed at the top of your cart: items no longer available, and items where we had fewer in stock than before.
 - **Paying:** Your browser can fill in the name, phone, email and address you have saved on your device. On a phone, the order total shows just above **Continue to payment**. You then pay on a secure payment page, which shows the exact amount you will be charged, after every discount that applied to your order.

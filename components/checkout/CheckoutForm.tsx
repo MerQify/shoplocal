@@ -123,7 +123,11 @@ export function CheckoutForm({
   const codeNote: { text: string; className: string } | null = currentCode
     ? currentCode.ok
       ? {
-          text: `Code ${currentCode.code} applied: −${formatPrice(currentCode.discountPence)}.`,
+          // #1889 — name the eligible amount when the code skipped items already on offer.
+          text:
+            currentCode.eligibleSubtotalPence === undefined
+              ? `Code ${currentCode.code} applied: −${formatPrice(currentCode.discountPence)}.`
+              : `Code ${currentCode.code} applied: −${formatPrice(currentCode.discountPence)} (on ${formatPrice(currentCode.eligibleSubtotalPence)} of eligible items).`,
           className: "text-action",
         }
       : { text: currentCode.message, className: "text-danger" }

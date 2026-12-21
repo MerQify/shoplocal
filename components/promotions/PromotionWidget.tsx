@@ -13,6 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@/components/icons/Icon";
 import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
+import { EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
 import { isAutoExpandRoute, isWidgetRoute } from "@/lib/promotion-widget-routes";
 import {
@@ -321,6 +322,9 @@ export function PromotionWidget() {
               )}
               {shown.addMoreLabel && (
                 <p className="text-sm font-semibold text-action">{shown.addMoreLabel}</p>
+              )}
+              {shown.excludesOffers && (
+                <p className="text-xs text-primary-muted">{EXCLUDES_OFFERS_NOTE}</p>
               )}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Link

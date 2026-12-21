@@ -118,6 +118,21 @@ describe("Apply (R8, R9, R11, R12)", () => {
     expect(ui.totalRow()).toContain("Includes code SPEC973A (−£3.00).");
   });
 
+  it("names the eligible amount when the code skipped items already on offer (#1889 R7)", async () => {
+    previewDiscountCode.mockResolvedValue({
+      code: "SPEC973A",
+      ok: true,
+      discountPence: 200,
+      eligibleSubtotalPence: 2000,
+    });
+    const ui = setup();
+    await type(ui.input, "spec973a");
+    await click(ui.apply);
+    expect(ui.note()?.textContent).toBe(
+      "Code SPEC973A applied: −£2.00 (on £20.00 of eligible items).",
+    );
+  });
+
   it("shows a refused answer's message in text-danger", async () => {
     previewDiscountCode.mockResolvedValue({
       code: "NOPE",

@@ -8,6 +8,7 @@ import { composePublicUrl } from "@/lib/storage";
 import { promotionBundleTotalPence, promotionHref, promotionLabel } from "@/lib/promotion-cta";
 import { Icon } from "@/components/icons/Icon";
 import type { PromotionRow } from "@/lib/repositories/promotions";
+import { codeExcludesOffers, EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 
 const ROTATE_MS = 5000;
 
@@ -186,6 +187,10 @@ export function PromotionHero({
                       <p className="max-w-md text-sm md:text-base text-white/90 leading-relaxed">
                         {promo.subtitle}
                       </p>
+                    )}
+                    {/* #1889 R11 — a code-backed offer states its condition up front. */}
+                    {codeExcludesOffers(promo.discountCode?.kind) && (
+                      <p className="max-w-md text-xs text-white/80">{EXCLUDES_OFFERS_NOTE}</p>
                     )}
                   </div>
 

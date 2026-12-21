@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: discount codes no longer stack on items already on offer (#1889).**
+  - **Rule:** a percentage or fixed-amount code skips basket lines with a was-price, lines charged
+    a multi-buy price (which covers every bundle saving) and lines another live coded promotion
+    targets; a code still applies to its own promotion's target. Skipped lines don't count towards
+    the minimum spend. Free-delivery codes are unchanged.
+  - **One rule everywhere:** `lib/discount-eligibility.ts` (pure) decides it for the checkout
+    preview, the charged order, checkout auto-apply (which now skips a code the basket would
+    refuse) and the Flash Deals panel's "Add £X more".
+  - **Shoppers are told:** checkout names the eligible amount ("on £24.50 of eligible items") or
+    refuses with the new `ALREADY_DISCOUNTED` reason; code-backed promotions in the carousel and the
+    panel say "Excludes items already on offer and bundles." No database change.
+
 - **Feature: Flash Deals panel, kept truthful under UK consumer law (#1872).**
   - **Design:** the corner offers widget becomes a vertical **Flash Deals** tab, fixed in the
     middle of the right edge on every device. A panel slides out from it, with subtle motion

@@ -1,5 +1,6 @@
 import type { getPrisma } from "@/lib/db";
 import { isPromotionEligible, type CustomerStatus } from "@/lib/promotion-eligibility";
+import { loadCodeEligibility, type CartItemForDiscount } from "@/lib/repositories/discounts";
 import { listLivePromotions } from "@/lib/repositories/promotions";
 
 /**
@@ -29,11 +30,12 @@ export interface AutoAppliedPromotion {
 export async function resolveAutoPromotionAtCheckout(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
-  cartProductIds: string[],
+  cartLines: readonly CartItemForDiscount[],
   status: CustomerStatus,
   now = new Date(),
 ): Promise<AutoAppliedPromotion | null> {
-  if (cartProductIds.length === 0) return null;
+  if (cartLines.length === 0) return null;
+  const cartProductIds = cartLines.map((l) => l.productId);
 
   // 1. Get live promotions for this vendor
   const livePromos = await listLivePromotions(prisma, vendorId, now, 10, "WEBSITE");
@@ -59,40 +61,40 @@ export async function resolveAutoPromotionAtCheckout(
   }
   const cartProductIdSet = new Set(cartProductIds);
 
+  // #1889 R10 — a candidate whose code would be refused for this basket (every in-scope line is
+  // already on offer, multi-buy priced or another coded promotion's) is skipped, so checkout never
+  // pre-fills a code that then fails. FREE_DELIVERY codes take nothing off goods and are not checked.
+  const codeAppliesToBasket = async (promo: (typeof eligibleWithCodes)[number]) => {
+    const code = promo.discountCode;
+    if (!code || code.kind === "FREE_DELIVERY") return true;
+    const eligibility = await loadCodeEligibility(prisma, vendorId, {
+      codeId: code.id,
+      ownPromotions: livePromos.filter((p) => p.discountCode?.id === code.id),
+      cartItems: cartLines,
+      now,
+    });
+    return eligibility.eligibleSubtotalPence > 0;
+  };
+  const asApplied = (promo: (typeof eligibleWithCodes)[number]): AutoAppliedPromotion => ({
+    promotionId: promo.id,
+    headline: promo.headline,
+    discountCode: promo.discountCode!.code,
+  });
+
   // 3. Find first matching promotion by priority
   for (const promo of eligibleWithCodes) {
     if (!promo.discountCode) continue;
 
     // A. Product-specific
     if (promo.productId) {
-      if (cartProductIdSet.has(promo.productId)) {
-        return {
-          promotionId: promo.id,
-          headline: promo.headline,
-          discountCode: promo.discountCode.code,
-        };
-      }
-      continue;
+      if (!cartProductIdSet.has(promo.productId)) continue;
+    } else if (promo.categoryId) {
+      // B. Department-scoped
+      if (!cartCategoryIds.has(promo.categoryId)) continue;
     }
+    // C. Store-wide (no categoryId and no productId) matches any basket.
 
-    // B. Department-scoped
-    if (promo.categoryId) {
-      if (cartCategoryIds.has(promo.categoryId)) {
-        return {
-          promotionId: promo.id,
-          headline: promo.headline,
-          discountCode: promo.discountCode.code,
-        };
-      }
-      continue;
-    }
-
-    // C. Store-wide (no categoryId and no productId)
-    return {
-      promotionId: promo.id,
-      headline: promo.headline,
-      discountCode: promo.discountCode.code,
-    };
+    if (await codeAppliesToBasket(promo)) return asApplied(promo);
   }
 
   return null;

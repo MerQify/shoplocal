@@ -51,6 +51,12 @@ export type CodeRefusalReason =
    * Promotion scoped to a department/product where the cart contains no eligible items.
    */
   | "NO_ELIGIBLE_ITEMS"
+  /**
+   * #1889 — every line in the code's scope is already discounted (a was-price, a multi-buy price or
+   * another coded promotion's target), so there is nothing left to take the code off. Decided by
+   * the repository (`lib/discount-eligibility.ts`), never by `evaluateCode`.
+   */
+  | "ALREADY_DISCOUNTED"
   // #1733 — a recovery incentive locked to one customer, and free delivery on an order with none.
   | "RESTRICTED_TO_ANOTHER_CUSTOMER"
   | "DELIVERY_ONLY";
@@ -223,7 +229,7 @@ export function refusalMessage(reason: CodeRefusalReason): string {
     case "EXPIRED":
       return "That discount code has expired.";
     case "BELOW_MINIMUM":
-      return "Your order isn't large enough for that discount code.";
+      return "Your order isn't large enough for that discount code. Items already on offer don't count towards it.";
     case "USAGE_LIMIT_REACHED":
       return "That discount code has been fully claimed.";
     case "CUSTOMER_LIMIT_REACHED":
@@ -240,6 +246,8 @@ export function refusalMessage(reason: CodeRefusalReason): string {
       return "Too many code attempts. Please try again in a minute.";
     case "NO_ELIGIBLE_ITEMS":
       return "This discount code only applies to selected department products.";
+    case "ALREADY_DISCOUNTED":
+      return "This code doesn't apply to items already on offer, multi-buy prices or items in another promotion.";
     case "RESTRICTED_TO_ANOTHER_CUSTOMER":
       return "That discount code belongs to another customer's account.";
     case "DELIVERY_ONLY":

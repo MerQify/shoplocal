@@ -495,6 +495,7 @@ export async function placeOrder(
               deliveryFeePence: preDiscount.deliveryFeePence,
               cartItems: lines.map((l) => ({
                 productId: l.productId,
+                quantity: l.quantity,
                 lineTotalPence: l.lineTotalPence ?? l.unitPricePence * l.quantity,
               })),
             });

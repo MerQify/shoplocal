@@ -72,7 +72,11 @@ export default async function CheckoutPage() {
     // unknown, never "new". A referral-cookie code above still wins, and a typed code is untouched.
     autoPromotion = await getAutoPromotionForCheckout(
       vendor.id,
-      summary.lines.map((l) => l.productId),
+      summary.lines.map((l) => ({
+        productId: l.productId,
+        quantity: l.quantity,
+        lineTotalPence: l.lineTotalPence,
+      })),
       await resolveCustomerStatus(vendor.id, signedInUserId),
     );
     if (autoPromotion) {
