@@ -32,6 +32,12 @@ Worktree `E:\GitRepositories\shoplocal-wt-1889`, branch `feature/1889-discount-n
 - **Carousel:** `PromotionHero` renders the note from `promo.discountCode.kind`.
 - **Docs:** staff guide 2.33.0 (a Promotions paragraph and UK-law "don't" no. 6), shopper guide 1.16.0, and the CHANGELOG.
 
+- **Amendment R17 (21 Dec 2026, spec `44b01098`, build `ec01fedb`):** the owner decided referral codes follow the same rule, so the referral offer states its terms.
+  - `referralTerms(minimumPence)` and `REFERRAL_TERMS_SHORT` in `lib/referrals.ts` are the one source.
+  - The full terms appear on the Refer card (`[data-referral-terms]`), in "Ways to earn", in the email share body and in the shopper guide. X, WhatsApp and the native share sheet carry "Full-price items only.".
+  - The terms text adds two facts to the owner's sentence: items in other promotions are excluded, and only full-price items count towards the minimum. Both are true of a referral code under R1, and leaving them out would make the terms incomplete.
+  - Gates after R17: targeted tests, typecheck, lint and format clean; full vitest `--maxWorkers=4` 561 files, 7,933 tests passed; `npm run build` and the iOS 15.4 check passed; `kms:check-generated` current; the `kms/site-internal` build passed.
+
 ## Decisions taken during the build
 
 - **R1's input shape.** The spec describes the input as "scope set + other-promotion product ids". The function takes the promotion targets plus a product-facts map and the bundle map instead, and derives scope itself. Same rule, fewer places to compute scope.
