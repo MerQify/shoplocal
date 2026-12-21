@@ -3,7 +3,7 @@
  * Pure: decided only by the promotion row (and the request time), so no schema change and no staff
  * setting can switch an urgency badge on for a promotion that fails the test.
  *
- * The panel is titled "Ending Soon", and every badge ("Last Chance!", "Flash Deal!", …) tells a
+ * The panel is titled "Ending Soon", and every urgency badge (`URGENCY_BADGES`) tells a
  * shopper the saving is real and ends soon. A false time-limit claim is banned outright by the DMCC
  * Act 2024, Schedule 20 paragraph 7, and the CMA's guidance (CMA207, "Using urgency and price
  * reduction claims online") names deals that run past their stated end. So only a deal the data
@@ -16,7 +16,7 @@ import type { IconName } from "@/components/icons/registry";
 import type { PromotionRow } from "@/lib/repositories/promotions";
 
 export const ENDING_SOON_DAYS = 14;
-/** "Flash Deal!" is only for a deal whose whole run is at most this long (#1896 R3). */
+/** The `flash` tier is only for a deal whose whole run is at most this long (#1896 R3). */
 export const FLASH_DEAL_MAX_HOURS = 72;
 export const NEW_DEAL_DAYS = 3;
 

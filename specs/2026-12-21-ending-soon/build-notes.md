@@ -144,10 +144,9 @@ its staging merge is **asked for**, not done automatically.
   - **What the requirement still gets:** the same zod rule (`z.coerce.number().int().min(1).max(20)`),
     the same error text, and the same ADMIN gate. The validator should judge R22 against that
     behaviour.
-- **R12, the remaining "Flash Deal" text.** It matches only `URGENCY_BADGES`' "Flash Deal!" label,
-  plus two comments in `lib/promotion-placement.ts` that explain that label (lines 6 and 19). The
-  spec allowed only the label and the generated runbook. The two comments document the 72-hour
-  rule and are deliberate.
+- **R12** was briefly a deviation: two comments in `lib/promotion-placement.ts` also said "Flash
+  Deal". Validation run 1 flagged it, and the comments were reworded, so it is no longer a
+  deviation.
 
 ## Known-shaky areas
 

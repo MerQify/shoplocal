@@ -71,4 +71,60 @@ afterwards. Do not commit the script.
 
 ## Results
 
-Not yet run.
+### Run 1: 21 Dec 2026, build `70e53294` (notes `af9a444d`) on spec `5d2b794e`: PASS locally after one comment fix; SC-1 pending
+
+**Not independent:** the same session that wrote the spec and the build, on Opus 5.5. The owner
+invoked `/validate` without a Clear. A fresh-session re-check before production is recommended.
+
+**Preview data.** A guarded scratch script (refusing any host but `ep-withered-wildflower`) made
+seven `[TEST]` website promotions on both Aheed (the preview default) and SriMart, with codes
+`VAL1896A`–`F` dated inside their deals:
+
+| Deal | Ends in |
+| --- | --- |
+| A | 20 h, a 68 h deal |
+| B | 60 h, a 72 h deal |
+| C | 60 h, an 8.5-day deal |
+| D | 5 d |
+| E | 10 d |
+| F | 20 d |
+| G | 5 d, with no code |
+
+Teardown output: "deleted promos 14 codes 12; limits reset to 10". All 90 config rows read 10
+afterwards. The script was deleted; nothing was committed.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| Pre-flight | Pass | Full `npx vitest run --maxWorkers=4`: 565 files, 7,980 tests, 1 skipped. Lint, typecheck and `format:check` are clean. `npm run build` (inside `npm run preview`) and the iOS 15.4 check pass. |
+| R1–R6 | Pass | `tests/promotion-placement.test.ts` (23) covers every R3 boundary, the 72 h / 73 h pair, `URGENCY_BADGES`, R5 and the R6 lines. The `dealKind\|too-long\|flashDealIssue` grep prints nothing. **On preview `/staff/promotions`** (signed in as the seeded demo admin on localhost), the placement lines read: A "Ending Soon · Last Chance!", B "· Flash Deal!", C "· Hurry, Ends Soon!", D "· Ends Within a Week!", E "· Don't Miss Out!", F "Carousel · moves to Ending Soon on Sun 27 Dec, 7:30 pm", G "Carousel · no discount code". |
+| R7 | Pass | Unit (soonest first, the equal-end tie-break, the limit). On preview the endpoint order was A, C, B, D, E. B and C end at the same instant with equal priority, so the newer C comes first, as R7 says. |
+| R7a | Pass | The route test asserts the exact `where`, `orderBy` and `take: 200`. The `WIDGET_CANDIDATE_LIMIT` grep prints nothing. |
+| R8 | Pass | `curl -i /api/promotions/widget` on preview returned `200` with `Cache-Control: private, no-cache, no-store, must-revalidate`. It returned five deals with `urgency`/`urgencyLabel` and no `"code"` key; F and G were absent. |
+| R9 | Pass | `npm run icons:build` leaves no diff. `icon-registry`, `icon-lucide-manifest` and `icon-slots` pass. |
+| R10 | Pass | The contrast test passes. The tokens file has five `urgency` tokens, and `lib/vendor-theme.ts` does not mention them. The compiled CSS (`.open-next/…/0ba59663388d16f5.css`) has `.bg-urgency-red/yellow/orange/purple` and `.text-urgency-ink` with the five hex values. |
+| R11, R12 | Pass (after fix) | Component tests find `[data-urgency]` with each label. **In the browser at 1280 px:** the badges show flame/red, lightning/yellow (twice), clock/orange and hourglass/purple, with computed colours `rgb(106,27,154)` purple and ink `rgb(62,39,35)`. The tab reads "ENDING SOON" with the count 5, and its `aria-label` is "Ending soon deals (5)". The panel heading is "ENDING SOON", "Close ending soon deals" exists, and the first badge is Last Chance!. **R12 grep failed at first:** two comments in `lib/promotion-placement.ts` (lines 6 and 19) also matched. They were reworded in the fix commit, and the grep now matches only the `URGENCY_BADGES` label. |
+| R13 | Pass | Unit. **In the browser, in a fresh session after answering the cookie banner with Essential Only:** on `/categories` the panel stayed closed (`aria-expanded="false"`). Then on `/` it opened by itself (`data-offers-open`, Deal 1 of 5). |
+| R14, R15 | Pass | **Preview HTML:** on Aheed the order is WhatsApp banner → `data-ending-soon` (A, C, B, D, E with matching badges) → `data-all-deals` (G, F) → New Arrivals. There are no codes and no store name inside the sections. **SriMart** (`Host: srimart.localhost:8787`) has no community URL, so the banner renders nothing. The sections follow "Shop by department" and come before Value Bundles, with no store name. **Widths:** at 1280 px the row scrolls and the page has no sideways overflow. At 768 px (headless screenshot) All deals is two columns and the row scrolls. At 390 px All deals is one column and the row scrolls. |
+| R16 | Pass | The privacy page and its test read "Ending Soon panel". |
+| R17 | Pass | Staff guide 2.35.0 states the four consumer-law points and has "How many deals show, and where". Its numbers match the code: 12 = `HERO_PROMOTION_LIMIT`, default 10, range 1–20. Store-admin guide 2.32.0 has the setting. `kms:validate` exits 0, and the `kms/site-internal` build passes (447 pages). |
+| R18 | Pass | The CHANGELOG `[Unreleased]` entry names `#1896`. |
+| R19 | Pass | `git diff --name-only origin/staging` has no `wrangler` path; its only `prisma/` paths are `schema.prisma` and the R20 migration. |
+| R20 | Pass | The SQL is one `ALTER TABLE … ADD COLUMN "endingSoonMaxDeals" INTEGER NOT NULL DEFAULT 10`. It was applied to dev by the owner (`migrate deploy` printed the `ep-withered-wildflower` host and applied only this migration). A read-only dev query shows the column at 10 on all 90 rows. |
+| R21 | Pass | The clamp tests: 0→1, 21→20, 5.7→5, `NaN`/null/undefined→10. |
+| R22 | Pass, partly in browser | The action tests: 0, 21, "abc", 2.5 and empty are refused with the R22 text; 1, 12 and 20 are saved; a non-ADMIN is refused. On preview, `/staff/storefront` renders the "Ending Soon deals" section with `<input type="number" min="1" max="20" step="1" value="10">` and the exact help text. The limit's **effect** was checked by setting 2 in the database: the panel returned A and C; the row showed A and C; All deals showed B, D and E (badged), then G and F. **Not exercised:** saving the field through the staff page in a browser (the action is unit-tested only). |
+| R23 | Pass | The component test. On preview the home page had slides "1 of 3", "2 of 3", "3 of 3", the last being `data-more-deals` with the R23 text, "See all deals" linking to `/categories#all-deals`, and the dot "Go to More Deals". In the browser, the dot showed the card with its link focusable (`tabIndex` 0). |
+| R24, R25 | Pass | The service test, plus the limit-2 preview run above. **`#all-deals` jump** at 1280 px: the "All deals" heading landed at 117 px, below the sticky header's 89 px bottom. |
+| R26 | Pass | The routes test: `/categories` is a widget route and not an auto-expand route. |
+| SC-1 | Unverified | Staging only, after the merge. |
+
+**Not verified here:**
+- The panel itself at phone and tablet widths. The browser window could not be resized, and the page refuses framing (correctly), so the 390 and 768 px checks are headless screenshots of `/categories` only.
+- Exact page overflow at 390 px. Headless Chrome clips the right edge of every page at that width, `/help` included, so it can't be measured with this tool.
+- Saving the setting through the browser.
+
+All three belong in SC-1 on staging, on a real phone.
+
+**Finding (not a spec failure):** on the yellow "Flash Deal!" and "Hurry, Ends Soon!" badges, the
+yellow lightning icon (Noto `high-voltage`) is hard to see against the yellow background. The text
+passes 4.5:1 and the icon is decorative, so R10 and R11 hold, but it looks weak. A different icon
+or background for those two tiers is an owner design call, not a fix here.
