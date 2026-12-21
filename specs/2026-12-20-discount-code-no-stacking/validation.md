@@ -58,3 +58,5 @@ Set up with a guarded script, and set every row inactive afterwards:
 5. Open the home page and the Flash Deals panel.
    *Expected:* the `VAL1889-MIN30` deal shows "Excludes items already on offer and bundles.". With basket X, "Add £… more" counts only the eligible items.
 6. Afterwards: set every `VAL1889` code and promotion inactive, and refund the test payments.
+   *Expected:* the panel and carousel no longer show the `VAL1889` deals, and Stripe shows the test
+   payments refunded.
