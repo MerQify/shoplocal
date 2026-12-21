@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.34.0"
+version: "2.34.1"
 updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -500,9 +500,11 @@ Discount Codes screen and the promotion form all state the rule too (`#1894`): t
 "Excludes items already on offer and bundles." and gives its minimum as "£X or more of full-price
 items".
 
-**Checking discount codes skip offers (post-ship sanity check, `#1889`).** Last run: 2026-12-21
-on staging after PR #1892 (`6cae5ff`): steps 1-3 passed on all three staging hosts; steps 4-8
-have not run. Any other result: stop and reopen `#1889`.
+**Checking discount codes skip offers (post-ship sanity check, `#1889`, `#1893`, `#1891`,
+`#1894`).** Last run: 2026-12-21 on staging after PR #1895 (`7e830db`): steps 1-3 passed on all
+three staging hosts (only `staging.aheedfoodcentre.co.uk` had a code-backed deal, and no
+code-backed promotion was in any carousel, so step 3 read 0); steps 4-12 have not run. Any other
+result: stop and reopen the issue named in that step.
 
 Quick checks (no sign-in):
 
@@ -525,8 +527,19 @@ In a browser (a staff login, then the demo customer with Stripe test cards):
 7. A basket of full-price items only → 10% of the whole basket, with no "(on … )" text.
 8. Open the Rewards panel → the referral terms ("Referral discounts apply to full-price items
    only. …") sit under the "Refer your friends" offer, and again in "Ways to earn".
+9. VAT (`#1893`): give the 10% code a £30.00 minimum and put it on a live store-wide Flash Deal.
+   Fill the basket with zero-rated full-price food worth more than £30.00, plus one 20% item with
+   a was-price → the code is applied to the food only, and checkout's "Standard-rated (20%)" VAT
+   equals the 20% item's price ÷ 6, untouched by the discount.
+10. Pay with `4242 4242 4242 4242` → the staff order page shows the same VAT as step 9.
+11. Auto-apply (`#1891`): a new basket worth less than £30.00 of full-price items → checkout shows
+    no "Promotion applied" banner, and the code field is empty. Add full-price items until they
+    pass £30.00 → the code is filled in and accepted.
+12. Stated terms (`#1894`): Discount Codes (`/staff/discounts`) shows the rule under "New
+    code", and a promotion's discount-code picker shows "Excludes items already on offer and
+    bundles." under it.
 
-Afterwards, set the test code and promotions inactive and refund the test payment.
+Afterwards, set the test codes and promotions inactive and refund the test payments.
 
 **Checking it still works (post-ship sanity check, `#1872`, `#1876`).** Last run: 2026-12-21 on
 staging after PR #1892 (`6cae5ff`, which includes the Flash Deals amendment, PR #1887): steps 1-3
