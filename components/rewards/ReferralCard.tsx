@@ -5,6 +5,8 @@ import {
   buildShareLinks,
   MIN_REFERRAL_ORDER_PENCE,
   REFERRAL_DISCOUNT_PENCE,
+  REFERRAL_TERMS_SHORT,
+  referralTerms,
 } from "@/lib/referrals";
 import { formatPrice } from "@/components/product/format-price";
 import { Icon } from "@/components/icons/Icon";
@@ -89,7 +91,7 @@ export function ReferralCard({
         await navigator.share({
           title: `${storeName} referral`,
           // #1079 — the same facts as the paragraph below, not a "first order" rule nothing enforces.
-          text: `Use my invite link to get ${formatPrice(discountOffPence)} off an order of ${formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more at ${storeName}!`,
+          text: `Use my invite link to get ${formatPrice(discountOffPence)} off an order of ${formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more at ${storeName}! ${REFERRAL_TERMS_SHORT}`,
           url: displayUrl,
         });
       } catch {
@@ -157,6 +159,13 @@ export function ReferralCard({
         Share this URL to give a friend {formatPrice(discountOffPence)} off an order of{" "}
         {formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more. Each friend can use it once, and you earn{" "}
         <strong>{rewardPoints} bonus points</strong> when their order is confirmed.
+      </p>
+      {/* #1889 R17 — the code skips items already on offer, so the offer states it. */}
+      <p
+        data-referral-terms
+        className={`mt-1 text-xs leading-relaxed ${isDark ? "text-stone-400" : "text-primary-muted"}`}
+      >
+        {referralTerms(MIN_REFERRAL_ORDER_PENCE)}
       </p>
 
       {unavailable ? (

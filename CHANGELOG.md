@@ -17,6 +17,9 @@ every branch merges.
   - **Shoppers are told:** checkout names the eligible amount ("on £24.50 of eligible items") or
     refuses with the new `ALREADY_DISCOUNTED` reason; code-backed promotions in the carousel and the
     panel say "Excludes items already on offer and bundles." No database change.
+  - **Referral codes follow the same rule** (owner decision, 21 Dec 2026), so the referral card,
+    "Ways to earn" and every share message now state the terms: full-price items only; sale items,
+    multi-buys, bundles and items in other promotions are excluded (`referralTerms`, R17).
 
 - **Feature: Flash Deals panel, kept truthful under UK consumer law (#1872).**
   - **Design:** the corner offers widget becomes a vertical **Flash Deals** tab, fixed in the

@@ -53,6 +53,16 @@ describe("WaysToEarnAccordion", () => {
     expect(line).not.toMatch(/first order/i);
   });
 
+  it("states the referral terms (#1889 R17)", () => {
+    const { container } = render(
+      <WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
+    expect(container.querySelector("[data-referral-terms]")?.textContent).toBe(
+      "Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded, as are items in other promotions. Only full-price items count towards the £20.00 minimum.",
+    );
+  });
+
   // #1077 R16 — the tier-boost line renders only above 1x, which is why a missing `maxMultiplier`
   // made it invisible on the rewards panel without failing anything.
   it("shows the tier-boost line above 1x and hides it at 1x (R16)", () => {
@@ -202,6 +212,10 @@ describe("ReferralCard", () => {
     expect(copy).toContain("£5.00 off an order of £20.00 or more");
     expect(copy).toContain("Each friend can use it once");
     expect(copy).not.toMatch(/first order/i);
+    // #1889 R17 — the terms sit under the offer sentence.
+    expect(container.querySelector("[data-referral-terms]")?.textContent).toBe(
+      "Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded, as are items in other promotions. Only full-price items count towards the £20.00 minimum.",
+    );
   });
 
   // #991 R18 — a signed-in shopper whose code could not be read or created is told so, and is never
