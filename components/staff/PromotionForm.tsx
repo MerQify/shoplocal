@@ -3,6 +3,7 @@
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 import {
   savePromotion,
   requestPromotionBannerUpload,
@@ -585,6 +586,10 @@ export function PromotionForm({
                       </option>
                     ))}
                   </select>
+                  {/* #1894 — the #1889 rule, which the storefront also shows under the deal. */}
+                  <p data-code-stacking-rule className="mt-1 text-xs text-primary-muted">
+                    {EXCLUDES_OFFERS_NOTE}
+                  </p>
                 </div>
               )}
 

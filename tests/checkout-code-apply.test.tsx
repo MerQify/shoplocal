@@ -36,7 +36,11 @@ const REDEEMABLE: RedeemableConfig = {
 };
 const LINES = [{ productId: "p-1", name: "Thing", quantity: 2, lineTotalPence: 2000 }];
 
-function tree(basis: PricingBasis, redeemable: RedeemableConfig | null) {
+function tree(
+  basis: PricingBasis,
+  redeemable: RedeemableConfig | null,
+  lines: Parameters<typeof CheckoutSummary>[0]["lines"] = LINES,
+) {
   return (
     <CheckoutPricingProvider
       basis={basis}
@@ -55,7 +59,7 @@ function tree(basis: PricingBasis, redeemable: RedeemableConfig | null) {
         method="DELIVERY"
         quotedDeliveryRules=""
       />
-      <CheckoutSummary lines={LINES} method="DELIVERY" />
+      <CheckoutSummary lines={lines} method="DELIVERY" />
     </CheckoutPricingProvider>
   );
 }
@@ -268,5 +272,28 @@ describe("re-check when the basis changes (R14)", () => {
     expect(previewDiscountCode).toHaveBeenLastCalledWith("TENPC");
     expect(ui.summaryTotal()).toBe("£22.50"); // 2500 − 250 + 0
     expect(ui.summary()).toContain("Discount (TENPC)");
+  });
+});
+
+describe("VAT follows the lines the code applied to (#1893 R5)", () => {
+  it("leaves the standard-rated line's VAT whole when the code took nothing off it", async () => {
+    previewDiscountCode.mockResolvedValue({
+      code: "ALL10",
+      ok: true,
+      discountPence: 200,
+      eligibleSubtotalPence: 2000,
+      eligibleProductIds: ["z"],
+    });
+    render(
+      tree({ subtotalPence: 3000, deliveryFeePence: 0 }, null, [
+        { productId: "z", name: "Rice", quantity: 1, lineTotalPence: 2000, vatRate: 0 },
+        { productId: "s", name: "Cola", quantity: 1, lineTotalPence: 1000, vatRate: 20 },
+      ]),
+    );
+    await type(document.getElementById("discountCode") as HTMLInputElement, "ALL10");
+    await click(document.querySelector("[data-discount-code-apply]") as HTMLButtonElement);
+    const summary = document.querySelector("[data-checkout-summary]")!.textContent ?? "";
+    expect(summary).toContain("£1.67"); // 1000 / 6, not the whole-basket £1.56
+    expect(summary).not.toContain("£1.56");
   });
 });

@@ -48,10 +48,15 @@ export function CheckoutSummary({
   };
   const isCollection = method === "COLLECTION";
 
-  const totalDiscountPence =
-    (pricing.currentCode?.ok ? pricing.codeDiscountPence : 0) + pricing.points.discountPence;
+  const codeDiscountPence = pricing.currentCode?.ok ? pricing.codeDiscountPence : 0;
+  const totalDiscountPence = codeDiscountPence + pricing.points.discountPence;
+  // #1893 — as `placeOrder` does: the code's share reduces only the lines it applied to.
+  const eligibleProductIds = pricing.currentCode?.ok
+    ? pricing.currentCode.eligibleProductIds
+    : undefined;
   const vatBreakdown = computeVatBreakdown(
     lines.map((l) => ({
+      productId: l.productId,
       unitPricePence: l.lineTotalPence,
       quantity: 1,
       lineTotalPence: l.lineTotalPence,
@@ -59,6 +64,7 @@ export function CheckoutSummary({
       available: true,
     })),
     totalDiscountPence,
+    eligibleProductIds ? { codeDiscountPence, eligibleProductIds } : undefined,
   );
 
   return (

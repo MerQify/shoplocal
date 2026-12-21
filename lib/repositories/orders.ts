@@ -541,8 +541,11 @@ export async function placeOrder(
         );
       }
 
+      // #1893 — the code's share of the discount reduces only the lines it applied to.
+      const codeEligibleProductIds = claimed?.ok ? claimed.claim.eligibleProductIds : undefined;
       const vatBreakdown = computeVatBreakdown(
         lines.map((l) => ({
+          productId: l.productId,
           unitPricePence: l.unitPricePence,
           quantity: l.quantity,
           lineTotalPence: l.lineTotalPence,
@@ -550,6 +553,9 @@ export async function placeOrder(
           available: l.available,
         })),
         totals.discountPence,
+        codeEligibleProductIds
+          ? { codeDiscountPence, eligibleProductIds: codeEligibleProductIds }
+          : undefined,
       );
 
       // Retry against the unique index rather than assuming randomness never collides.
