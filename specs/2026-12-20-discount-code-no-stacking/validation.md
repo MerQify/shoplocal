@@ -22,6 +22,7 @@ Risk-based: this changes checkout money, so unit tests prove the arithmetic and 
 | R14 | Unit | `npx vitest run --maxWorkers=4`: all files pass. |
 | R15 | Read | `git diff origin/staging -- CHANGELOG.md` shows the `[Unreleased]` entry. |
 | R16 | Gates | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build` (including postbuild) all exit 0. |
+| R17 | Unit + E2E | `tests/rewards-components.test.tsx` asserts the exact terms text in the card (`[data-referral-terms]`) and in "Ways to earn". `tests/referrals.test.ts` asserts the email body carries `referralTerms` and the X and WhatsApp messages contain "Full-price items only.". On preview, `/account/loyalty` shows the terms under the offer sentence. `grep -n "full-price" docs/shopper-help/shopping-guide.md` shows the referral paragraph. |
 
 ### Test data (dev database for preview; recreated on staging for the staging checks)
 

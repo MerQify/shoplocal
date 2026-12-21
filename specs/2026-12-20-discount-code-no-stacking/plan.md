@@ -4,8 +4,8 @@ title: "Discount codes skip items already on offer (plan)"
 audience: [dev]
 type: spec
 status: approved
-version: "1.0.0"
-updated: 2026-12-20
+version: "1.1.0"
+updated: 2026-12-21
 visibility: internal
 summary: "#1889: a percentage or fixed-amount discount code no longer stacks on items with a was-price, multi-buy-priced lines (which covers every bundle saving) or items targeted by another live promotion with its own code."
 tags: [discounts, checkout, promotions, consumer-law]
@@ -41,6 +41,10 @@ stacking would cost real money as soon as they reach production.
 
    So **any line charged below `basePrice × quantity`** is treated as already on offer, whether it came from a bundle or not. Products of a bundle that is the target of another live promotion are also skipped, under rule 1. **No database change.**
 3. **A code's own target still counts.** A code whose promotion targets "Rice" is not excluded *as another promotion* on rice lines. The was-price and multi-buy rules still apply to every line, so nothing ever stacks on a reduced price.
+
+## Amendment, 21 Dec 2026 (owner-approved)
+
+Referral codes follow the same rule (owner decision on #1890). The referral offer's own wording promised "£5.00 off an order of £20.00 or more" with no exclusions, which this slice makes untrue. So every place that states the referral offer also states its terms, in the owner's words: "Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded." A second sentence says items in other promotions are excluded and only full-price items count towards the minimum, because those are the other two effects of the rule on a referral code. See R17.
 
 ## Scope
 

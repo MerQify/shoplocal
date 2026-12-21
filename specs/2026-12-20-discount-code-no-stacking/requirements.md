@@ -105,3 +105,14 @@ R14. Tests:
 R15. `CHANGELOG.md` updated (Gate 4).
 
 R16. `lint`, `typecheck`, `test` and `format:check` all remain green after this slice. `npm run build` and its iOS 15.4 postbuild check pass.
+
+R17. (Amendment, 21 Dec 2026.) The referral offer states its terms wherever it is stated. One function in `lib/referrals.ts`, `referralTerms(minimumPence)`, returns exactly:
+
+    "Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded, as are items in other promotions. Only full-price items count towards the £20.00 minimum."
+
+    with the minimum formatted from its argument. It is shown:
+    - on the "Refer your friends" card (`components/rewards/ReferralCard.tsx`), as its own paragraph marked `data-referral-terms`, directly under the offer sentence, for signed-in and signed-out shoppers;
+    - in the "Ways to earn" referral item (`components/rewards/WaysToEarnAccordion.tsx`);
+    - in the email share body built by `buildShareLinks`.
+
+    The shorter share messages (X, WhatsApp, the native share sheet), which have little room, include "Full-price items only." before the link The shopper guide's referral paragraph states the same terms.
