@@ -6,6 +6,21 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: the referral offer is a per-store setting (#1902).**
+  - **Setting:** store admins set the friend's discount (£1-£20), the friend's minimum order (up to
+    £100, not below the discount) and the referrer's bonus (0-1,000 points; 0 = none) in a new
+    **Referral offer** form on `/staff/loyalty`.
+  - **Saving:** one WebSocket transaction rewrites every referral code of that store
+    (`setReferralOffer`), so links already shared match.
+  - **Migration:** `20261222120000_referral_offer_settings` adds three `VendorConfig` columns
+    (additive, defaults 500 / 2000 / 100, today's offer).
+  - **Readers:** new codes, the bonus at payment time (`awardStoreReferralBonus`), the Rewards
+    panel, `/account/loyalty`, `ReferralCard`, `WaysToEarnAccordion`, share messages and
+    `referralTerms` use the store's figures.
+  - **Fixed:** "Ways to earn" and the share messages always stated £5 / £20 whatever the code
+    gave.
+  - Store-admin guide 2.33.0, client help reference 1.1.0.
+
 - **Feature: Value Bundles open in Quick View like products (#1897).**
   - **Triggers:** a bundle card has the product card's three (`BundleQuickViewTrigger.tsx`): the
     hover overlay button, the 44px mobile eye button, and a plain click on the name, which stays a
