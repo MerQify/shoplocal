@@ -161,6 +161,18 @@ Shoppers see your rates, whether a bonus period is on (and the next one), and th
 from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
 tiers, update it in **Promotions**.
 
+**Checking it still works (post-ship sanity check, `#1908`).** Last run: not yet run on staging.
+1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
+   tiers, `periods` and `today`, and no `tier` key.
+2. As a store admin, open `/staff/loyalty` → **Festive bonus periods** and **Example order amounts**
+   sections, and no "Tier qualifying window" field.
+3. Add a period from today to a week ahead → it is listed, and the Rewards panel says
+   `<name> bonus on until <last day>.`
+4. As a customer, pay a test order with £50–£60 of goods (`4242 4242 4242 4242`) → the points earned
+   match the Silver row (e.g. £50 → 62).
+5. Remove the period and pay another £50 order → it earns 50, and the panel says the tier rates
+   "apply during festive bonus periods". Re-add a period if you want the bonus live.
+
 **Switching loyalty off hides it from shoppers.** With loyalty off, every Rewards link, setting
 and help entry disappears from your storefront: the Rewards button, the footer's Rewards link, the
 Loyalty & Rewards tab and card in a shopper's account, the loyalty section of the Help Centre, the
