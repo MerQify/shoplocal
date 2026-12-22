@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.36.1"
+version: "2.37.0"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -480,6 +480,20 @@ promotion:
   that badge, inside the same limit.
 - Nothing is lost: a deal beyond the Ending Soon limit, or beyond the carousel's 12, still appears
   in **All deals** on the Shop page.
+
+**What a deal card shows (#1904):** deal cards on the Shop page look and work like product and
+bundle cards:
+- **Picture:** the same picture box, with your promotion picture fitted inside it, never cropped, so
+  text on it stays readable. A deal without a picture shows an offer icon in the same box.
+- **Text:** the badges, the headline and summary (two lines each), and the end date if it has one.
+- **Button:** at the bottom, with your promotion's own wording, in the same style everywhere.
+
+Everything else is in **Quick View**: the full summary, "Add £X more" and "Excludes items already
+on offer and bundles." Shoppers open it like a product's Quick View: the **Quick View** button over
+the picture on a computer, the eye button on a phone, or a click on the headline. The deal shown in
+the **Ending Soon** panel opens in Quick View too, from its eye button or its headline. Keep the
+headline and the first line of the summary meaningful on their own, because that is all the card
+shows.
 
 The panel opens by itself once per browser session, on the first home, department or search page a
 shopper visits. It never opens by itself on a product or bundle page (so it never covers the Add to

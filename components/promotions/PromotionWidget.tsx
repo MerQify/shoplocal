@@ -16,6 +16,9 @@ import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
+import { useQuickView } from "@/components/product/quick-view-context";
+import { QuickViewEyeButton } from "@/components/product/QuickViewCardTriggers";
+import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
 import { isAutoExpandRoute, isWidgetRoute } from "@/lib/promotion-widget-routes";
 import {
   EMPTY_WIDGET_SESSION,
@@ -92,6 +95,25 @@ export function PromotionWidget() {
   const foundIndex = visible.findIndex((p) => p.id === currentId);
   const index = foundIndex === -1 ? 0 : foundIndex;
   const shown = visible[index] ?? null;
+  // #1904 R7 — the shown deal opens in the same Quick View as the Shop page's deal cards.
+  const { openDealQuickView } = useQuickView();
+  const openShown = () => {
+    if (!shown) return;
+    openDealQuickView({
+      id: shown.id,
+      headline: shown.headline,
+      subtitle: shown.subtitle,
+      badgeText: shown.badgeText,
+      urgency: shown.urgency,
+      ctaLabel: shown.ctaLabel,
+      href: shown.href,
+      imageUrl: shown.imageUrl,
+      altText: shown.altText,
+      endsLabel: shown.endsLabel,
+      addMoreLabel: shown.addMoreLabel,
+      excludesOffers: shown.excludesOffers,
+    });
+  };
   const count = visible.length;
   const renders = onWidgetRoute && count > 0;
   const open = renders && expanded;
@@ -282,13 +304,15 @@ export function PromotionWidget() {
             className="flex flex-col gap-3 px-4 motion-safe:animate-[deal-fade_200ms_ease-out] md:max-xl:landscape:flex-row md:max-xl:landscape:items-start"
           >
             {shown.imageUrl && (
-              <div className="flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
+              <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
                 <ImageWithFallback
                   src={shown.imageUrl}
                   alt={shown.altText ?? ""}
                   className="h-full w-full object-contain"
                   fallback={null}
                 />
+                {/* #1904 — at every width: the panel has no hover overlay to stand in for it. */}
+                <QuickViewEyeButton name={shown.headline} onOpen={openShown} />
               </div>
             )}
             <div className="min-w-0 space-y-2">
@@ -300,14 +324,29 @@ export function PromotionWidget() {
                   </span>
                 )}
               </div>
-              <h2
-                id={headingId}
-                ref={headingRef}
-                tabIndex={-1}
-                className="text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
-              >
-                {shown.headline}
-              </h2>
+              <div className="flex items-start gap-1">
+                <h2
+                  id={headingId}
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="min-w-0 flex-1 text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
+                >
+                  {/* #1904 R7 — the title opens Quick View, like a card's title. The heading still
+                      names the panel (aria-labelledby), so the eye button stays outside it. */}
+                  <button
+                    type="button"
+                    onClick={openShown}
+                    className="text-left hover:text-action hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-xs"
+                  >
+                    {shown.headline}
+                  </button>
+                </h2>
+                {!shown.imageUrl && (
+                  <span className="relative block size-tap shrink-0">
+                    <QuickViewEyeButton name={shown.headline} onOpen={openShown} />
+                  </span>
+                )}
+              </div>
               {shown.subtitle && <p className="text-sm text-primary-muted">{shown.subtitle}</p>}
               {shown.endsLabel && (
                 <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
@@ -322,12 +361,9 @@ export function PromotionWidget() {
                 <p className="text-xs text-primary-muted">{EXCLUDES_OFFERS_NOTE}</p>
               )}
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Link
-                  href={shown.href}
-                  prefetch={false}
-                  className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 text-sm font-bold text-white hover:opacity-90 motion-safe:transition-opacity"
-                >
+                <Link href={shown.href} prefetch={false} className={DEAL_BUTTON_CLASSES}>
                   {shown.ctaLabel}
+                  <Icon name="arrow-right" className="h-4 w-4" />
                 </Link>
                 <button
                   type="button"
