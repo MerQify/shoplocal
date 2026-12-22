@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.32.0"
-updated: 2026-12-21
+version: "2.33.0"
+updated: 2026-12-22
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -131,7 +131,7 @@ customers.
 **Who can access:** Store admins only
 
 **What you can do:** Switch your loyalty scheme on or off, set the earn rate, set the redemption
-value, and define tiers with spend thresholds and point multipliers.
+value, define tiers with spend thresholds and point multipliers, and set your **Referral offer**.
 
 **Typical workflow:** You set this up once and revisit it rarely. Decide how many points a pound
 earns, what a point is worth when spent, then add tiers such as Silver and Gold with the spend needed
@@ -157,6 +157,44 @@ reading before you raise the earn rate.
 
 **What happens after changes are saved:** New settings apply to checkouts from that point onward, and
 the redemption value applies to every existing balance.
+
+**Referral offer (#1902):** the **Referral offer** section, below the loyalty settings, has its own
+**Save referral offer** button. It sets three things:
+
+- **Friend's discount:** what a friend gets off their order through a customer's referral link,
+  from £1 to £20. It starts at £5.
+- **Friend's minimum order:** how much the friend must spend on full-price items to use it, up to
+  £100. It starts at £20. It can't be lower than the discount: £10 off a £5 minimum is refused with
+  "The discount can't be more than the minimum order."
+- **Referrer's bonus:** the points the customer who shared the link earns when the friend's order
+  is paid, from 0 to 1,000. It starts at 100. **0 means no bonus**, and the Rewards panel then stops
+  promising one.
+
+Saving **also updates every referral code your customers already hold**, so a link shared last
+month gives the new discount and asks for the new minimum. The message says how many codes were
+updated. The Rewards panel, the share messages and the referral terms show the new figures straight
+away. An order already placed keeps the discount it was charged. A bonus is paid at the amount set
+when the friend's order is paid, not when the link was shared. Switching loyalty off still switches
+referrals off.
+
+**Checking it still works (post-ship sanity check, `#1902`).** Last run: not yet run on staging.
+Quick checks (no sign-in) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. `curl -s https://<store-host>/api/rewards` (signed out) → `discountOffPence`, `minOrderPence`
+   and `rewardPoints` are present: 500, 2000 and 100 until an admin changes them. A store with
+   loyalty off shows the same defaults.
+
+Then signed in, on a store with loyalty on:
+3. As a store admin, open `/staff/loyalty` → a **Referral offer** section showing £5.00, £20.00 and
+   100.
+4. Enter £10.00 and £5.00, then **Save referral offer** → "The discount can't be more than the
+   minimum order." and nothing changes.
+5. Enter £3.00, £15.00 and 50, then save → "Saved. N referral codes updated."
+6. As a customer, open the Rewards panel → the referral card says £3.00 off an order of £15.00 and
+   50 bonus points; the terms say £15.00.
+7. Put it back to £5.00, £20.00 and 100 → "Saved." again, and the card shows £5.00 / £20.00 / 100
+   after a reload.
 
 ## Storefront — `/staff/storefront`
 

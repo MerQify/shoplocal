@@ -747,6 +747,12 @@ model VendorConfig {
   minRedeemPoints             Int                @default(100) // below this, redemption isn't offered
   tierWindowDays              Int                @default(30) // rolling window tier qualification looks back over
   pointsExpiryMonths          Int? // null = points never expire
+  // #1902 — the referral offer, set by a store admin at /staff/loyalty. Saving also rewrites every
+  // referral code of the store (DiscountCode.value / minSubtotalPence), so a link already shared
+  // matches what the panel says. Defaults are the values lib/referrals.ts fixed before.
+  referralDiscountPence       Int                @default(500) // friend's discount, £1-£20
+  referralMinOrderPence       Int                @default(2000) // friend's minimum, >= the discount
+  referralRewardPoints        Int                @default(100) // referrer's bonus; 0 = none
   // #905 — which of Product's six label booleans this vendor's staff product form offers. They
   // gate the STAFF FORM only: the storefront stays data-driven (a badge/facet shows only where a
   // product carries the flag), and switching one off keeps every product's stored value —

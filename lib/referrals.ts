@@ -13,6 +13,26 @@ export const REFERRAL_REWARD_POINTS = 100; // 100 points reward for referrer
 export const MIN_REFERRAL_ORDER_PENCE = 2000; // £20.00 minimum order
 
 /**
+ * #1902 — a store's referral offer. The three constants above are now only its defaults: each store
+ * sets its own at `/staff/loyalty` (`lib/repositories/referral-offer.ts`), and a store without a
+ * settings row keeps these.
+ */
+export interface ReferralOffer {
+  /** Pence off the friend's order. */
+  discountPence: number;
+  /** Pence of full-price items the friend's order needs (#1889). */
+  minOrderPence: number;
+  /** Points the referrer earns when the friend's order is paid; 0 means none. */
+  rewardPoints: number;
+}
+
+export const DEFAULT_REFERRAL_OFFER: ReferralOffer = {
+  discountPence: REFERRAL_DISCOUNT_PENCE,
+  minOrderPence: MIN_REFERRAL_ORDER_PENCE,
+  rewardPoints: REFERRAL_REWARD_POINTS,
+};
+
+/**
  * #1889 R17 — the referral offer's terms, stated wherever the offer is. A referral code is a
  * FIXED_AMOUNT code, so it skips items already on offer (`lib/discount-eligibility.ts`) and its
  * minimum is judged on the eligible items only. Owner's wording, 21 Dec 2026.
@@ -128,16 +148,18 @@ export function buildShareLinks(
   // #907 — required, from the same value the card and the discount code use, so a share message
   // can never promise a different amount from the one the friend actually gets.
   discountOffPence: number,
+  // #1902 — the store's minimum, for the same reason.
+  minOrderPence: number,
 ): ShareLinks {
   const discount = formatPrice(discountOffPence);
   // #1079 — "off an order of £X or more", not "off your first order": the code is one use per
-  // friend on ANY order at or over MIN_REFERRAL_ORDER_PENCE (evaluateCode), and nothing restricts
-  // it to a first order. These messages leave the site, so they must not promise a rule that isn't.
-  const minimum = formatPrice(MIN_REFERRAL_ORDER_PENCE);
+  // friend on ANY order at or over its minimum (evaluateCode), and nothing restricts it to a first
+  // order. These messages leave the site, so they must not promise a rule that isn't.
+  const minimum = formatPrice(minOrderPence);
   // #1889 R17 — every message states the terms: the short form where room is tight, in full by email.
   const shareMessage = `Join me on ${storeName}! Use my invite link to get ${discount} off an order of ${minimum} or more. ${REFERRAL_TERMS_SHORT}`;
   const emailSubject = `Special invitation to shop at ${storeName}`;
-  const emailBody = `Hi,\n\nI thought you would like ${storeName}. Use my personal referral link to get ${discount} off an order of ${minimum} or more:\n\n${referralUrl}\n\n${referralTerms()}\n\nHappy shopping!`;
+  const emailBody = `Hi,\n\nI thought you would like ${storeName}. Use my personal referral link to get ${discount} off an order of ${minimum} or more:\n\n${referralUrl}\n\n${referralTerms(minOrderPence)}\n\nHappy shopping!`;
 
   return {
     facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(referralUrl)}`,

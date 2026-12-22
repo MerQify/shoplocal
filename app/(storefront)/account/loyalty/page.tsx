@@ -178,6 +178,8 @@ export default async function LoyaltyPage() {
         <WaysToEarnAccordion
           pointsPerPoundEarned={config.pointsPerPoundEarned}
           rewardPoints={referralStats.rewardPoints}
+          discountOffPence={referralStats.discountOffPence}
+          minOrderPence={referralStats.minOrderPence}
           maxMultiplier={maxMultiplier}
           variant="light"
         />
@@ -197,6 +199,7 @@ export default async function LoyaltyPage() {
           completedCount={referralStats.completedCount}
           discountOffPence={referralStats.discountOffPence}
           rewardPoints={referralStats.rewardPoints}
+          minOrderPence={referralStats.minOrderPence}
           variant="light"
           authenticated={true}
           storeName={profile?.name ?? "Aheed Food Centre"}

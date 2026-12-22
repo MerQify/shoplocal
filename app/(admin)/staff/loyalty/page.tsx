@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { requireVendorRole } from "@/lib/auth-rbac";
 import { getLoyaltyRepository } from "@/lib/loyalty-service";
 import { LoyaltyConfigForm } from "@/components/staff/LoyaltyConfigForm";
+import { ReferralOfferForm } from "@/components/staff/ReferralOfferForm";
+import { getReferralOffer } from "@/lib/referral-offer-service";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
 
@@ -33,7 +35,11 @@ export default async function StaffLoyaltyPage() {
   }
 
   const loyalty = getLoyaltyRepository();
-  const [config, tiers] = await Promise.all([loyalty.config(), loyalty.tiers()]);
+  const [config, tiers, referralOffer] = await Promise.all([
+    loyalty.config(),
+    loyalty.tiers(),
+    getReferralOffer(auth.vendorId),
+  ]);
 
   return (
     <PageContainer width="standard">
@@ -43,6 +49,8 @@ export default async function StaffLoyaltyPage() {
         points already earned keep the rate they were earned at.
       </p>
       <LoyaltyConfigForm config={config} tiers={tiers} />
+      {/* #1902 — the referral offer: its own form, so it reports how many codes it updated. */}
+      <ReferralOfferForm offer={referralOffer} />
     </PageContainer>
   );
 }

@@ -1,7 +1,9 @@
 import { getLoyaltyRepository } from "@/lib/loyalty-service";
 import { maxTierMultiplier, resolveTier } from "@/lib/loyalty";
 import { getReferralStats } from "@/lib/referrals-service";
-import { buildReferralUrl, REFERRAL_DISCOUNT_PENCE, REFERRAL_REWARD_POINTS } from "@/lib/referrals";
+import { buildReferralUrl, DEFAULT_REFERRAL_OFFER } from "@/lib/referrals";
+import { getReferralOffer } from "@/lib/referral-offer-service";
+import { getCurrentVendorId } from "@/lib/tenant";
 import type { RewardsData } from "@/components/rewards/RewardsPanel";
 
 /**
@@ -20,6 +22,11 @@ export async function getRewardsDataForUser(
   // and the three loyalty reads would be discarded (the chrome renders no launcher for this vendor).
   // Same shape as the signed-out branch; only `authenticated` still says whether a shopper is signed in.
   if (!userId || !config.loyaltyEnabled) {
+    // #1902 — a signed-out visitor still reads the store's offer in "Refer your friends", so it is
+    // the store's; with loyalty off nothing shows it, so no read is spent.
+    const offer = config.loyaltyEnabled
+      ? await getCurrentVendorId().then(getReferralOffer)
+      : DEFAULT_REFERRAL_OFFER;
     return {
       authenticated: userId !== null,
       loyaltyEnabled: config.loyaltyEnabled,
@@ -36,8 +43,9 @@ export async function getRewardsDataForUser(
       referralCode: "",
       referralsCompleted: 0,
       referralUrl: "",
-      discountOffPence: REFERRAL_DISCOUNT_PENCE,
-      rewardPoints: REFERRAL_REWARD_POINTS,
+      discountOffPence: offer.discountPence,
+      minOrderPence: offer.minOrderPence,
+      rewardPoints: offer.rewardPoints,
     };
   }
 
@@ -87,6 +95,7 @@ export async function getRewardsDataForUser(
     referralsCompleted: referralStats.completedCount,
     referralUrl,
     discountOffPence: referralStats.discountOffPence,
+    minOrderPence: referralStats.minOrderPence,
     rewardPoints: referralStats.rewardPoints,
   };
 }

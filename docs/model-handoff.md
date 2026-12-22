@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.170.0"
-updated: 2026-12-08
+version: "1.171.0"
+updated: 2026-12-22
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -38,6 +38,27 @@ Build Notes across the pre-validation Clear. Remove or replace stale information
 reconciliation. If overall project state did not materially change, leave this file untouched.
 
 ## Last Verified
+
+- **2026-12-22: one release in progress, to be promoted together (owner).** Production is on
+  `747368a` (PR #1870). `staging` (`0d27844`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
+  `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`) and `#1897`.
+
+  `#1902` (referral offer per store, migration `20261222120000_referral_offer_settings`, on
+  `feature/1902-referral-offer-settings`) joins the same promotion once validated and merged. Its
+  staging merge needs owner approval because of the migration.
+
+  A pre-production review on 22 Dec gave a **Go** for the staging content:
+  - a real coded order passed through `placeOrder` on preview;
+  - every live promotion on both production databases is code-free, so the release leaves it
+    unchanged;
+  - the only live codes are referral codes.
+
+  Still open before promotion:
+  - the gate-5 release notes docs PR;
+  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`);
+  - the owner's approval.
+
+  Follow-ups: `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always

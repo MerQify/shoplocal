@@ -15,6 +15,12 @@ const loyalty = {
 const getReferralStats = vi.fn();
 
 vi.mock("@/lib/loyalty-service", () => ({ getLoyaltyRepository: () => loyalty }));
+// #1902 — a signed-out visitor on a loyalty-on store reads the store's referral offer (no code).
+vi.mock("@/lib/tenant", () => ({ getCurrentVendorId: vi.fn(async () => "v-1") }));
+vi.mock("@/lib/referral-offer-service", async () => {
+  const { DEFAULT_REFERRAL_OFFER } = await import("@/lib/referrals");
+  return { getReferralOffer: vi.fn(async () => DEFAULT_REFERRAL_OFFER) };
+});
 vi.mock("@/lib/referrals-service", () => ({
   getReferralStats: (userId: string) => getReferralStats(userId),
 }));

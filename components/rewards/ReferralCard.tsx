@@ -1,13 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  buildShareLinks,
-  MIN_REFERRAL_ORDER_PENCE,
-  REFERRAL_DISCOUNT_PENCE,
-  REFERRAL_TERMS_SHORT,
-  referralTerms,
-} from "@/lib/referrals";
+import { buildShareLinks, REFERRAL_TERMS_SHORT, referralTerms } from "@/lib/referrals";
 import { formatPrice } from "@/components/product/format-price";
 import { Icon } from "@/components/icons/Icon";
 
@@ -49,8 +43,9 @@ export function ReferralCard({
   referralUrl,
   referralCode,
   completedCount = 0,
-  discountOffPence = REFERRAL_DISCOUNT_PENCE,
-  rewardPoints = 100,
+  discountOffPence,
+  minOrderPence,
+  rewardPoints,
   variant = "light",
   authenticated = true,
   storeName,
@@ -58,8 +53,12 @@ export function ReferralCard({
   referralUrl?: string;
   referralCode?: string;
   completedCount?: number;
-  discountOffPence?: number;
-  rewardPoints?: number;
+  /** #1902 — the store's referral offer (`lib/repositories/referral-offer.ts`); required so a
+   *  caller can never fall back to an amount the store did not set. */
+  discountOffPence: number;
+  minOrderPence: number;
+  /** 0 means the store pays no referrer bonus, and the sentence about it is left out. */
+  rewardPoints: number;
   variant?: "light" | "dark";
   authenticated?: boolean;
   /** #729 — the current vendor's display name, used in every share message. */
@@ -72,7 +71,7 @@ export function ReferralCard({
   // back to the bare store URL below and offered to share it as a £5-off invite that credits nobody.
   const unavailable = authenticated && !referralCode;
   const displayUrl = referralUrl || (typeof window !== "undefined" ? window.location.origin : "");
-  const shareLinks = buildShareLinks(displayUrl, storeName, discountOffPence);
+  const shareLinks = buildShareLinks(displayUrl, storeName, discountOffPence, minOrderPence);
 
   const handleCopy = async () => {
     if (!displayUrl) return;
@@ -91,7 +90,7 @@ export function ReferralCard({
         await navigator.share({
           title: `${storeName} referral`,
           // #1079 — the same facts as the paragraph below, not a "first order" rule nothing enforces.
-          text: `Use my invite link to get ${formatPrice(discountOffPence)} off an order of ${formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more at ${storeName}! ${REFERRAL_TERMS_SHORT}`,
+          text: `Use my invite link to get ${formatPrice(discountOffPence)} off an order of ${formatPrice(minOrderPence)} or more at ${storeName}! ${REFERRAL_TERMS_SHORT}`,
           url: displayUrl,
         });
       } catch {
@@ -141,7 +140,7 @@ export function ReferralCard({
         #1077 — this sentence made two claims the code does not back (triage item 13).
 
         1. It said "their qualifying first order" without ever saying what qualifies. The threshold
-           is real: `MIN_REFERRAL_ORDER_PENCE` is written as the referral code's `minSubtotalPence`
+           is real: the store's minimum is written as the referral code's `minSubtotalPence`
            (lib/repositories/referral-codes.ts), and `evaluateCode` refuses below it — so the £5 is
            refused below the minimum order. The referrer's points ride on the same threshold, because
            they are awarded only where a referral `DiscountRedemption` exists on the order
@@ -150,22 +149,29 @@ export function ReferralCard({
            customer, not a restriction to a chronologically first order — a friend could spend it on
            their third. Stated as the rule that actually exists.
 
-        Both figures are formatted from the constants, never written as literals, so changing a
-        constant cannot leave this sentence lying.
+        Every figure comes from the store's referral offer (#1902), never a literal, so changing the
+        offer at /staff/loyalty cannot leave this sentence lying.
       */}
       <p
         className={`mt-2 text-xs leading-relaxed ${isDark ? "text-stone-300" : "text-primary-muted"}`}
       >
         Share this URL to give a friend {formatPrice(discountOffPence)} off an order of{" "}
-        {formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more. Each friend can use it once, and you earn{" "}
-        <strong>{rewardPoints} bonus points</strong> when their order is confirmed.
+        {formatPrice(minOrderPence)} or more. Each friend can use it once
+        {rewardPoints > 0 ? (
+          <>
+            , and you earn <strong>{rewardPoints} bonus points</strong> when their order is
+            confirmed.
+          </>
+        ) : (
+          "."
+        )}
       </p>
       {/* #1889 R17 — the code skips items already on offer, so the offer states it. */}
       <p
         data-referral-terms
         className={`mt-1 text-xs leading-relaxed ${isDark ? "text-stone-400" : "text-primary-muted"}`}
       >
-        {referralTerms(MIN_REFERRAL_ORDER_PENCE)}
+        {referralTerms(minOrderPence)}
       </p>
 
       {unavailable ? (
