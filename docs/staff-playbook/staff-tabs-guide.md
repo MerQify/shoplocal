@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.35.1"
-updated: "2026-12-21"
+version: "2.36.0"
+updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -689,6 +689,14 @@ Check each AI photo before approving it: it is a guess by something that has nev
 
 **What happens after changes are saved:** The bundle appears in the shop's bundle listing
 immediately.
+
+**How shoppers see a bundle (#1897):** a bundle card opens in **Quick View** exactly like a product
+card: a click on the name, the **Quick View** button over the picture on a computer, or the eye button
+in its corner on a phone. The panel shows the bundle's photo, name and tagline, what is in it, its
+price and any saving, the same add-to-basket button as the card, and **View full details** for the
+bundle's page. Its price is the card's, so it is what checkout charges. Ctrl-click (Cmd-click on a
+Mac) or middle-click on the name still opens the bundle's page in a new tab. On the bundle's own page
+the card has no Quick View.
 
 
 

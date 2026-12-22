@@ -107,3 +107,11 @@ export function bundleSavingPence(items: readonly BundleItemInput[]): number {
 export function hasAvailableItems(items: readonly BundleItemInput[]): boolean {
   return items.some(isBundleItemAvailable);
 }
+
+/**
+ * #1897 — the add-to-basket button's label, shared by the bundle card and the bundle Quick View so
+ * the two can't drift. `unitCount` is units, not distinct products (#1831).
+ */
+export function bundleAddLabel(savingPence: number, unitCount: number): string {
+  return savingPence > 0 ? "Buy this offer" : `Add all ${unitCount} to basket`;
+}
