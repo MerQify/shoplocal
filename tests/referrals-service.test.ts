@@ -7,6 +7,15 @@ vi.mock("@/lib/repositories/referral-codes", () => ({
   getOrCreateReferralCode: vi.fn(),
   countReferralRedemptions: vi.fn(),
 }));
+// #1902 — the store's referral offer; the defaults stand in for a store that never changed it.
+vi.mock("@/lib/repositories/referral-offer", async () => {
+  const { DEFAULT_REFERRAL_OFFER } = await import("@/lib/referrals");
+  return { getReferralOffer: vi.fn(async () => DEFAULT_REFERRAL_OFFER) };
+});
+vi.mock("@/lib/referral-offer-service", async () => {
+  const { DEFAULT_REFERRAL_OFFER } = await import("@/lib/referrals");
+  return { getReferralOffer: vi.fn(async () => DEFAULT_REFERRAL_OFFER) };
+});
 vi.mock("@/lib/loyalty-service", () => ({
   getLoyaltyRepository: () => ({
     config: async () => ({

@@ -14,7 +14,14 @@ afterEach(cleanup);
 
 describe("WaysToEarnAccordion", () => {
   it("renders collapsed by default and expands on click", () => {
-    render(<WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} />);
+    render(
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={1}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+      />,
+    );
 
     expect(screen.getByText("Ways to earn")).toBeTruthy();
     expect(screen.queryByText("Place an order")).toBeNull();
@@ -33,7 +40,14 @@ describe("WaysToEarnAccordion", () => {
 
   // #1077 R18 — "point" was hardcoded, so a vendor earning 2 points per pound read "2 point".
   it("pluralises the unit on the vendor's own earn rate (R18)", () => {
-    render(<WaysToEarnAccordion pointsPerPoundEarned={2} rewardPoints={100} />);
+    render(
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={2}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
 
     expect(screen.getByText(/Earn 2 points for every £1 spent/)).toBeTruthy();
@@ -42,7 +56,14 @@ describe("WaysToEarnAccordion", () => {
   // #1079 R22 — the referral line states the real rule (a minimum spend, one use per friend), from
   // the constants, and no longer promises a "qualifying first order".
   it("states the referral minimum from the constants and no first-order rule (#1079 R22)", () => {
-    render(<WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} />);
+    render(
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={1}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
 
     const line = screen.getByText(/bonus points when their order is confirmed/).textContent ?? "";
@@ -55,7 +76,12 @@ describe("WaysToEarnAccordion", () => {
 
   it("states the referral terms (#1889 R17)", () => {
     const { container } = render(
-      <WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} />,
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={1}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+      />,
     );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
     expect(container.querySelector("[data-referral-terms]")?.textContent).toBe(
@@ -66,12 +92,28 @@ describe("WaysToEarnAccordion", () => {
   // #1077 R16 — the tier-boost line renders only above 1x, which is why a missing `maxMultiplier`
   // made it invisible on the rewards panel without failing anything.
   it("shows the tier-boost line above 1x and hides it at 1x (R16)", () => {
-    render(<WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} maxMultiplier={1.5} />);
+    render(
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={1}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+        maxMultiplier={1.5}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
     expect(screen.getByText("Loyalty tier boosts")).toBeTruthy();
 
     cleanup();
-    render(<WaysToEarnAccordion pointsPerPoundEarned={1} rewardPoints={100} maxMultiplier={1} />);
+    render(
+      <WaysToEarnAccordion
+        pointsPerPoundEarned={1}
+        rewardPoints={100}
+        discountOffPence={500}
+        minOrderPence={2000}
+        maxMultiplier={1}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
     expect(screen.queryByText("Loyalty tier boosts")).toBeNull();
   });
@@ -177,6 +219,7 @@ describe("ReferralCard", () => {
         referralCode="REF-12345678"
         completedCount={2}
         discountOffPence={500}
+        minOrderPence={2000}
         rewardPoints={100}
         storeName="Aheed Food Centre"
       />,
@@ -203,6 +246,7 @@ describe("ReferralCard", () => {
         referralCode="REF-12345678"
         completedCount={0}
         discountOffPence={500}
+        minOrderPence={2000}
         rewardPoints={100}
         storeName="Aheed Food Centre"
       />,
@@ -232,6 +276,9 @@ describe("ReferralCard", () => {
         <ReferralCard
           referralUrl={referralCode ? `https://aheed.co.uk/?ref=${referralCode}` : ""}
           referralCode={referralCode}
+          discountOffPence={500}
+          minOrderPence={2000}
+          rewardPoints={100}
           authenticated={true}
           storeName="Aheed Food Centre"
         />,
@@ -270,6 +317,7 @@ describe("ReferralCard", () => {
         referralCode=""
         completedCount={0}
         discountOffPence={500}
+        minOrderPence={2000}
         rewardPoints={100}
         variant={variant}
         authenticated={false}
@@ -309,6 +357,7 @@ describe("RewardsPanel", () => {
           referralsCompleted: 0,
           referralUrl: "https://aheed.co.uk/?ref=REF-ABC12345",
           discountOffPence: 500,
+          minOrderPence: 2000,
           rewardPoints: 100,
         }}
         vendorName="SriMart"
@@ -355,6 +404,7 @@ describe("RewardsLauncher", () => {
           referralsCompleted: 3,
           referralUrl: "https://staging.aheedfoodcentre.nocaped.com/?ref=REF-DEMO1234",
           discountOffPence: 500,
+          minOrderPence: 2000,
           rewardPoints: 100,
         }}
         vendorName="Aheed Food Centre"

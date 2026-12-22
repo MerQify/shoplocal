@@ -5,7 +5,7 @@ import Link from "next/link";
 import { WaysToEarnAccordion } from "@/components/rewards/WaysToEarnAccordion";
 import { WaysToRedeemAccordion } from "@/components/rewards/WaysToRedeemAccordion";
 import { ReferralCard } from "@/components/rewards/ReferralCard";
-import { REFERRAL_DISCOUNT_PENCE } from "@/lib/referrals";
+import { DEFAULT_REFERRAL_OFFER } from "@/lib/referrals";
 import { Icon } from "@/components/icons/Icon";
 
 export interface RewardsData {
@@ -31,6 +31,8 @@ export interface RewardsData {
   referralsCompleted: number;
   referralUrl: string;
   discountOffPence: number;
+  /** #1902 — the store's referral minimum order, pence. */
+  minOrderPence: number;
   rewardPoints: number;
 }
 
@@ -71,8 +73,10 @@ export function RewardsPanel({
   const referralCode = data?.referralCode ?? "";
   const referralsCompleted = data?.referralsCompleted ?? 0;
   const referralUrl = data?.referralUrl ?? "";
-  const discountOffPence = data?.discountOffPence ?? REFERRAL_DISCOUNT_PENCE;
-  const rewardPoints = data?.rewardPoints ?? 100;
+  // #1902 — before the data arrives, the defaults every store had before its offer was editable.
+  const discountOffPence = data?.discountOffPence ?? DEFAULT_REFERRAL_OFFER.discountPence;
+  const minOrderPence = data?.minOrderPence ?? DEFAULT_REFERRAL_OFFER.minOrderPence;
+  const rewardPoints = data?.rewardPoints ?? DEFAULT_REFERRAL_OFFER.rewardPoints;
 
   return (
     <div
@@ -163,6 +167,8 @@ export function RewardsPanel({
           <WaysToEarnAccordion
             pointsPerPoundEarned={pointsPerPoundEarned}
             rewardPoints={rewardPoints}
+            discountOffPence={discountOffPence}
+            minOrderPence={minOrderPence}
             maxMultiplier={maxMultiplier}
             variant="light"
           />
@@ -180,6 +186,7 @@ export function RewardsPanel({
           referralCode={referralCode}
           completedCount={referralsCompleted}
           discountOffPence={discountOffPence}
+          minOrderPence={minOrderPence}
           rewardPoints={rewardPoints}
           variant="light"
           authenticated={authenticated}

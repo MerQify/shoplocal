@@ -32,7 +32,6 @@ import { Prisma } from "@prisma/client";
 import type { CancellationMessage, CancellationReason } from "@prisma/client/wasm";
 import type { CancellationNotice } from "@/lib/order-notifications/next-step";
 import {
-  awardReferralBonusPoints,
   earnPoints,
   getLoyaltyConfig,
   getTiers,
@@ -42,7 +41,8 @@ import {
   spendPoints,
   windowSpendPence,
 } from "@/lib/repositories/loyalty";
-import { referralBonusRecipient, REFERRAL_REWARD_POINTS } from "@/lib/referrals";
+import { referralBonusRecipient } from "@/lib/referrals";
+import { awardStoreReferralBonus } from "@/lib/repositories/referral-offer";
 import {
   DiscountClaimError,
   claimCode,
@@ -2338,7 +2338,8 @@ export async function confirmPayment(
       loyaltyConfig.loyaltyEnabled,
     );
     if (referrerUserId) {
-      await awardReferralBonusPoints(tx, order.vendorId, referrerUserId, REFERRAL_REWARD_POINTS);
+      // #1902 — the store's bonus as it stands when the friend's order is paid; 0 means none.
+      await awardStoreReferralBonus(tx, order.vendorId, referrerUserId);
     }
 
     // #1733 R22 — "Recovered": the paying customer's recent recovery email led here. Inside this
