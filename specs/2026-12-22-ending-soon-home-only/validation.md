@@ -35,4 +35,31 @@ script).
 
 ## Results
 
-Not yet run.
+### Run 1: 22 Dec 2026, PASS (not independent), branch at `cd331423`
+
+**Context:** the same session that wrote the spec and the build, on Opus 5.5, under the owner's rule
+for validating in-session. It is not an independent check.
+
+**Gates:**
+- lint, `format:check`, `tsc --noEmit`: 0.
+- `vitest --maxWorkers=4`: 569 files / 8,048 tests passed, 2 skipped.
+- `npm run build`: 0, and the iOS 15.4 postbuild passed (195 files).
+- No `prisma/` or `wrangler` paths.
+
+**Preview:** on `npm run preview` against the dev database, with one temporary coded deal
+`[TEST 1906]` (code `TEST1906`, ending in 3 days). Both were deleted afterwards. Checked in Chrome.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1 | PASS | Route tests pass: `/` is true; `/categories`, departments, `/search`, products, `/bundles`, bundle pages, `null` and the non-shop paths are false. |
+| R2 | PASS | `/` only, plus the subset rule. |
+| R3 | PASS | **On `/`:** the panel tab was present and `/api/promotions/widget` was fetched once. In a fresh session (the `store_promo_widget` cookie cleared), the panel opened by itself (`aria-expanded="true"`) showing the test deal; the cookie banner was already answered in this browser. **On `/categories`, `/categories/groceries`, `/search?q=rice` and `/products/moringa-8864`:** no panel tab (`button[aria-expanded][aria-controls]` labelled Ending Soon), no panel, and 0 widget requests. A first check on `/categories` matched the Ending Soon row's own "Scroll ending soon deals" arrows; re-checked against the panel tab specifically. |
+| R4 | PASS | `/categories` renders `data-ending-soon` with the test deal. `#all-deals` rendered nothing because there was no other deal to list, which is correct; the section renders nothing when empty. |
+| R5 | PASS | The test file covers every path R5 names. |
+| R6 | PASS | Shopper guide 1.20.0, staff guide 2.38.0 (description, auto-open paragraph, #1872/#1896 steps 4 and 8, #1904 step 7) and design system 1.33.0 say home page only. `kms:validate` exits 0, and the docs site builds (below). |
+| R7 | PASS | The `[Unreleased]` entry names `#1906`. |
+| R8 | PASS | As above. |
+
+**Not verified:**
+- a real phone;
+- SC-1 on staging, which runs after the merge.

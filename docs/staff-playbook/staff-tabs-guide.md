@@ -516,7 +516,15 @@ Then in a browser:
    opens; press **×** and the Ending Soon panel is still open.
 
 The panel opens by itself once per browser session, on the home page, the only page that shows it
-(#1906). Every other page, including the Shop page with its own Ending Soon row, shows no tab. A shopper
+(#1906). Every other page, including the Shop page with its own Ending Soon row, shows no tab.
+
+**Checking it still works (post-ship sanity check, `#1906`).** Last run: not yet run on staging. With
+at least one live Ending Soon deal, in a new private window:
+1. Open the home page and answer the cookie banner → the **Ending Soon** panel slides out by itself,
+   with its tab on the right edge.
+2. Open the Shop page, a department, a search and a product page → no Ending Soon tab or panel.
+3. On the Shop page, scroll past the WhatsApp banner → the **Ending Soon** row (and **All deals**,
+   when there are other deals) is still there. A shopper
 can hide a deal for the rest of their session. It comes back if you change its headline,
 description, picture, badge, button text, link or the code's offer. Changing only its priority,
 dates or the active switch does not bring it back.
