@@ -50,4 +50,35 @@ migration.
 
 ## Results
 
-Not yet run.
+### Run 1: 22 Dec 2026, PASS (not independent)
+
+**Context:** this run was in the same session that wrote the spec and the build, on Opus 5.5,
+under the owner's rule for validating in-session below 60% context. It is not an independent
+check.
+- **Code:** branch `feature/1902-referral-offer-settings` at `4e6e431b`.
+- **Database:** dev (`ep-withered-wildflower`, migration applied by the owner on 22 Dec).
+- **Preview:** driven with `curl` as `demo-store-admin` (a store admin) and `demo-customer`.
+  Passwords were read from `.dev.vars` by the shell and never printed.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1 | PASS | The migration has three `ADD COLUMN`s, defaults 500/2000/100, byte-identical to `prisma migrate diff` from the staging schema. Its timestamp `20261222120000` sorts after `20261221120000_ending_soon_max_deals`, the last on `origin/staging`. The schema diff is the three columns only. `migrate deploy` on dev applied only this migration. |
+| R2 | PASS | `tests/referral-offer.integration.test.ts` against dev on `PrismaNeon` passed. The Aheed store's referral codes changed; its non-referral code and SriMart's referral codes did not. `codesUpdated` matched, an unknown vendor gave `NO_CONFIG`, and the test restored everything. The repository purity and client-injection tests pass. |
+| R3 | PASS | The parse tests pass, covering every edge in the row. A minimum below £1 is refused with the discount-above-minimum message (see build notes). |
+| R4 | PASS | Action tests pass; `features/admin/referral-offer.ts` exports one async function. **Preview:** saving £3.00 / £15.00 / 50 returned `saved: true`, `codesUpdated: 4` and "Saved.". |
+| R5 | PASS | `/staff/loyalty` rendered a Referral offer section with 5.00 / 20.00 / 100 before, and 3.00 / 15.00 / 50 after a reload. Posting £10 / £5 returned "The discount can't be more than the minimum order." with `saved: false`; a query showed nothing changed. Keeping the typed values is by controlled inputs (read), not seen in a browser. |
+| R6 | PASS | After the save, `demo-customer`, who had no code, opened `/api/rewards`, which created `REF-AKXCAMN9` with `value` 300 and `minSubtotalPence` 1500. All four existing codes read 300/1500, including the inactive one. |
+| R7 | PASS | Bonus tests pass (250 awards 250, 0 awards nothing, no row gives 100). Read: `confirmPayment` calls `awardStoreReferralBonus(tx, …)` after the unchanged loyalty-off and self-referral gate. |
+| R8 | PASS | The `grep` prints nothing. `/api/rewards` returned `discountOffPence` 300, `minOrderPence` 1500, `rewardPoints` 50. `/account/loyalty` rendered "Share this URL to give a friend £3.00 off an order of £15.00 or more. Each friend can use it once, and you earn 50 bonus points when their order is confirmed." and the terms say "£15.00 minimum". With an existing code (`REF-7GVWXGCF`) as the customer, `previewCode`, which is checkout's Apply and `placeOrder`'s claim, gave −300p on 18 × MORINGA (£16.02) and `BELOW_MINIMUM` on 15 × (£13.35). The offer was then restored to £5 / £20 / 100 through the form ("Saved", 5 codes), and every code read back 500/2000. |
+| R9 | PASS | The new test files pass (`referral-offer`, `referral-offer-copy`, and the integration test above). |
+| R10 | PASS | The store-admin guide is 2.33.0 with the Referral offer paragraph, and the client help reference is 1.1.0. The shopper guide's referral bullet has no `£5`/`£20` (unchanged). `kms:validate` exits 0, and the `kms/site-internal` build passes. |
+| R11 | PASS | The `[Unreleased]` entry names `#1902` and the migration. |
+| R12 | PASS | All exit 0: lint, `format:check`, `tsc --noEmit`, `vitest --maxWorkers=4` (568 files, 8,033 tests passed, 2 skipped) and `npm run build` (iOS 15.4 postbuild, 194 files). |
+
+**Not verified:**
+- the form and the Rewards panel in a real browser (checked by rendered HTML and API responses);
+- a paid order awarding the store's bonus end to end (unit-tested only);
+- SC-1 on staging, which runs after the merge.
+
+**Left on dev:** `demo-customer` now owns referral code `REF-AKXCAMN9`, at the default
+500/2000.
