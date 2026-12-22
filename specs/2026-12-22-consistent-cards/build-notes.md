@@ -57,6 +57,12 @@ Issue `#1904`.
     single `getByRole("link")` became `getAllByRole("link")`, each still asserting the deal's
     `href`. The card now has two links, the title and the button. The assertion is kept.
 
+**Fix after validation run 1 (22 Dec):** at 360 px a phone grid deal card's body is about 105px
+wide, and "Shop Now →" in `text-sm` wrapped to two lines. The button was then 56px tall, not 44.
+`DEAL_BUTTON_CLASSES` now uses `text-xs sm:text-sm` and `text-center`, as the bundle card's button
+does (#1831). It is deliberately not `whitespace-nowrap`, so a long staff label still wraps
+rather than being clipped.
+
 ## Decisions taken during the build
 
 - **Shared triggers module** rather than a third copy of the product card's classes. Bundles were
