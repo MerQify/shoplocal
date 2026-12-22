@@ -161,7 +161,8 @@ Shoppers see your rates, whether a bonus period is on (and the next one), and th
 from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
 tiers, update it in **Promotions**.
 
-**Checking it still works (post-ship sanity check, `#1908`).** Last run: not yet run on staging.
+**Checking it still works (post-ship sanity check, `#1908`).** Last run: 2026-12-22 on staging after
+PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run.
 1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
    tiers, `periods` and `today`, and no `tier` key.
 2. As a store admin, open `/staff/loyalty` → **Festive bonus periods** and **Example order amounts**

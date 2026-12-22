@@ -44,10 +44,15 @@ reconciliation. If overall project state did not materially change, leave this f
   `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`), `#1897` and `#1902`
   (migration `20261222120000_referral_offer_settings`).
 
+  **`#1908` (festive rewards, PR #1909, `3c1c5eb`) joined the same release with the owner's
+  approval;** it adds migration `20261222140000_festive_rewards`. Silver and Gold now apply per order
+  and only inside an admin-set bonus period. No period is set on any database yet, so until an admin
+  adds one every order earns the base rate.
+
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
   on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
-  #1907, `e23b110`), so the release is complete on staging. Both migrations are additive, and both are
-  applied on dev and both staging databases.
+  #1907). `staging` is now `3c1c5eb`. All three migrations are additive and applied on dev and both
+  staging databases.
 
   A pre-production review on 22 Dec gave a **Go**:
   - a real coded order passed through `placeOrder` on preview;
@@ -58,10 +63,12 @@ reconciliation. If overall project state did not materially change, leave this f
   Still open before promotion:
   - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
     CHANGELOG and the index);
-  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`);
+  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`, `#1908`);
+  - staff to update the store's "Aheed Rewards" promotion text (it still says "in 30 days"), and to
+    add a Christmas bonus period if the bonus should be live;
   - the owner's approval.
 
-  Post-ship docs for `#1906` are on the local branch `docs/1906-post-ship` (carry forward).
+  Post-ship docs for `#1908` are on the local branch `docs/1908-post-ship` (carry forward).
   Follow-ups: `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
