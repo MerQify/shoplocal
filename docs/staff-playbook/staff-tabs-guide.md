@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.37.0"
+version: "2.37.1"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -495,7 +495,9 @@ the **Ending Soon** panel opens in Quick View too, from its eye button or its he
 headline and the first line of the summary meaningful on their own, because that is all the card
 shows.
 
-**Checking it still works (post-ship sanity check, `#1904`).** Last run: not yet run on staging.
+**Checking it still works (post-ship sanity check, `#1904`).** Last run: 2026-12-22 on staging after
+PR #1905 (`734e5b9`): steps 1-3 passed on AFC staging (8 deal cards; the ShopLocal hosts have no live
+deals); steps 4-7 not yet run.
 Quick checks (no browser) first, on a store with live website deals:
 1. `curl -s https://<store-host>/categories | grep -c 'data-deal-card'` → at least `1`.
 2. `curl -s https://<store-host>/categories | grep -o 'aria-label="Quick view [^"]*"' | head` →
