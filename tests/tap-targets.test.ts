@@ -26,6 +26,8 @@ const surfaces: Record<string, string[]> = {
   "components/layout/HorizontalScroller.tsx": ["scroller-arrow"],
   // #1831 — the bundle card's "Buy this offer" button.
   "components/bundle/BundleCard.tsx": ["bundle-card"],
+  // #1897 — the bundle Quick View's add-to-basket button.
+  "components/bundle/BundleQuickViewContent.tsx": ["bundle-quick-view"],
   // #979 — the controls #964 left out.
   "components/layout/SearchSuggest.tsx": ["search"],
   "components/product/ProductFilterForm.tsx": ["filter-form"],

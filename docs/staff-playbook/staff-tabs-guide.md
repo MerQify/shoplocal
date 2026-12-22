@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.35.0"
-updated: "2026-12-21"
+version: "2.36.0"
+updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -573,9 +573,11 @@ In a browser (a staff login, then the demo customer with Stripe test cards):
 Afterwards, set the test codes and promotions inactive and refund the test payments.
 
 **Checking it still works (post-ship sanity check, `#1872`, `#1876`, `#1896`).** Last run:
-2026-12-21 on staging after PR #1892 (`6cae5ff`), before the Ending Soon change (`#1896`): steps
-1-3 passed then. Steps 4-10 have not run, and none has run on the Ending Soon build yet. Any other
-result: stop and reopen the issue named in that step.
+2026-12-21 on staging after PR #1898 (`01e5771`, Ending Soon): steps 1-3 passed on all three staging
+hosts. Only AFC staging had a live coded deal (`TESTFLASH10`, shown as **Last Chance!**, with the
+More Deals card, the Ending Soon row and All deals present). The two ShopLocal hosts had no live
+promotions, so none of those appeared, as expected. Steps 4-10 have not run. Any other result: stop
+and reopen the issue named in that step.
 
 Quick checks (no sign-in):
 
@@ -687,6 +689,31 @@ Check each AI photo before approving it: it is a guess by something that has nev
 
 **What happens after changes are saved:** The bundle appears in the shop's bundle listing
 immediately.
+
+**How shoppers see a bundle (#1897):** a bundle card opens in **Quick View** exactly like a product
+card: a click on the name, the **Quick View** button over the picture on a computer, or the eye button
+in its corner on a phone. The panel shows the bundle's photo, name and tagline, what is in it, its
+price and any saving, the same add-to-basket button as the card, and **View full details** for the
+bundle's page. Its price is the card's, so it is what checkout charges. Ctrl-click (Cmd-click on a
+Mac) or middle-click on the name still opens the bundle's page in a new tab. On the bundle's own page
+the card has no Quick View.
+
+**Checking it still works (post-ship sanity check, `#1897`).** Last run: not yet run on staging.
+Quick checks (no browser) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. `curl -s https://<store-host>/bundles | grep -o 'aria-label="Quick view [^"]*"'` → one line per
+   bundle shown on the page (none if the store has no bundle with stock).
+3. `curl -s https://<store-host>/bundles/<slug> | grep -c 'aria-label="Quick view'` → `0`: the
+   bundle's own page has no Quick View.
+
+Then in a browser, on a store with at least one bundle on sale:
+4. On a computer, point at a bundle's picture on `/bundles` and press **Quick View** → the panel
+   shows the bundle's contents, the same price as the card, and its add-to-basket button.
+5. Press that button → the basket count rises by the bundle's number of items.
+6. On a phone, tap the eye button on a bundle card, and then tap a bundle's name → the same panel
+   opens both times; **View full details** opens the bundle's page.
+7. Remove the test items from the basket → the basket is back to its count before step 5.
 
 
 
