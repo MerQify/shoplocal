@@ -16,6 +16,11 @@ vi.mock("@/lib/referral-offer-service", async () => {
   const { DEFAULT_REFERRAL_OFFER } = await import("@/lib/referrals");
   return { getReferralOffer: vi.fn(async () => DEFAULT_REFERRAL_OFFER) };
 });
+// #1908 — the rates card reads the store's bonus periods and example amounts.
+vi.mock("@/lib/loyalty-bonus-service", () => ({
+  listBonusPeriods: vi.fn(async () => []),
+  listExampleAmounts: vi.fn(async () => []),
+}));
 vi.mock("@/lib/loyalty-service", () => ({
   getLoyaltyRepository: () => ({
     config: async () => ({

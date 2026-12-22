@@ -31,7 +31,6 @@ const FIELD_LABELS: Record<string, string> = {
   pointsPerPoundEarned: "Points per £1",
   pencePerPointRedeemed: "Pence per point",
   minRedeemPoints: "Minimum points to redeem",
-  tierWindowDays: "Tier window (days)",
   pointsExpiryMonths: "Points expiry (months)",
 };
 
@@ -80,7 +79,6 @@ export async function saveLoyaltyConfig(
       // debiting points, and division by it drives the clamp in lib/loyalty.ts.
       pencePerPointRedeemed: integerField(form, "pencePerPointRedeemed", 1),
       minRedeemPoints: integerField(form, "minRedeemPoints", 0),
-      tierWindowDays: integerField(form, "tierWindowDays", 1),
       pointsExpiryMonths: optionalIntegerField(form, "pointsExpiryMonths", 1),
       tiers: parseTiers(form),
     };

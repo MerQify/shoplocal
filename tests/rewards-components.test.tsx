@@ -102,7 +102,8 @@ describe("WaysToEarnAccordion", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
-    expect(screen.getByText("Loyalty tier boosts")).toBeTruthy();
+    // #1908 — renamed from "Loyalty tier boosts": tiers now run in festive bonus periods.
+    expect(screen.getByText("Festive bonus")).toBeTruthy();
 
     cleanup();
     render(
@@ -115,7 +116,7 @@ describe("WaysToEarnAccordion", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
-    expect(screen.queryByText("Loyalty tier boosts")).toBeNull();
+    expect(screen.queryByText("Festive bonus")).toBeNull();
   });
 });
 
@@ -350,7 +351,7 @@ describe("RewardsPanel", () => {
           pointsPerPoundEarned: 1,
           pencePerPointRedeemed: 1,
           minRedeemPoints: 100,
-          tier: null,
+          rates: null,
           // #1077 R16 — above 1x, so this fixture proves the panel forwards it to the accordion.
           maxMultiplier: 1.25,
           referralCode: "REF-ABC12345",
@@ -398,7 +399,7 @@ describe("RewardsLauncher", () => {
           pointsPerPoundEarned: 1,
           pencePerPointRedeemed: 1,
           minRedeemPoints: 100,
-          tier: null,
+          rates: null,
           maxMultiplier: 1,
           referralCode: "REF-DEMO1234",
           referralsCompleted: 3,

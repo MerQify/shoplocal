@@ -199,6 +199,9 @@ model Vendor {
   payments                  Payment[]
   orderEvents               OrderStatusEvent[]
   loyaltyTiers              VendorLoyaltyTier[]
+  // #1908 — festive bonus periods and the worked-examples amounts on /staff/loyalty.
+  loyaltyBonusPeriods       LoyaltyBonusPeriod[]
+  loyaltyExampleAmounts     LoyaltyExampleAmount[]
   loyaltyAccounts           LoyaltyAccount[]
   loyaltyEntries            LoyaltyLedgerEntry[]
   marketingConsents         MarketingConsentEvent[]
@@ -811,6 +814,34 @@ model VendorLoyaltyTier {
 
   @@unique([vendorId, key])
   @@index([vendorId, thresholdPence])
+}
+
+// #1908 — a festive bonus period: orders PLACED on a UK calendar day from `startDate` to `endDate`
+// (both inclusive) earn their order's tier multiplier; every other order earns the standard rate.
+// Both dates are calendar days stored as the UTC midnight of the day (lib/local-datetime.ts), like
+// Inventory.expectedRestockDate. Set by a store admin at /staff/loyalty.
+model LoyaltyBonusPeriod {
+  id        String   @id @default(uuid())
+  vendorId  String
+  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  createdAt DateTime @default(now())
+
+  @@index([vendorId, startDate])
+}
+
+// #1908 — one order amount in the shopper-facing "examples of how it works" table. A store with
+// none shows DEFAULT_EXAMPLE_AMOUNTS_PENCE (lib/loyalty.ts).
+model LoyaltyExampleAmount {
+  id          String @id @default(uuid())
+  vendorId    String
+  vendor      Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  amountPence Int
+  sortOrder   Int    @default(0)
+
+  @@unique([vendorId, amountPence])
 }
 
 model VendorDeliveryArea {

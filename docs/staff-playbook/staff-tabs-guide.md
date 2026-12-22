@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.38.0"
+version: "2.38.1"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -518,7 +518,8 @@ Then in a browser:
 The panel opens by itself once per browser session, on the home page, the only page that shows it
 (#1906). Every other page, including the Shop page with its own Ending Soon row, shows no tab.
 
-**Checking it still works (post-ship sanity check, `#1906`).** Last run: not yet run on staging. With
+**Checking it still works (post-ship sanity check, `#1906`).** Last run: 2026-12-22 on staging after PR
+#1907 (`e23b110`): health on all three hosts and the AFC Shop row checked; steps 1-3 not yet run. With
 at least one live Ending Soon deal, in a new private window:
 1. Open the home page and answer the cookie banner → the **Ending Soon** panel slides out by itself,
    with its tab on the right edge.

@@ -6,6 +6,7 @@ import {
   computePointsEarned,
   eligibleSpendPence,
   isLapsed,
+  orderMultiplierBps,
   resolveTier,
   visibleBalance,
   type LoyaltyTier,
@@ -265,18 +266,21 @@ export async function earnPoints(
     discountPence: number;
     config: LoyaltyConfig;
     tiers: LoyaltyTier[];
-    windowSpendPence: number;
+    /** #1908 — whether the order was placed on a festive bonus day; only then do tiers apply. */
+    bonusDay: boolean;
     now?: Date;
   },
 ): Promise<number> {
-  const { userId, orderId, subtotalPence, discountPence, config, tiers, windowSpendPence } = input;
+  const { userId, orderId, subtotalPence, discountPence, config, tiers, bonusDay } = input;
   const now = input.now ?? new Date();
 
   if (!userId || !config.loyaltyEnabled) return 0;
 
   const spend = eligibleSpendPence({ subtotalPence, discountPence });
-  const tier = resolveTier(tiers, windowSpendPence);
-  const multiplierBps = tier?.multiplierBps ?? DEFAULT_MULTIPLIER_BPS;
+  // #1908 — the tier is this ORDER's (its own eligible spend), and only on a bonus day; the
+  // ledger records the tier that actually applied, so an off-season earn carries none.
+  const tier = bonusDay ? resolveTier(tiers, spend) : null;
+  const multiplierBps = orderMultiplierBps(tiers, spend, bonusDay);
   const points = computePointsEarned(spend, config.pointsPerPoundEarned, multiplierBps);
   if (points <= 0) return 0;
 
@@ -563,7 +567,8 @@ export interface LoyaltySettingsInput {
   pointsPerPoundEarned: number;
   pencePerPointRedeemed: number;
   minRedeemPoints: number;
-  tierWindowDays: number;
+  // #1908 — no `tierWindowDays`: the rolling window no longer decides a tier, so the form stopped
+  // sending it and the stored value is left as it is.
   pointsExpiryMonths: number | null;
   /** Edits to EXISTING tiers only, addressed by key. */
   tiers: { key: string; thresholdPence: number; multiplierBps: number }[];

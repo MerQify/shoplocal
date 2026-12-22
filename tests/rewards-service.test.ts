@@ -15,6 +15,11 @@ const loyalty = {
 const getReferralStats = vi.fn();
 
 vi.mock("@/lib/loyalty-service", () => ({ getLoyaltyRepository: () => loyalty }));
+// #1908 — the rates card reads the store's bonus periods and example amounts.
+vi.mock("@/lib/loyalty-bonus-service", () => ({
+  listBonusPeriods: vi.fn(async () => []),
+  listExampleAmounts: vi.fn(async () => []),
+}));
 // #1902 — a signed-out visitor on a loyalty-on store reads the store's referral offer (no code).
 vi.mock("@/lib/tenant", () => ({ getCurrentVendorId: vi.fn(async () => "v-1") }));
 vi.mock("@/lib/referral-offer-service", async () => {
@@ -79,7 +84,8 @@ describe("getRewardsDataForUser on a loyalty-off vendor (#1101)", () => {
       authenticated: true,
       loyaltyEnabled: false,
       balancePoints: 0,
-      tier: null,
+      // #1908 — `tier` (the rolling-window tier) is gone; with loyalty off there are no rates.
+      rates: null,
       expiryDate: null,
       maxMultiplier: 1,
       referralCode: "",
