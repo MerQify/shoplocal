@@ -35,6 +35,7 @@ UI change. Verify it in a browser on `npm run preview` (bundles read the databas
 4. Tap the bundle name.
    *Expected:* the same drawer opens. "View full details" opens the bundle page.
 5. Remove the test basket lines afterwards.
+   *Expected:* the basket is back to its count before step 2.
 
 ## Results
 
