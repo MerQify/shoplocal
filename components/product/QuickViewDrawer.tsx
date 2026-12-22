@@ -20,6 +20,7 @@ import type { ReviewSummary, ReviewInput } from "@/lib/repositories/reviews";
 import { Icon } from "@/components/icons/Icon";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 import { BundleQuickViewContent } from "@/components/bundle/BundleQuickViewContent";
+import { DealQuickViewContent } from "@/components/promotions/DealQuickViewContent";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -40,6 +41,7 @@ export function QuickViewDrawer() {
     initialCdnBaseUrl,
     closeQuickView,
     activeBundle,
+    activeDeal,
     getCached,
     setCached,
     getInFlight,
@@ -335,10 +337,13 @@ export function QuickViewDrawer() {
             </button>
           </div>
 
-          {/* Drawer Body. #1897 — a bundle brings everything it needs, so bundle mode has no
-              loading or error state and no fetch (the effect above runs only for a product slug). */}
+          {/* Drawer Body. #1897 / #1904 — a bundle or a deal brings everything it needs, so those
+              modes have no loading or error state and no fetch (the effect above runs only for a
+              product slug). Deal, then bundle, then product. */}
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5 sm:p-6">
-            {activeBundle ? (
+            {activeDeal ? (
+              <DealQuickViewContent deal={activeDeal} />
+            ) : activeBundle ? (
               <BundleQuickViewContent bundle={activeBundle} />
             ) : (
               <>

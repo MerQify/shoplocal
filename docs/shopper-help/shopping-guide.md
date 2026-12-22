@@ -4,7 +4,7 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.18.0"
+version: "1.19.0"
 updated: 2026-12-22
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
@@ -25,7 +25,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
   - **Other offers** are in the homepage carousel; one marked **New** started in the last three days. Its last card, **More Deals**, takes you to **All deals**.
 - **Categories:** Use the menu to browse by category (e.g., Fresh Produce, Meat).
 - **Product Details:** Click on any product to see more information, including whether it is Organic, Fresh, or Halal. You can also read reviews left by other customers.
-- **Quick View:** Clicking a product's name, its **Quick View** button (on a computer, point at the picture) or the eye button in the picture's corner (on a phone) opens its details in a panel at the side, without leaving the page. **Value Bundles open in Quick View the same way:** the panel shows what is in the bundle, its price, any saving and the button to add it all to your basket, with **View full details** for the bundle's own page. To open a product's or a bundle's own page in a new tab instead, middle-click its name. Press Esc or **×** to close the panel.
+- **Quick View:** Clicking a product's name, its **Quick View** button (on a computer, point at the picture) or the eye button in the picture's corner (on a phone) opens its details in a panel at the side, without leaving the page. **Value Bundles open in Quick View the same way:** the panel shows what is in the bundle, its price, any saving and the button to add it all to your basket, with **View full details** for the bundle's own page. **Deals open in Quick View the same way too**, on the Shop page and in the **Ending Soon** panel (tap the eye button or the deal's title): the panel shows the deal's full description, when it ends, how much more to add if it needs a minimum spend, what it excludes, and its button. To open a product's, a bundle's or a deal's own page in a new tab instead, middle-click its name. Press Esc or **×** to close the panel.
 - **Search:** Use the search bar to find specific items quickly.
 
 ## Cart & Checkout

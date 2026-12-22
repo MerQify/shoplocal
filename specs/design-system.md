@@ -4,7 +4,7 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.31.0"
+version: "1.32.0"
 updated: 2026-12-22
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
@@ -745,6 +745,34 @@ container; stretching a sign-in form to 672px would be a visible downgrade sold 
 
 **Chrome that is still not on this scale:** `StorefrontFooter.tsx` is `max-w-6xl` while every other
 chrome element is `max-w-7xl`. Left alone by `#1180` deliberately — it is chrome, not a page.
+
+## Shopper detail cards: one shell, one Quick View (#1904, 2026-12-22)
+
+**Every shopper card that stands for something with more detail renders as the product card does.**
+Product cards, bundle cards and deal cards all use:
+- **the same shell:** `Card variant="product"` (`.skew-card`) inside a `.skew-card-wrap` wrapper;
+- **the same picture box:** a 4:3 `aspect-4/3` box, always present;
+- **the same three Quick View triggers:**
+  - a hover "Quick View" button, `hidden sm:flex`;
+  - a 44px (`size-tap`) eye button, `sm:hidden`;
+  - a plain click on the title, which stays a real link, so modified and middle clicks follow it.
+
+  They open the one `QuickViewDrawer`, in product, bundle or deal mode. Bundles and deals take
+  their triggers from `components/product/QuickViewCardTriggers.tsx`.
+
+The rules differ by card only where the content does:
+- **Product photos fill the box** (`object-cover`). **Deal pictures are fitted** (`object-contain`),
+  because they often carry text that cropping would cut (owner decision).
+- **A card shows only the essentials:** title and summary at two lines each, the end date or price,
+  and the main button. The full text, conditions and terms live in Quick View.
+- **One button style per action.** A deal's button is `DEAL_BUTTON_CLASSES` (`lib/deal-button.ts`),
+  the product card's add control, with the promotion's own wording, on the card, in Quick View and
+  in the Ending Soon panel.
+- **Lists of deals use the product grids:** All deals renders through `ProductGrid` with the store's
+  density, and the Ending Soon row uses the bundle row's item width.
+
+Not detail cards, and so outside this rule: home carousel slides (including More Deals), department
+tiles, customer reviews and staff panel cards.
 
 ## Product grids (#962, 2026-10-02)
 

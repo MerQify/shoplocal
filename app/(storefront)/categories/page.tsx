@@ -13,6 +13,7 @@ import { getBundlesForStorefront } from "@/lib/bundles-service";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { EndingSoonRow } from "@/components/promotions/EndingSoonRow";
 import { AllDealsSection } from "@/components/promotions/AllDealsSection";
+import { DEFAULT_PRODUCT_GRID_DENSITY } from "@/lib/product-grid-density";
 import { getAllDealsForVisitor, type VisitorDeals } from "@/lib/promotion-widget-service";
 import { getStorefrontSession } from "@/lib/storefront-session";
 
@@ -89,7 +90,10 @@ export default async function CategoriesPage() {
           then every other deal this visitor can use. The home carousel's "More Deals" card links to
           #all-deals. */}
       <EndingSoonRow deals={deals.endingSoon} />
-      <AllDealsSection deals={deals.more} />
+      <AllDealsSection
+        deals={deals.more}
+        density={profile?.productGridDensity ?? DEFAULT_PRODUCT_GRID_DENSITY}
+      />
 
       {/* P8.5c (#347): after the departments, before the product rows — the
           shop page's merchandising slot. The landing page stays as P8.5f left

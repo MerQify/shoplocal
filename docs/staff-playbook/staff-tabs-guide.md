@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.36.1"
+version: "2.37.0"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -480,6 +480,37 @@ promotion:
   that badge, inside the same limit.
 - Nothing is lost: a deal beyond the Ending Soon limit, or beyond the carousel's 12, still appears
   in **All deals** on the Shop page.
+
+**What a deal card shows (#1904):** deal cards on the Shop page look and work like product and
+bundle cards:
+- **Picture:** the same picture box, with your promotion picture fitted inside it, never cropped, so
+  text on it stays readable. A deal without a picture shows an offer icon in the same box.
+- **Text:** the badges, the headline and summary (two lines each), and the end date if it has one.
+- **Button:** at the bottom, with your promotion's own wording, in the same style everywhere.
+
+Everything else is in **Quick View**: the full summary, "Add £X more" and "Excludes items already
+on offer and bundles." Shoppers open it like a product's Quick View: the **Quick View** button over
+the picture on a computer, the eye button on a phone, or a click on the headline. The deal shown in
+the **Ending Soon** panel opens in Quick View too, from its eye button or its headline. Keep the
+headline and the first line of the summary meaningful on their own, because that is all the card
+shows.
+
+**Checking it still works (post-ship sanity check, `#1904`).** Last run: not yet run on staging.
+Quick checks (no browser) first, on a store with live website deals:
+1. `curl -s https://<store-host>/categories | grep -c 'data-deal-card'` → at least `1`.
+2. `curl -s https://<store-host>/categories | grep -o 'aria-label="Quick view [^"]*"' | head` →
+   lines for deals as well as products (a deal's headline after "Quick view").
+3. `curl -s https://<store-host>/categories | grep -o 'data-product-grid="" data-density="[A-Z]*"'`
+   → the All deals grid uses the store's density, like product listings.
+
+Then in a browser:
+4. On a computer, on `/categories`, compare **All deals** with a product row → same card shape,
+   picture box and button position; no picture cut off.
+5. Point at a deal's picture and press **Quick View** → the same side panel as a product's opens,
+   with the deal's full description, end date (if any), terms and its button.
+6. On a phone, tap a deal's eye button, then its title → the same panel opens both times.
+7. Open the **Ending Soon** tab and tap the deal's eye button → its Quick View opens; press **×** and
+   the Ending Soon panel is still open.
 
 The panel opens by itself once per browser session, on the first home, department or search page a
 shopper visits. It never opens by itself on a product or bundle page (so it never covers the Add to

@@ -59,18 +59,26 @@ describe("EndingSoonRow (R14)", () => {
     expect([...cards].map((c) => c.querySelector("h3")?.textContent)).toEqual(["Deal a", "Deal b"]);
     expect(cards[0].querySelector('[data-urgency="last-chance"]')).not.toBeNull();
     expect(cards[0].textContent).toContain("Ends Tue 22 Dec, 11:59 pm");
-    expect(within(cards[0]).getByRole("link").getAttribute("href")).toBe("/products/a");
+    // #1904 — the title and the button both link to the deal (the title also opens Quick View).
+    for (const link of within(cards[0] as HTMLElement).getAllByRole("link")) {
+      expect(link.getAttribute("href")).toBe("/products/a");
+    }
   });
 });
 
 describe("AllDealsSection (R25)", () => {
   it("renders nothing with no deals", () => {
-    const { container } = render(<AllDealsSection deals={[]} />);
+    const { container } = render(<AllDealsSection deals={[]} density="STANDARD" />);
     expect(container.innerHTML).toBe("");
   });
 
   it("is the #all-deals target, badges only Ending Soon deals, and keeps the order", () => {
-    render(<AllDealsSection deals={[deal("late", "dont-miss"), deal("carousel", null)]} />);
+    render(
+      <AllDealsSection
+        deals={[deal("late", "dont-miss"), deal("carousel", null)]}
+        density="STANDARD"
+      />,
+    );
     const section = document.getElementById("all-deals")!;
     expect(section.hasAttribute("data-all-deals")).toBe(true);
     expect(section.className).toContain("scroll-mt-24");

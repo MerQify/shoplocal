@@ -14,12 +14,14 @@ export function EndingSoonRow({ deals }: { deals: WidgetPromotion[] }) {
       className="space-y-4 rounded-2xl border border-black/10 bg-white p-5 shadow-sm"
     >
       <h2 className="text-xl font-bold text-primary">Ending Soon</h2>
+      {/* #1904 R5 — the bundle row's item width, so a deal card is the same size as a bundle card. */}
       <HorizontalScroller
         itemLabel="ending soon deals"
-        itemWidthClassName="[&>*]:w-64 [&>*]:shrink-0 sm:[&>*]:w-72"
+        as="ul"
+        itemWidthClassName="[&>*]:w-40 [&>*]:shrink-0 sm:[&>*]:w-44 lg:[&>*]:w-52"
       >
         {deals.map((deal) => (
-          <DealCard key={deal.id} deal={deal} />
+          <DealCard key={deal.id} deal={deal} as="li" />
         ))}
       </HorizontalScroller>
     </section>
