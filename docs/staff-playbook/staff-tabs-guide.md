@@ -495,6 +495,23 @@ the **Ending Soon** panel opens in Quick View too, from its eye button or its he
 headline and the first line of the summary meaningful on their own, because that is all the card
 shows.
 
+**Checking it still works (post-ship sanity check, `#1904`).** Last run: not yet run on staging.
+Quick checks (no browser) first, on a store with live website deals:
+1. `curl -s https://<store-host>/categories | grep -c 'data-deal-card'` → at least `1`.
+2. `curl -s https://<store-host>/categories | grep -o 'aria-label="Quick view [^"]*"' | head` →
+   lines for deals as well as products (a deal's headline after "Quick view").
+3. `curl -s https://<store-host>/categories | grep -o 'data-product-grid="" data-density="[A-Z]*"'`
+   → the All deals grid uses the store's density, like product listings.
+
+Then in a browser:
+4. On a computer, on `/categories`, compare **All deals** with a product row → same card shape,
+   picture box and button position; no picture cut off.
+5. Point at a deal's picture and press **Quick View** → the same side panel as a product's opens,
+   with the deal's full description, end date (if any), terms and its button.
+6. On a phone, tap a deal's eye button, then its title → the same panel opens both times.
+7. Open the **Ending Soon** tab and tap the deal's eye button → its Quick View opens; press **×** and
+   the Ending Soon panel is still open.
+
 The panel opens by itself once per browser session, on the first home, department or search page a
 shopper visits. It never opens by itself on a product or bundle page (so it never covers the Add to
 cart button), or on the Shop page itself, whose own Ending Soon row shows the same deals. A shopper
