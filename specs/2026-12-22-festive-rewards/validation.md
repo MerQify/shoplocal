@@ -35,7 +35,7 @@ Risk-based: this changes how many points every paid order earns, and it adds two
    *Expected:* a **Festive bonus periods** section, an **Example order amounts** field, and no
    Tier window field.
 2. Add "Christmas" from today to 6 Jan.
-   *Expected:* it is listed, and the Rewards panel says "Christmas bonus on until Tue 6 Jan."
+   *Expected:* it is listed, and the Rewards panel says "Christmas bonus on until Wed 6 Jan."
 3. As the customer, pay a £50-60 goods order with the test card.
    *Expected:* the points earned equal the Silver row for that amount (e.g. £50 → 62).
 4. Remove the period, then pay another £50 order.

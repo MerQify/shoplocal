@@ -5,6 +5,8 @@ import Link from "next/link";
 import { WaysToEarnAccordion } from "@/components/rewards/WaysToEarnAccordion";
 import { WaysToRedeemAccordion } from "@/components/rewards/WaysToRedeemAccordion";
 import { ReferralCard } from "@/components/rewards/ReferralCard";
+import { LoyaltyRatesCard } from "@/components/rewards/LoyaltyRatesCard";
+import type { LoyaltyRatesData } from "@/lib/loyalty";
 import { DEFAULT_REFERRAL_OFFER } from "@/lib/referrals";
 import { Icon } from "@/components/icons/Icon";
 
@@ -16,7 +18,6 @@ export interface RewardsData {
   pointsPerPoundEarned: number;
   pencePerPointRedeemed: number;
   minRedeemPoints: number;
-  tier: { name: string; multiplierBps: number } | null;
   /**
    * #1077 — the HIGHEST multiplier any of this vendor's tiers offers, as a plain factor (1 = no
    * tiers, or none above 1x). `tier` above is the shopper's CURRENT tier and cannot answer "what
@@ -27,6 +28,8 @@ export interface RewardsData {
    * failed. A required field makes a future `RewardsData` producer declare one.
    */
   maxMultiplier: number;
+  /** #1908 — how this store's rewards work (rates, festive bonus, examples); null with loyalty off. */
+  rates: LoyaltyRatesData | null;
   referralCode: string;
   referralsCompleted: number;
   referralUrl: string;
@@ -68,7 +71,7 @@ export function RewardsPanel({
   const pointsPerPoundEarned = data?.pointsPerPoundEarned ?? 1;
   const pencePerPointRedeemed = data?.pencePerPointRedeemed ?? 1;
   const minRedeemPoints = data?.minRedeemPoints ?? 100;
-  const tier = data?.tier ?? null;
+  const rates = data?.rates ?? null;
   const maxMultiplier = data?.maxMultiplier ?? 1;
   const referralCode = data?.referralCode ?? "";
   const referralsCompleted = data?.referralsCompleted ?? 0;
@@ -131,13 +134,7 @@ export function RewardsPanel({
             </div>
           )}
 
-          {tier && (
-            <div className="mt-2 text-xs font-medium text-white/90">
-              Tier: <strong>{tier.name}</strong> (
-              {((tier.multiplierBps ?? 10000) / 10000).toFixed(2)}× points)
-            </div>
-          )}
-
+          {/* #1908 — no personal "Tier" line: tiers are per order now, shown in the rates card. */}
           {!authenticated && (
             <div className="mt-3 flex items-center gap-2">
               <Link
@@ -159,6 +156,11 @@ export function RewardsPanel({
 
       {/* Main Panel Content matching store surface aesthetics */}
       <div className="p-4 space-y-3 bg-surface-muted/50">
+        {/* #1908 — the store's rates, festive bonus status and worked examples. */}
+        {rates && (
+          <LoyaltyRatesCard rates={rates} storeName={vendorName} authenticated={authenticated} />
+        )}
+
         {/* Accordions */}
         <div className="space-y-2">
           {/* #1077 — `maxMultiplier` was never passed here, so the accordion's tier-boost line

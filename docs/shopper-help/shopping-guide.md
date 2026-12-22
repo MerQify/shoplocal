@@ -4,7 +4,7 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.20.0"
+version: "1.21.0"
 updated: 2026-12-22
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
@@ -39,6 +39,8 @@ Welcome! This guide explains how to find what you need, place orders, and make t
 - **Referral links:** If you arrived through a friend's referral link, its code is already filled in at checkout and the total you see includes its discount. If the code can't be used for this order (for example, you need to sign in first, or the order is below its minimum), the reason is shown under the code field. Your own referral code is for sharing with friends: it can't be used on your own orders. Referral discounts apply to full-price items only. Sale items, multi-buys and bundles are excluded, as are items in other promotions, and only full-price items count towards the minimum order.
 - **Reordering:** When you reorder a past order, or cancel a payment and your items go back into your cart, anything we couldn't add in full is listed at the top of your cart: items no longer available, and items where we had fewer in stock than before.
 - **Paying:** Your browser can fill in the name, phone, email and address you have saved on your device. On a phone, the order total shows just above **Continue to payment**. You then pay on a secure payment page, which shows the exact amount you will be charged, after every discount that applied to your order.
+
+- **Reward points:** If the shop runs a rewards scheme, sign in and every order earns points on what you pay for goods (after discounts, not counting delivery). The **Rewards** panel and **Account → Loyalty & Rewards** show this shop's rates, what points are worth and a table of examples. During the shop's **festive bonus periods**, bigger single orders earn a higher rate (for example a Silver or Gold rate above a set order value); at other times every order earns the standard rate. The panel says when a bonus period is on, and when the next one starts. Points are whole numbers, rounded down.
 
 ## Managing Your Orders
 - **Order Status:** After placing an order, its status will update from *Pending Payment* to *Confirmed*. A delivery order then moves to *Out for Delivery*, and finally *Delivered*. A collection order moves to *Ready for Collection*, then *Collected*.

@@ -67,11 +67,11 @@ staff field is removed.
 
 A shared `LoyaltyRatesCard` replaces the personal tier line and the next-tier progress. It shows:
 
-- the header: "Sign in and earn reward points every time you shop at <store name>." (signed out),
-  or "Earn reward points every time you shop at <store name>." (signed in);
+- the header: `Sign in and earn reward points every time you shop at <store name>.` (signed out),
+  or `Earn reward points every time you shop at <store name>.` (signed in);
 - **Standard** and each tier as a coloured badge with its order threshold and rate;
 - "100 points = £X off your next shop!", from the point value;
-- the bonus status: "<Name> bonus on until <last day>." while a period runs; otherwise "Silver and
+- the bonus status: `<Name> bonus on until <last day>.` while a period runs; otherwise "Silver and
   Gold rates apply during festive bonus periods." with the next period's dates when one is set;
 - the **worked examples** table, built from the example amounts, the store's rates and its point
   value. The tiers in the table are as they are **during** a bonus period.

@@ -89,11 +89,10 @@ export function WaysToEarnAccordion({
               />
               <div>
                 <p className={`font-semibold ${isDark ? "text-white" : "text-primary"}`}>
-                  Loyalty tier boosts
+                  Festive bonus
                 </p>
-                <p>
-                  Unlock higher tiers to earn up to {maxMultiplier}× points multipliers on orders.
-                </p>
+                {/* #1908 — tiers are per order and only during festive bonus periods. */}
+                <p>Festive bonus: up to {maxMultiplier}× points on bigger orders.</p>
               </div>
             </div>
           )}

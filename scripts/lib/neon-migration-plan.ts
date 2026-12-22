@@ -45,6 +45,9 @@ export const MODEL_PLAN: Record<string, { class: Classification; reason: string 
   VendorExpressSchedule: { class: "copy", reason: "store settings" },
   VendorPaymentBadge: { class: "copy", reason: "store settings" },
   VendorLoyaltyTier: { class: "copy", reason: "store settings" },
+  // #1908 — festive bonus periods and the worked-examples amounts are store settings too.
+  LoyaltyBonusPeriod: { class: "copy", reason: "store settings" },
+  LoyaltyExampleAmount: { class: "copy", reason: "store settings" },
   VendorReviewLink: { class: "copy", reason: "store settings" },
   VendorFaq: { class: "copy", reason: "store settings" },
   VendorTheme: { class: "copy", reason: "store settings" },

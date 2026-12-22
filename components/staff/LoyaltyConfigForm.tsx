@@ -163,20 +163,13 @@ export function LoyaltyConfigForm({
 
         <section className="space-y-4 rounded-2xl border border-black/10 bg-white p-5">
           <h2 className="text-xs font-bold uppercase tracking-wide text-primary">Tiers</h2>
-          <div>
-            <label className={labelClass} htmlFor="tierWindowDays">
-              Tier qualifying window (days)
-            </label>
-            <input
-              id="tierWindowDays"
-              name="tierWindowDays"
-              type="number"
-              min={1}
-              step={1}
-              defaultValue={config.tierWindowDays}
-              className={`${inputClass} max-w-[10rem]`}
-            />
-          </div>
+          {/* #1908 — tiers are per ORDER, and apply only during a festive bonus period. The old
+              "Tier qualifying window (days)" field is gone: no rolling spend decides the rate. */}
+          <p className="text-xs text-primary-muted">
+            A tier&apos;s rate applies to a single order whose goods (after discounts, excluding
+            delivery) reach its threshold, and only for orders placed during a festive bonus period
+            below. At other times every order earns the base rate.
+          </p>
 
           {tiers.length === 0 ? (
             <p className="text-xs text-primary-muted">

@@ -105,7 +105,7 @@ R7. `components/rewards/LoyaltyRatesCard.tsx` renders, from props only:
 3. **Point value:** "<100> points = <£X> off your next shop!", where £X is
    `100 × pencePerPointRedeemed`.
 4. **Bonus status:**
-   - while today is a bonus day: "<name> bonus on until <last day, e.g. Tue 6 Jan>.";
+   - while today is a bonus day: "<name> bonus on until <last day, e.g. Wed 6 Jan>.";
    - otherwise: "Silver and Gold rates apply during festive bonus periods.", using the store's tier
      names, followed by "Next: <name>, <first day> – <last day>." when a later period exists.
 5. **Worked examples:** a `<table>` with a caption and columns Order value / Reward rate / Points

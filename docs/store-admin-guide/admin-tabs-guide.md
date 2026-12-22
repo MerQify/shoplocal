@@ -4,7 +4,7 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.33.1"
+version: "2.34.0"
 updated: 2026-12-22
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
@@ -131,15 +131,35 @@ customers.
 **Who can access:** Store admins only
 
 **What you can do:** Switch your loyalty scheme on or off, set the earn rate, set the redemption
-value, define tiers with spend thresholds and point multipliers, and set your **Referral offer**.
+value, define tiers with order thresholds and point multipliers, set **Festive bonus periods** and
+the **Example order amounts** shoppers see, and set your **Referral offer**.
 
 **Typical workflow:** You set this up once and revisit it rarely. Decide how many points a pound
 earns, what a point is worth when spent, then add tiers such as Silver and Gold with the spend needed
 to reach each and the multiplier it grants.
 
 **Important fields and filters:** The earn rate and redemption value are the two figures that decide
-what the scheme costs you. Tier thresholds are measured on customer spend; the multiplier applies to
-points earned once a customer is in that tier.
+what the scheme costs you.
+
+**Tiers are per order, and only in festive bonus periods (#1908).** A tier's threshold is measured on
+**one order**: its goods after discounts, not counting delivery. For example, Silver at £50 means an
+order with £50 or more of goods earns the Silver multiplier. That only happens for orders **placed
+during a festive bonus period**. On every other day, every order earns the base rate (the
+**Earn** field), whatever its size. There is no longer a "qualifying window": a customer does not
+build up to a tier over several orders. Points are whole numbers, rounded down, so a £50 Silver
+order at 1.25× earns 62 points.
+
+- **Festive bonus periods:** add one with a name (for example "Christmas" or "Eid"), a first day and
+  a last day. Both days count, in UK time. Add as many as you like; **Remove** takes one away. With no
+  period set, tier rates are off. A period that has ended can stay listed or be removed.
+- **Example order amounts:** the order values in the shoppers' "Examples of how it works" table, as
+  a comma-separated list of pounds (1 to 10 amounts, £1 to £1,000). The table works out each row's
+  rate, points and value from your own settings, as they would be during a bonus period.
+
+Shoppers see your rates, whether a bonus period is on (and the next one), and the examples in the
+**Rewards** panel and on **Loyalty & Rewards** in their account. The wording uses your store's name
+from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
+tiers, update it in **Promotions**.
 
 **Switching loyalty off hides it from shoppers.** With loyalty off, every Rewards link, setting
 and help entry disappears from your storefront: the Rewards button, the footer's Rewards link, the

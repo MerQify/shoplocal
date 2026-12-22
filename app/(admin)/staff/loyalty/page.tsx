@@ -4,6 +4,9 @@ import { requireVendorRole } from "@/lib/auth-rbac";
 import { getLoyaltyRepository } from "@/lib/loyalty-service";
 import { LoyaltyConfigForm } from "@/components/staff/LoyaltyConfigForm";
 import { ReferralOfferForm } from "@/components/staff/ReferralOfferForm";
+import { LoyaltyBonusForm } from "@/components/staff/LoyaltyBonusForm";
+import { listBonusPeriods, listExampleAmounts } from "@/lib/loyalty-bonus-service";
+import { DEFAULT_EXAMPLE_AMOUNTS_PENCE } from "@/lib/loyalty";
 import { getReferralOffer } from "@/lib/referral-offer-service";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
@@ -35,10 +38,12 @@ export default async function StaffLoyaltyPage() {
   }
 
   const loyalty = getLoyaltyRepository();
-  const [config, tiers, referralOffer] = await Promise.all([
+  const [config, tiers, referralOffer, periods, exampleAmounts] = await Promise.all([
     loyalty.config(),
     loyalty.tiers(),
     getReferralOffer(auth.vendorId),
+    listBonusPeriods(auth.vendorId),
+    listExampleAmounts(auth.vendorId),
   ]);
 
   return (
@@ -49,6 +54,13 @@ export default async function StaffLoyaltyPage() {
         points already earned keep the rate they were earned at.
       </p>
       <LoyaltyConfigForm config={config} tiers={tiers} />
+      {/* #1908 — festive bonus periods (when tier rates apply) and the worked-examples amounts. */}
+      <LoyaltyBonusForm
+        periods={periods}
+        exampleAmountsPence={
+          exampleAmounts.length > 0 ? exampleAmounts : [...DEFAULT_EXAMPLE_AMOUNTS_PENCE]
+        }
+      />
       {/* #1902 — the referral offer: its own form, so it reports how many codes it updated. */}
       <ReferralOfferForm offer={referralOffer} />
     </PageContainer>
