@@ -6,6 +6,17 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Change: rewards earn Silver/Gold per order, only in festive bonus periods (#1908).** Owner request,
+  22 Dec. A tier is chosen by the order's own eligible spend (goods after discounts, excluding
+  delivery) and applies only to orders placed on a UK calendar day inside a store-set festive bonus
+  period; otherwise every order earns the standard rate (whole points, rounded down). Store admins
+  add/remove bonus periods and set the worked-examples order amounts on `/staff/loyalty`; the rolling
+  "Tier qualifying window" field is removed. Shoppers see a rates card (rates, point value, bonus
+  status, worked examples — all from the store's settings, store name from its profile) in the
+  Rewards panel and `/account/loyalty`; the personal tier line and next-tier progress are gone.
+  Migration `20261222140000_festive_rewards` adds `LoyaltyBonusPeriod` and `LoyaltyExampleAmount`
+  (additive). Store-admin guide 2.34.0, shopper guide 1.21.0.
+
 - **Change: the Ending Soon tab and panel show on the home page only (#1906).** Owner decision,
   22 Dec. `isWidgetRoute` and `isAutoExpandRoute` are true for `/` only. Departments, search, product
   and bundle pages show no tab and make no `/api/promotions/widget` request. The Shop page keeps its
