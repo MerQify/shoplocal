@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.174.0"
+version: "1.175.0"
 updated: 2026-12-22
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -40,12 +40,13 @@ reconciliation. If overall project state did not materially change, leave this f
 ## Last Verified
 
 - **2026-12-22: one release in progress, to be promoted together (owner).** Production is on
-  `747368a` (PR #1870). `staging` (`734e5b9`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
+  `747368a` (PR #1870). `staging` (`e23b110`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
   `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`), `#1897` and `#1902`
   (migration `20261222120000_referral_offer_settings`).
 
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
-  on staging too (PR #1905, `734e5b9`), so the release is complete on staging. Both migrations are additive, and both are
+  on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
+  #1907, `e23b110`), so the release is complete on staging. Both migrations are additive, and both are
   applied on dev and both staging databases.
 
   A pre-production review on 22 Dec gave a **Go**:
@@ -57,10 +58,10 @@ reconciliation. If overall project state did not materially change, leave this f
   Still open before promotion:
   - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
     CHANGELOG and the index);
-  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`);
+  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`);
   - the owner's approval.
 
-  Post-ship docs for `#1904` are on the local branch `docs/1904-post-ship` (carry forward).
+  Post-ship docs for `#1906` are on the local branch `docs/1906-post-ship` (carry forward).
   Follow-ups: `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
