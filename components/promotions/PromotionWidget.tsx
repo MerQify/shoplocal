@@ -44,10 +44,10 @@ const HEADER_GAP_PX = 8;
  * - A vertical "Ending Soon" tab sits fixed in the middle of the right edge on every device; the
  *   panel slides out from the right with the tab attached to its left edge (owner decisions,
  *   20 Dec 2026). The tab is slimmer on phones, with a hit area of at least 44 px.
- * - Shown only on shop pages (`isWidgetRoute`); one instance, mounted in `StorefrontChrome`.
- * - Opens by itself once per browser session, only on home, department and search pages
- *   (`isAutoExpandRoute`; not `/categories` itself, whose own Ending Soon row shows the same deals), and only once the cookie banner has been answered. Opening by itself
- *   never moves focus.
+ * - Shown on the home page only (`isWidgetRoute`, #1906); one instance, mounted in
+ *   `StorefrontChrome`. The Shop page has its own Ending Soon row instead.
+ * - Opens by itself once per browser session on the home page (`isAutoExpandRoute`), and only once
+ *   the cookie banner has been answered. Opening by itself never moves focus.
  * - `z-30`: below the sticky header's `z-40` layer, which holds the cart drawer and the floating
  *   basket button, so both always cover it (`specs/design-system.md`, layer order).
  * - Non-modal: no focus trap, the page stays usable (`specs/design-system.md`, "Modal surfaces").
