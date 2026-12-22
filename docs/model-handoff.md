@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.172.0"
+version: "1.173.0"
 updated: 2026-12-22
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -42,7 +42,10 @@ reconciliation. If overall project state did not materially change, leave this f
 - **2026-12-22: one release in progress, to be promoted together (owner).** Production is on
   `747368a` (PR #1870). `staging` (`0e00fb7`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
   `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`), `#1897` and `#1902`
-  (migration `20261222120000_referral_offer_settings`). Both migrations are additive, and both are
+  (migration `20261222120000_referral_offer_settings`).
+
+  **The owner added `#1904` (consistent shopper cards, no migration) to this same release.** It is
+  on `feature/1904-consistent-cards`, and the promotion waits for it to be validated and merged. Both migrations are additive, and both are
   applied on dev and both staging databases.
 
   A pre-production review on 22 Dec gave a **Go**:

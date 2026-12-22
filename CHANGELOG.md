@@ -6,6 +6,23 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: consistent shopper cards: deals use the product card shell and Quick View (#1904).**
+  - **Card:** `DealCard` (Shop page Ending Soon row and All deals) is rebuilt on
+    `Card variant="product"`, with the product card's 4:3 picture box. Deal pictures are fitted,
+    never cropped. A deal with no picture shows a medallion.
+  - **Essentials only:** badges, a two-line title and summary, the end date, and the button.
+  - **Quick View:** the same three triggers as product and bundle cards, opening `QuickViewDrawer`
+    in a new deal mode (`openDealQuickView`, no fetch). It shows the full summary, "Add £X more" and
+    the terms note.
+  - **Ending Soon panel:** its deal opens Quick View from an eye button and its title. Escape in
+    Quick View leaves the panel open.
+  - **Button:** one deal button style (`DEAL_BUTTON_CLASSES`) with the promotion's own wording.
+  - **Layout:** All deals renders through `ProductGrid` with the store's density, and the Ending
+    Soon row uses the bundle row's item width.
+  - **Shared triggers:** bundles and deals share `QuickViewCardTriggers`.
+  - **Docs:** shopper guide 1.19.0, staff guide 2.37.0, design system 1.32.0 (new "Shopper detail
+    cards" rule).
+
 - **Feature: the referral offer is a per-store setting (#1902).**
   - **Setting:** store admins set the friend's discount (£1-£20), the friend's minimum order (up to
     £100, not below the discount) and the referrer's bonus (0-1,000 points; 0 = none) in a new
