@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Change: the Ending Soon tab and panel show on the home page only (#1906).** Owner decision,
+  22 Dec. `isWidgetRoute` and `isAutoExpandRoute` are true for `/` only. Departments, search, product
+  and bundle pages show no tab and make no `/api/promotions/widget` request. The Shop page keeps its
+  Ending Soon row and All deals. Shopper guide 1.20.0, staff guide 2.38.0, design system 1.33.0.
+
 - **Feature: consistent shopper cards: deals use the product card shell and Quick View (#1904).**
   - **Card:** `DealCard` (Shop page Ending Soon row and All deals) is rebuilt on
     `Card variant="product"`, with the product card's 4:3 picture box. Deal pictures are fitted,

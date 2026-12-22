@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.37.0"
+version: "2.38.0"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -423,9 +423,10 @@ for store admins and count against the daily AI allowance.
 **Where a promotion appears (#1872, #1896).** Each promotion goes to exactly one of two places. The
 shop decides automatically from the promotion's code and dates; there is no switch for it.
 
-- **Ending Soon.** A vertical **Ending Soon** tab sits in the middle of the right edge of the home,
-  department, search, product and bundle pages, and the panel slides out from it. The same deals
-  also show as an **Ending Soon** row on the Shop page (`/categories`), after the WhatsApp banner.
+- **Ending Soon.** A vertical **Ending Soon** tab sits in the middle of the right edge of the
+  **home page only** (#1906), and the panel slides out from it. The same deals also show as an
+  **Ending Soon** row on the Shop page (`/categories`), after the WhatsApp banner. Other pages
+  (departments, search, products, bundles) show neither the tab nor the panel.
   A promotion is an Ending Soon deal when **all** of these are true:
   - it has a discount code;
   - it has a start date and an end date;
@@ -495,7 +496,9 @@ the **Ending Soon** panel opens in Quick View too, from its eye button or its he
 headline and the first line of the summary meaningful on their own, because that is all the card
 shows.
 
-**Checking it still works (post-ship sanity check, `#1904`).** Last run: not yet run on staging.
+**Checking it still works (post-ship sanity check, `#1904`).** Last run: 2026-12-22 on staging after
+PR #1905 (`734e5b9`): steps 1-3 passed on AFC staging (8 deal cards; the ShopLocal hosts have no live
+deals); steps 4-7 not yet run.
 Quick checks (no browser) first, on a store with live website deals:
 1. `curl -s https://<store-host>/categories | grep -c 'data-deal-card'` → at least `1`.
 2. `curl -s https://<store-host>/categories | grep -o 'aria-label="Quick view [^"]*"' | head` →
@@ -509,12 +512,19 @@ Then in a browser:
 5. Point at a deal's picture and press **Quick View** → the same side panel as a product's opens,
    with the deal's full description, end date (if any), terms and its button.
 6. On a phone, tap a deal's eye button, then its title → the same panel opens both times.
-7. Open the **Ending Soon** tab and tap the deal's eye button → its Quick View opens; press **×** and
-   the Ending Soon panel is still open.
+7. On the home page, open the **Ending Soon** tab and tap the deal's eye button → its Quick View
+   opens; press **×** and the Ending Soon panel is still open.
 
-The panel opens by itself once per browser session, on the first home, department or search page a
-shopper visits. It never opens by itself on a product or bundle page (so it never covers the Add to
-cart button), or on the Shop page itself, whose own Ending Soon row shows the same deals. A shopper
+The panel opens by itself once per browser session, on the home page, the only page that shows it
+(#1906). Every other page, including the Shop page with its own Ending Soon row, shows no tab.
+
+**Checking it still works (post-ship sanity check, `#1906`).** Last run: not yet run on staging. With
+at least one live Ending Soon deal, in a new private window:
+1. Open the home page and answer the cookie banner → the **Ending Soon** panel slides out by itself,
+   with its tab on the right edge.
+2. Open the Shop page, a department, a search and a product page → no Ending Soon tab or panel.
+3. On the Shop page, scroll past the WhatsApp banner → the **Ending Soon** row (and **All deals**,
+   when there are other deals) is still there. A shopper
 can hide a deal for the rest of their session. It comes back if you change its headline,
 description, picture, badge, button text, link or the code's offer. Changing only its priority,
 dates or the active switch does not bring it back.
@@ -627,14 +637,13 @@ In a browser (a staff login, then a new private window as the shopper):
    **Ending Soon · Last Chance!**. In a new private window on the home page → the cookie banner
    shows and the panel does not. Answer the banner → the **Ending Soon** panel slides out by
    itself, and the deal shows a red **Last Chance!** badge and its end time. Close it and open a
-   product page → only the vertical **Ending Soon** tab shows, in the middle of the right edge
-   (`#1896`).
+   department, search or product page → no **Ending Soon** tab or panel (home page only, `#1906`).
 5. Open the basket, checkout, account and sign-in pages → no tab and no panel.
 6. With the panel open, open the basket drawer → the drawer covers the panel. On a phone, the
    basket button stays visible below the panel.
 7. As a guest, put an item in the basket and go to checkout → that promotion's code is filled in.
-8. Open the Shop page (`/categories`) in a new private window → the panel stays closed, and after
-   the WhatsApp banner come the **Ending Soon** row (the same deal) and then **All deals** (`#1896`).
+8. Open the Shop page (`/categories`) in a new private window → no tab or panel, and after the
+   WhatsApp banner come the **Ending Soon** row (the same deal) and then **All deals** (`#1896`).
 9. Set **Most Ending Soon deals shown** to 1 with two deals live → the panel and the row show the
    sooner one, and the other is first in **All deals** with its badge. Set it back to 10.
 10. On the home page, go to the last carousel slide → **More Deals**; **See all deals** opens the Shop

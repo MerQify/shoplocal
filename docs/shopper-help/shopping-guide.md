@@ -4,7 +4,7 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.19.0"
+version: "1.20.0"
 updated: 2026-12-22
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
@@ -17,7 +17,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
 
 ## Browsing & Finding Products
 - **Homepage:** Check the top banner and featured products carousel for the latest offers. To see the whole picture of an offer, select **Enlarge picture** (the button in its top corner); press Esc or **×** to close it.
-- **Ending Soon:** Deals ending in the next 14 days are in the **Ending Soon** panel. Open it with the upright **Ending Soon** tab in the middle of the right edge of the shop pages. It opens by itself once per browser session, on the home, department or search page.
+- **Ending Soon:** Deals ending in the next 14 days are in the **Ending Soon** panel. Open it with the upright **Ending Soon** tab in the middle of the right edge of the **home page**. It opens there by itself once per browser session.
   - **What's in it:** every deal there has a discount code and shows exactly when it ends, in UK time, soonest first. Its badge tells you how soon: **Last Chance!** (the last day), **Flash Deal!** (a short sale with 2-3 days left), **Hurry, Ends Soon!** (2-3 days left), **Ends Within a Week!** or **Don't Miss Out!** (up to 14 days left).
   - **Using it:** swipe sideways or use the arrows to move between deals. Choose **Close ending soon deals**, press Esc or tap the tab again to fold it away.
   - **Hide this deal** stops that deal showing until you close your browser. If a deal needs a minimum spend, the panel tells you how much more to add.

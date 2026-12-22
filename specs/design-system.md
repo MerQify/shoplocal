@@ -4,7 +4,7 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.32.0"
+version: "1.33.0"
 updated: 2026-12-22
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
@@ -649,9 +649,8 @@ Several controls float over the storefront. Their order is fixed, lowest first:
 So the consent choice, the basket and the basket message are never hidden by an offer. **A fixed
 surface meant to sit below the cart drawer must be below `z-40`, not below `z-50`**: the widget first
 shipped to validation at `z-40`, and being later in the DOM it painted over the open drawer and, on
-phones, over the basket button (#1872, 20 Dec 2026). The widget opens by itself only on home,
-department and search pages, never on a product or bundle page, so it never covers an
-add-to-basket control unasked. While the
+phones, over the basket button (#1872, 20 Dec 2026). Since #1906 the widget shows,
+and opens by itself, on the home page only, so it never covers an add-to-basket control. While the
 panel is open it sets `data-offers-open` on `<html>`, and `StorefrontChrome` hides `FloatingContact`
 (all widths) and `RewardsLauncher` (below 768 px, where the panel spans most of the width) through
 that attribute. The widget opens by itself only after the cookie banner has been answered, so the
