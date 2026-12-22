@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-22T12:37:21.944Z` · commit `0d27844b` · `446` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-22T13:12:51.141Z` · commit `51953872` · `447` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -429,6 +429,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Value Bundles: Quick View consistent with product cards (plan)](specs/2026-12-21-bundle-quick-view/plan.md) | spec | 1.0.0 | 2026-12-21 | approved | internal | #1897: bundle cards get the product cards' Quick View - desktop hover button, mobile eye icon, name click - opening the same drawer with the bundle's items, price, saving, add-to-basket and a link to the full bundle page. |
 | [Discount follow-ups before production: VAT split, auto-apply, stated terms (plan)](specs/2026-12-21-discount-followups/plan.md) | spec | 1.0.0 | 2026-12-21 | approved | internal | #1893, #1891, #1894: VAT apportions a code's discount over the lines it applied to; checkout auto-apply fills in only a code the preview accepts; recovery emails and staff code screens state that codes skip offers. |
 | [Ending Soon: deals in their last 14 days, with urgency badges, in the panel and on /categories (plan)](specs/2026-12-21-ending-soon/plan.md) | spec | 1.0.0 | 2026-12-21 | approved | internal | #1896: the Flash Deals panel becomes Ending Soon. Every deal that truly ends shows in its last 14 days, soonest first, with a Last Chance / Flash Deal / Hurry / Within a Week / Don't Miss Out badge, in the right-edge panel and in a new section on /categories. |
+| [Referral offer editable by store admins (plan)](specs/2026-12-22-referral-offer-settings/plan.md) | spec | 1.0.0 | 2026-12-22 | approved | internal | #1902: a store admin sets the referral discount, the friend's minimum order and the referrer's bonus points on /staff/loyalty; saving also updates every referral code the store's customers already hold. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
