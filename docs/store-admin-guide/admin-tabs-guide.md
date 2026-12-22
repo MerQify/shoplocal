@@ -4,7 +4,7 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.33.0"
+version: "2.33.1"
 updated: 2026-12-22
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
@@ -177,7 +177,8 @@ away. An order already placed keeps the discount it was charged. A bonus is paid
 when the friend's order is paid, not when the link was shared. Switching loyalty off still switches
 referrals off.
 
-**Checking it still works (post-ship sanity check, `#1902`).** Last run: not yet run on staging.
+**Checking it still works (post-ship sanity check, `#1902`).** Last run: 2026-12-22 on staging after
+PR #1903 (`0e00fb7`): steps 1-2 passed on all three staging hosts; steps 3-7 not yet run.
 Quick checks (no sign-in) first:
 1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
    deployed merge.
