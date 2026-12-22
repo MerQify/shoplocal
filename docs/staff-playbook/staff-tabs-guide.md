@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.36.0"
+version: "2.36.1"
 updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -698,7 +698,8 @@ bundle's page. Its price is the card's, so it is what checkout charges. Ctrl-cli
 Mac) or middle-click on the name still opens the bundle's page in a new tab. On the bundle's own page
 the card has no Quick View.
 
-**Checking it still works (post-ship sanity check, `#1897`).** Last run: not yet run on staging.
+**Checking it still works (post-ship sanity check, `#1897`).** Last run: 2026-12-22 on staging after
+PR #1901 (`0d27844`): steps 1-3 passed (no bundle on sale on aheed-staging); steps 4-7 not yet run.
 Quick checks (no browser) first:
 1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
    deployed merge.
