@@ -177,6 +177,25 @@ away. An order already placed keeps the discount it was charged. A bonus is paid
 when the friend's order is paid, not when the link was shared. Switching loyalty off still switches
 referrals off.
 
+**Checking it still works (post-ship sanity check, `#1902`).** Last run: not yet run on staging.
+Quick checks (no sign-in) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. `curl -s https://<store-host>/api/rewards` (signed out) → `discountOffPence`, `minOrderPence`
+   and `rewardPoints` are present: 500, 2000 and 100 until an admin changes them. A store with
+   loyalty off shows the same defaults.
+
+Then signed in, on a store with loyalty on:
+3. As a store admin, open `/staff/loyalty` → a **Referral offer** section showing £5.00, £20.00 and
+   100.
+4. Enter £10.00 and £5.00, then **Save referral offer** → "The discount can't be more than the
+   minimum order." and nothing changes.
+5. Enter £3.00, £15.00 and 50, then save → "Saved. N referral codes updated."
+6. As a customer, open the Rewards panel → the referral card says £3.00 off an order of £15.00 and
+   50 bonus points; the terms say £15.00.
+7. Put it back to £5.00, £20.00 and 100 → "Saved." again, and the card shows £5.00 / £20.00 / 100
+   after a reload.
+
 ## Storefront — `/staff/storefront`
 
 **Purpose:** Your shop's own identity — its branding colours, logo and homepage copy — the delivery
