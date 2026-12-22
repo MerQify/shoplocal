@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: Value Bundles open in Quick View like products (#1897).**
+  - **Triggers:** a bundle card has the product card's three (`BundleQuickViewTrigger.tsx`): the
+    hover overlay button, the 44px mobile eye button, and a plain click on the name, which stays a
+    real `/bundles/<slug>` link (modified and middle clicks are not intercepted). None on the
+    bundle's own page (`linkToPage={false}`). `BundleCard` stays a server component.
+  - **Drawer:** `QuickViewDrawer` gains a bundle mode (`openBundleQuickView`, `activeBundle` in the
+    Quick View context), rendered by `BundleQuickViewContent` with no fetch: image, name, tagline,
+    contents, total, regular price and saving from `lib/bundle-pricing.ts`, the card's
+    `addBundleToCart` form and "View full details". New `bundleAddLabel` is shared by card and
+    drawer. Shopper guide 1.18.0, staff guide 2.36.0, design system 1.31.0 (`bundle-quick-view`
+    tap surface).
+
 - **Feature: Ending Soon replaces Flash Deals, with urgency badges, a per-store limit and All deals
   (#1896).**
   - **Rule:** a promotion with a code, fixed dates and a code inside them is an Ending Soon deal for

@@ -4,8 +4,8 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.30.0"
-updated: 2026-12-21
+version: "1.31.0"
+updated: 2026-12-22
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
 tags: [design-system, tokens, brand, multi-tenancy]
@@ -460,6 +460,9 @@ both the hook and the `tap` class:
   below `lg` the row takes its height from them and Add stretches to match;
 - `gallery-arrow`: the Quick View carousel's previous and next arrows, a 44px button around the same
   32px circle.
+- `bundle-quick-view` (`#1897`): the add-to-basket button in Quick View's bundle mode
+  (`BundleQuickViewContent`), 44px at every width. A bundle card's own Quick View triggers reuse
+  the product card's classes, so its mobile eye button is the same 44px box around a 28px circle.
 
 `#981` covered the review controls `#979` left out, on **both** surfaces that render them — Quick
 View and the product page, which share `ReviewForm` and `StarRatingInput`:
