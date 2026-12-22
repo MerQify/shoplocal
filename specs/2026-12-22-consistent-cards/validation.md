@@ -48,4 +48,59 @@ guarded script sets them up and restores them afterwards.
 
 ## Results
 
-Not yet run.
+### Run 1: 22 Dec 2026, FAIL (R4/R6), then fixed
+
+**Context:** the same session that wrote the spec and the build, on Opus 5.5, under the owner's rule
+for validating in-session. **Not independent.**
+
+**Failure:** `verify-mobile-layout.ts` at **360 px** measured the All deals card's button at
+105×**56** px. "Shop Now →" in `text-sm` wrapped in a 105px card body, so the button was not the
+same 44px control as at 390 px.
+
+**Fix:** `8e52fced`. `DEAL_BUTTON_CLASSES` is `text-xs sm:text-sm text-center`, as the bundle
+card's button (#1831). It deliberately still wraps, so a long label is never clipped. This is a
+correction to the artifact, not to the spec.
+
+### Run 2: 22 Dec 2026, PASS (not independent), branch at `8e52fced`
+
+**Gates:**
+- lint, `tsc --noEmit`: 0.
+- `format:check`: flagged only the untracked scratch script `scripts/_tmp-1904.ts`, since deleted;
+  every committed file is clean.
+- `vitest --maxWorkers=4`: 569 files / 8,040 tests passed, 2 skipped.
+- `npm run build`: 0, and the iOS 15.4 postbuild passed (195 files).
+- `kms:validate`, `kms:check-generated`, `kms:assemble:internal` and the `kms/site-internal`
+  build: 0.
+- No `prisma/` or `wrangler` paths.
+
+**Test data:** the dev database (`ep-withered-wildflower`) had no live promotions. A guarded scratch
+script created three `[TEST 1904]` website promotions:
+- one with a picture and a long headline and summary;
+- one with no picture;
+- one coded deal (temporary code `TEST1904`) ending in 3 days.
+
+All three and the code were deleted afterwards (3 and 1).
+
+**Browser:** Chrome at 1280 px, plus `verify-mobile-layout.ts` at 360, 390 and 768 px, on
+`npm run preview`.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1 | PASS | The context test passes: each open clears the other modes, and close clears the deal. |
+| R2 | PASS | The drawer tests pass. In Chrome, a deal's Quick View has the "Quick View" header and Close (dialog named "Quick View"), and focus starts on Close. Tab ×3 stayed inside. Escape closed it, and focus returned to the card's Quick View button. There were 0 `quick-view` requests. |
+| R3 | PASS | The drawer showed the full headline and summary (no `line-clamp`), the fitted picture (`object-contain`), and the "Shop Now" button to `/categories`. For the coded deal it also showed "Hurry, Ends Soon!", the end time and "Excludes items already on offer and bundles.", none of which the card shows. |
+| R4 | PASS | All deals had 3 cards in total, each `Card variant="product"` (the `.skew-card`) in `.skew-card-wrap`. Pictures are `object-contain`; the no-picture deal shows the medallion in the same box. The title has `line-clamp: 2`. Hovering showed "Quick View", which opened the drawer. A plain title click opened the drawer; a Ctrl-click was not prevented and opened a new tab. At 390 px the eye button is 46×44 in the picture box's top-right corner (left 146 + 46 = the box's right edge). At 768 px it is hidden and the hover button takes over. |
+| R5 | PASS | All deals renders `data-product-grid` with the store's `COMPACT` density: 6 columns at 1280 px and 2 at 390 px, the same as a product grid. The Ending Soon card is 208px at 1280 px and 160px at 390 px, the bundle row's `lg:w-52` and `w-40`. |
+| R6 | PASS (after fix) | `DEAL_BUTTON_CLASSES` is used by the card, the drawer and the panel. Buttons are 36px at 1280 px (the `lg:min-h-0` of the product control), 44px at 360, 390 and 768 px, all the action colour. Each label is its promotion's own: "Shop Now" or "Shop Deal". |
+| R7 | PASS | The panel's eye button is 44×44 and opens the deal's Quick View over the panel (drawer `z-index` 50). The panel title button opens it too. Escape closed the drawer and left the panel open. "Hide this deal" is still there. The panel's name, from `aria-labelledby`, is just the headline. |
+| R8 | PASS | In `git diff origin/staging -- tests/`, `ending-soon-ui.test.tsx` gained the `density` prop and `getAllByRole("link")`, each still asserting the deal `href`; no behaviour assertion was removed. The #1897 bundle tests pass unchanged. A product's Quick View (MORINGA) still fetched once and showed reviews. Bundles could not be seen in a browser: every dev bundle is unavailable. |
+| R9 | PASS | `tests/consistent-cards.test.tsx`: 7 tests pass. |
+| R10 | PASS | Shopper guide 1.19.0, staff guide 2.37.0, and design system 1.32.0 ("Shopper detail cards"). `kms:validate` exits 0, and the docs site builds. |
+| R11 | PASS | The `[Unreleased]` entry names `#1904`. |
+| R12 | PASS | As above. |
+
+**Not verified:**
+- a real phone (widths were emulated);
+- bundle cards beside deal cards in a browser (no available dev bundle);
+- the More Deals carousel card (out of scope);
+- SC-1 on staging.
