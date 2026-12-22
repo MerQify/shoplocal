@@ -4,7 +4,7 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.35.0"
+version: "2.35.1"
 updated: "2026-12-21"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
@@ -573,9 +573,11 @@ In a browser (a staff login, then the demo customer with Stripe test cards):
 Afterwards, set the test codes and promotions inactive and refund the test payments.
 
 **Checking it still works (post-ship sanity check, `#1872`, `#1876`, `#1896`).** Last run:
-2026-12-21 on staging after PR #1892 (`6cae5ff`), before the Ending Soon change (`#1896`): steps
-1-3 passed then. Steps 4-10 have not run, and none has run on the Ending Soon build yet. Any other
-result: stop and reopen the issue named in that step.
+2026-12-21 on staging after PR #1898 (`01e5771`, Ending Soon): steps 1-3 passed on all three staging
+hosts. Only AFC staging had a live coded deal (`TESTFLASH10`, shown as **Last Chance!**, with the
+More Deals card, the Ending Soon row and All deals present). The two ShopLocal hosts had no live
+promotions, so none of those appeared, as expected. Steps 4-10 have not run. Any other result: stop
+and reopen the issue named in that step.
 
 Quick checks (no sign-in):
 
