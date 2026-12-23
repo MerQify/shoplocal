@@ -65,7 +65,7 @@ export default async function CategoriesPage() {
     .then((session) => getAllDealsForVisitor(session?.user?.id ?? null))
     .catch((error: unknown) => {
       console.error("Shop page deals could not be read:", error);
-      return { endingSoon: [], more: [] };
+      return { endingSoon: [], more: [], bonus: null };
     });
   const { CDN_BASE_URL } = getEnv();
   const qrImageUrl =
@@ -89,7 +89,7 @@ export default async function CategoriesPage() {
       {/* #1896 — after the WhatsApp banner: the Ending Soon row (the store's limit, soonest first),
           then every other deal this visitor can use. The home carousel's "More Deals" card links to
           #all-deals. */}
-      <EndingSoonRow deals={deals.endingSoon} />
+      <EndingSoonRow deals={deals.endingSoon} bonus={deals.bonus} />
       <AllDealsSection
         deals={deals.more}
         density={profile?.productGridDensity ?? DEFAULT_PRODUCT_GRID_DENSITY}

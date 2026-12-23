@@ -4,8 +4,8 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.21.0"
-updated: 2026-12-22
+version: "1.22.0"
+updated: 2026-12-23
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
 tags: ["shopper", "help", "orders"]
@@ -21,7 +21,8 @@ Welcome! This guide explains how to find what you need, place orders, and make t
   - **What's in it:** every deal there has a discount code and shows exactly when it ends, in UK time, soonest first. Its badge tells you how soon: **Last Chance!** (the last day), **Flash Deal!** (a short sale with 2-3 days left), **Hurry, Ends Soon!** (2-3 days left), **Ends Within a Week!** or **Don't Miss Out!** (up to 14 days left).
   - **Using it:** swipe sideways or use the arrows to move between deals. Choose **Close ending soon deals**, press Esc or tap the tab again to fold it away.
   - **Hide this deal** stops that deal showing until you close your browser. If a deal needs a minimum spend, the panel tells you how much more to add.
-  - **On the Shop page** (Categories), the same deals are in an **Ending Soon** row after the WhatsApp banner, followed by **All deals**: every other offer you can use.
+  - **Festive bonus:** while the shop runs a festive bonus period, a bonus card comes first. It shows the higher points rates for bigger orders, when the bonus ends and, in its last 14 days, a countdown badge. **See rewards** opens the **Rewards** panel; **Hide this bonus** hides the card until you close your browser.
+  - **On the Shop page** (Categories), the same deals (and the festive bonus card, when there is one) are in an **Ending Soon** row after the WhatsApp banner, followed by **All deals**: every other offer you can use.
   - **Other offers** are in the homepage carousel; one marked **New** started in the last three days. Its last card, **More Deals**, takes you to **All deals**.
 - **Categories:** Use the menu to browse by category (e.g., Fresh Produce, Meat).
 - **Product Details:** Click on any product to see more information, including whether it is Organic, Fresh, or Halal. You can also read reviews left by other customers.
@@ -40,7 +41,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
 - **Reordering:** When you reorder a past order, or cancel a payment and your items go back into your cart, anything we couldn't add in full is listed at the top of your cart: items no longer available, and items where we had fewer in stock than before.
 - **Paying:** Your browser can fill in the name, phone, email and address you have saved on your device. On a phone, the order total shows just above **Continue to payment**. You then pay on a secure payment page, which shows the exact amount you will be charged, after every discount that applied to your order.
 
-- **Reward points:** If the shop runs a rewards scheme, sign in and every order earns points on what you pay for goods (after discounts, not counting delivery). The **Rewards** panel and **Account → Loyalty & Rewards** show this shop's rates, what points are worth and a table of examples. During the shop's **festive bonus periods**, bigger single orders earn a higher rate (for example a Silver or Gold rate above a set order value); at other times every order earns the standard rate. The panel says when a bonus period is on, and when the next one starts. Points are whole numbers, rounded down.
+- **Reward points:** If the shop runs a rewards scheme, sign in and every order earns points on what you pay for goods (after discounts, not counting delivery). The **Rewards** panel and **Account → Loyalty & Rewards** show this shop's rates, what points are worth and a table of examples. During the shop's **festive bonus periods**, bigger single orders earn a higher rate (for example a Silver or Gold rate above a set order value); at other times every order earns the standard rate, and the panel shows only that rate. The panel says when a bonus period is on, and when the next one starts. Points are whole numbers, rounded down.
 
 ## Managing Your Orders
 - **Order Status:** After placing an order, its status will update from *Pending Payment* to *Confirmed*. A delivery order then moves to *Out for Delivery*, and finally *Delivered*. A collection order moves to *Ready for Collection*, then *Collected*.

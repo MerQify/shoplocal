@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.34.0"
-updated: 2026-12-22
+version: "2.35.0"
+updated: 2026-12-23
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -157,7 +157,11 @@ order at 1.25× earns 62 points.
   rate, points and value from your own settings, as they would be during a bonus period.
 
 Shoppers see your rates, whether a bonus period is on (and the next one), and the examples in the
-**Rewards** panel and on **Loyalty & Rewards** in their account. The wording uses your store's name
+**Rewards** panel and on **Loyalty & Rewards** in their account. **Outside a bonus period, that card
+shows the Standard rate only** (`#1910`): your tier rows and the examples table are hidden, and a line
+says your tier rates return during festive periods, with the next period's dates when one is set.
+**During a bonus period, a bonus card also leads your Ending Soon panel and Ending Soon row** (see
+[Ending Soon deals](#ending-soon-deals)). The wording uses your store's name
 from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
 tiers, update it in **Promotions**.
 
@@ -171,8 +175,13 @@ PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not ye
    `<name> bonus on until <last day>.`
 4. As a customer, pay a test order with £50–£60 of goods (`4242 4242 4242 4242`) → the points earned
    match the Silver row (e.g. £50 → 62).
-5. Remove the period and pay another £50 order → it earns 50, and the panel says the tier rates
-   "apply during festive bonus periods". Re-add a period if you want the bonus live.
+5. Remove the period and pay another £50 order → it earns 50, and the panel shows the Standard row
+   only, saying the tier "bonus rates return during festive periods" (`#1910`). Re-add a period if
+   you want the bonus live.
+6. With a period running (`#1910`), open the home page → the **Ending Soon** tab appears even with no
+   deals, and its first entry is `<name> bonus` with one line per tier, "Ends `<last day>`" and
+   **See rewards**, which closes the panel and opens the Rewards panel. The Shop page's Ending Soon
+   row starts with the same card, and the number of deals shown is unchanged.
 
 **Switching loyalty off hides it from shoppers.** With loyalty off, every Rewards link, setting
 and help entry disappears from your storefront: the Rewards button, the footer's Rewards link, the
@@ -446,6 +455,15 @@ edge) and the **Ending Soon** row on your Shop page show, soonest ending first. 
 number are not lost: they appear first in **All deals** on the Shop page, with their badges, and
 move up into Ending Soon as earlier deals end. Which promotions count as Ending Soon deals, and the
 badges they carry, are explained in the staff guide's Promotions section.
+
+**While a festive bonus period runs, a bonus card comes first** (`#1910`). It shows when loyalty is
+on, at least one tier earns more than the standard rate, and today falls in one of your bonus
+periods (see **Loyalty** above). It names the period, lists each tier's rate and order value from
+your settings, says when the bonus ends, and carries the same countdown badges as a deal once it has
+14 days or fewer left (never **Flash Deal!**). Its **See rewards** button opens the Rewards panel.
+**It is extra to this number**: it never takes a deal's place, and with no deals the tab still
+appears for the card alone. Shoppers can hide it for their session in the panel; it comes back if you
+change the period or the rates. To stop showing it, remove the period.
 
 ## Help Centre Answers — `/staff/faqs`
 
