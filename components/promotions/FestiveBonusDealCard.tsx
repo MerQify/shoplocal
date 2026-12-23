@@ -32,12 +32,12 @@ export function FestiveBonusDealCard({
       <Card variant="product">
         <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden bg-surface-muted">
           <div className="skew-card-inner flex h-full w-full items-center justify-center">
-            {/* #1913 — the period's own picture, fitted, never cropped; the medallion without one. */}
+            {/* #1913 — the period's own picture; #1917 — it fills the box (owner: no side gaps). */}
             {bonus.imageUrl ? (
               <ImageWithFallback
                 src={bonus.imageUrl}
                 alt=""
-                className="h-full w-full object-contain"
+                className="h-full w-full object-cover"
                 fallback={medallion}
               />
             ) : (

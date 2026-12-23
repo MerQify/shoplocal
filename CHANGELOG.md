@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Change: the Ending Soon bonus card's picture fills its box (#1917).** Owner request, 23 Dec: no
+  left and right gaps. The bonus period's picture is cropped to fill (`object-cover`) in the home
+  panel and the Shop row; deal pictures stay fitted.
+
 - **Change: See rewards on the Ending Soon bonus card opens `/account/loyalty` (#1915).** Owner
   request, 23 Dec. In the home page's Ending Soon panel and the Shop page's Ending Soon row, the bonus
   card's See rewards is now a link to the shopper's Loyalty & Rewards page (signed-out shoppers sign in

@@ -64,7 +64,8 @@ string | null` and composes `imageUrl` from the active period's `imageKey` (null
 base URL). The fingerprint also covers `imageKey`. The service passes `CDN_BASE_URL`.
 
 R7. The panel (`PromotionWidget`) and the Shop row card (`FestiveBonusDealCard`) show `imageUrl` in
-the existing picture box with `ImageWithFallback`, `object-contain`, `alt=""`, and the medallion as
+the existing picture box with `ImageWithFallback`, `object-contain` (amended by `#1917`, owner 23 Dec:
+`object-cover`, filling the box with no side gaps), `alt=""`, and the medallion as
 the fallback. With no `imageUrl`, the medallion, exactly as `#1910`.
 
 ## Wording
