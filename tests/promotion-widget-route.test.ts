@@ -234,7 +234,7 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
     state.rows = [promotionRow()];
     const { res, body } = await call();
     expect(res.status).toBe(200);
-    expect(body).toEqual({ promotions: [] });
+    expect(body).toEqual({ promotions: [], bonus: null });
   });
 
   it.each(["session", "promotions"] as const)(
@@ -246,7 +246,7 @@ describe("GET /api/promotions/widget (#1872 R8)", () => {
       const { res, body } = await call();
       expect(res.status).toBe(200);
       expect(res.headers.get("Cache-Control")).toBe("private, no-cache, no-store, must-revalidate");
-      expect(body).toEqual({ promotions: [] });
+      expect(body).toEqual({ promotions: [], bonus: null });
       expect(log).toHaveBeenCalled();
       log.mockRestore();
     },
@@ -381,6 +381,6 @@ describe("getAllDealsForVisitor (#1896 R24)", () => {
 
   it("is empty with no store", async () => {
     state.vendorId = null;
-    expect(await getAllDealsForVisitor(null)).toEqual({ endingSoon: [], more: [] });
+    expect(await getAllDealsForVisitor(null)).toEqual({ endingSoon: [], more: [], bonus: null });
   });
 });

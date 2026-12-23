@@ -44,13 +44,13 @@ describe("UrgencyBadge (R11)", () => {
 
 describe("EndingSoonRow (R14)", () => {
   it("renders nothing with no deals", () => {
-    const { container } = render(<EndingSoonRow deals={[]} />);
+    const { container } = render(<EndingSoonRow deals={[]} bonus={null} />);
     expect(container.innerHTML).toBe("");
   });
 
   it("shows the deals in order with badge, end time and link", () => {
     const deals = [deal("a", "last-chance"), deal("b", "dont-miss")] as WidgetPromotion[];
-    const { container } = render(<EndingSoonRow deals={deals} />);
+    const { container } = render(<EndingSoonRow deals={deals} bonus={null} />);
     const section = container.querySelector<HTMLElement>("[data-ending-soon]")!;
     expect(within(section).getAllByRole("heading", { level: 2 })[0].textContent).toBe(
       "Ending Soon",

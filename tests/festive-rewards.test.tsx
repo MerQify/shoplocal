@@ -320,7 +320,7 @@ describe("LoyaltyRatesCard (R7)", () => {
     cleanup();
   });
 
-  it("says when tier rates apply, and the next period, outside a bonus period", () => {
+  it("says when the bonus rates return, and the next period, outside a bonus period (#1910 R10)", () => {
     const { container } = render(
       <LoyaltyRatesCard
         rates={rates({ today: "2026-11-01" })}
@@ -332,7 +332,7 @@ describe("LoyaltyRatesCard (R7)", () => {
       "Earn reward points every time you shop at Example Store.",
     );
     expect(container.querySelector("[data-bonus-status]")?.textContent).toBe(
-      "Silver and Gold rates apply during festive bonus periods. Next: Christmas, Tue 1 Dec – Wed 6 Jan.",
+      "Silver and Gold bonus rates return during festive periods. Next: Christmas, Tue 1 Dec – Wed 6 Jan.",
     );
     cleanup();
   });

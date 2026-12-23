@@ -32,6 +32,11 @@ export function promotionFingerprint(p: FingerprintInput): string {
     code?.value ?? null,
     code?.minSubtotalPence ?? null,
   ]);
+  return fnv1aHex(material);
+}
+
+/** FNV-1a, 32 bits, as 8 hex characters. Shared with the festive bonus card's fingerprint (#1910). */
+export function fnv1aHex(material: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < material.length; i++) {
     hash ^= material.charCodeAt(i);

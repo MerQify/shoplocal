@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: the festive bonus in Ending Soon; Standard-only rewards card off-season (#1910).** Owner
+  request, 22 Dec. While a store's festive bonus period runs (loyalty on, a tier above 1×), a bonus
+  card leads the home page's Ending Soon panel and the Shop page's Ending Soon row: the period name,
+  each tier's rate and order value, "Ends `<day>`", the Ending Soon countdown badge in its last 14
+  days (never Flash Deal), and **See rewards**, which opens the Rewards panel. It is extra to the
+  store's Ending Soon limit, counts in the tab and "Deal X of N", and can be hidden for the session in
+  the panel. Outside a bonus period, the rewards card shows the Standard rate only, with when the bonus
+  rates return. `GET /api/promotions/widget` now answers `{ promotions, bonus }`. No migration.
+  Store-admin guide 2.35.0, shopper guide 1.22.0.
+
 - **Change: rewards earn Silver/Gold per order, only in festive bonus periods (#1908).** Owner request,
   22 Dec. A tier is chosen by the order's own eligible spend (goods after discounts, excluding
   delivery) and applies only to orders placed on a UK calendar day inside a store-set festive bonus

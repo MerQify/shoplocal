@@ -1,0 +1,60 @@
+"use client";
+
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/icons/Icon";
+import { IconMedallion } from "@/components/icons/IconMedallion";
+import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
+import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
+import type { FestiveBonusCard } from "@/lib/festive-bonus";
+import { openRewardsPanel } from "@/lib/rewards-events";
+
+/**
+ * #1910 R9 — the festive bonus, first in the Shop page's Ending Soon row. The same shell and 4:3
+ * picture box as `DealCard`, with the rewards medallion in place of a picture. No Quick View and no
+ * hide button (deal cards in the row have none either); "See rewards" opens the Rewards panel.
+ * Every name and figure comes from the store's settings, via `festiveBonusCard`.
+ */
+export function FestiveBonusDealCard({
+  bonus,
+  as = "div",
+}: {
+  bonus: FestiveBonusCard;
+  as?: "div" | "li";
+}) {
+  const Wrapper = as;
+  return (
+    <Wrapper className="skew-card-wrap" data-festive-bonus-card="">
+      <Card variant="product">
+        <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden bg-surface-muted">
+          <div className="skew-card-inner flex h-full w-full items-center justify-center">
+            <IconMedallion icon3d="rewards-coin" size={64} decorative />
+          </div>
+        </div>
+
+        <div className="skew-card-inner flex flex-1 flex-col gap-2 p-3.5">
+          {bonus.urgency && (
+            <div className="flex flex-wrap gap-1.5">
+              <UrgencyBadge tier={bonus.urgency} />
+            </div>
+          )}
+          <h3 className="text-sm leading-tight font-semibold text-black/90">{bonus.headline}</h3>
+          <ul className="space-y-1 text-xs text-black/60">
+            {bonus.tierLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+            <Icon name="clock" className="h-3.5 w-3.5" />
+            {bonus.endsLabel}
+          </p>
+          <div className="mt-auto border-t border-black/5 pt-2">
+            <button type="button" onClick={openRewardsPanel} className={DEAL_BUTTON_CLASSES}>
+              See rewards
+              <Icon name="arrow-right" className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </Card>
+    </Wrapper>
+  );
+}

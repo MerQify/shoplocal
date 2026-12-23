@@ -16,6 +16,9 @@ import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
+import type { FestiveBonusCard } from "@/lib/festive-bonus";
+import { IconMedallion } from "@/components/icons/IconMedallion";
+import { openRewardsPanel } from "@/lib/rewards-events";
 import { useQuickView } from "@/components/product/quick-view-context";
 import { QuickViewEyeButton } from "@/components/product/QuickViewCardTriggers";
 import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
@@ -30,6 +33,11 @@ import {
 } from "@/lib/promotion-widget-session";
 import { classifySwipe } from "@/lib/swipe";
 import { CONSENT_CHANGE_EVENT, readBrowserConsent } from "@/lib/storage-keys";
+
+/** #1910 R6 — one panel entry: the festive bonus card, or a deal. */
+type PanelEntry =
+  | { kind: "bonus"; id: string; fingerprint: string; bonus: FestiveBonusCard }
+  | { kind: "deal"; id: string; fingerprint: string; deal: WidgetPromotion };
 
 /** Space kept clear below the panel for the floating basket button (its 24-32 px inset, its height, 8 px). */
 const BASKET_CLEARANCE_PX = 96;
@@ -56,11 +64,16 @@ const HEADER_GAP_PX = 8;
  *   contact control everywhere and the rewards control below 768 px. In turn the whole widget hides
  *   while the contact menu is open (`data-contact-open`), whose buttons would cover the tab.
  * - Each deal states its end in UK time; nothing counts down. No text sits over the picture (#657).
+ * - #1910 — while a festive bonus period runs, the bonus card is the first entry, on top of the
+ *   store's deal limit. It counts in the tab and "Deal X of N", can be hidden for the session like a
+ *   deal, and its "See rewards" closes this panel and opens the Rewards panel. With no deals, the
+ *   bonus alone still renders the tab.
  */
 export function PromotionWidget() {
   const pathname = usePathname();
   const onWidgetRoute = isWidgetRoute(pathname);
   const [promotions, setPromotions] = useState<WidgetPromotion[]>([]);
+  const [bonus, setBonus] = useState<FestiveBonusCard | null>(null);
   const [session, setSession] = useState<WidgetSessionState>(EMPTY_WIDGET_SESSION);
   const [expanded, setExpanded] = useState(false);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -83,35 +96,60 @@ export function PromotionWidget() {
     const controller = new AbortController();
     setSession(readWidgetSession());
     fetch("/api/promotions/widget", { cache: "no-store", signal: controller.signal })
-      .then((res) => (res.ok ? (res.json() as Promise<{ promotions?: WidgetPromotion[] }>) : null))
-      .then((data) => setPromotions(data?.promotions ?? []))
+      .then((res) =>
+        res.ok
+          ? (res.json() as Promise<{
+              promotions?: WidgetPromotion[];
+              bonus?: FestiveBonusCard | null;
+            }>)
+          : null,
+      )
+      .then((data) => {
+        setPromotions(data?.promotions ?? []);
+        setBonus(data?.bonus ?? null);
+      })
       .catch(() => {
-        if (!controller.signal.aborted) setPromotions([]);
+        if (!controller.signal.aborted) {
+          setPromotions([]);
+          setBonus(null);
+        }
       });
     return () => controller.abort();
   }, [pathname, onWidgetRoute]);
 
-  const visible = promotions.filter((p) => !isPromotionHidden(session, p.id, p.fingerprint));
+  const entries: PanelEntry[] = [
+    ...(bonus
+      ? [{ kind: "bonus" as const, id: bonus.id, fingerprint: bonus.fingerprint, bonus }]
+      : []),
+    ...promotions.map((deal) => ({
+      kind: "deal" as const,
+      id: deal.id,
+      fingerprint: deal.fingerprint,
+      deal,
+    })),
+  ];
+  const visible = entries.filter((e) => !isPromotionHidden(session, e.id, e.fingerprint));
   const foundIndex = visible.findIndex((p) => p.id === currentId);
   const index = foundIndex === -1 ? 0 : foundIndex;
   const shown = visible[index] ?? null;
+  const deal = shown?.kind === "deal" ? shown.deal : null;
   // #1904 R7 — the shown deal opens in the same Quick View as the Shop page's deal cards.
   const { openDealQuickView } = useQuickView();
   const openShown = () => {
-    if (!shown) return;
+    if (!deal) return;
     openDealQuickView({
-      id: shown.id,
-      headline: shown.headline,
-      subtitle: shown.subtitle,
-      badgeText: shown.badgeText,
-      urgency: shown.urgency,
-      ctaLabel: shown.ctaLabel,
-      href: shown.href,
-      imageUrl: shown.imageUrl,
-      altText: shown.altText,
-      endsLabel: shown.endsLabel,
-      addMoreLabel: shown.addMoreLabel,
-      excludesOffers: shown.excludesOffers,
+      id: deal.id,
+      headline: deal.headline,
+      subtitle: deal.subtitle,
+      badgeText: deal.badgeText,
+      urgency: deal.urgency,
+      ctaLabel: deal.ctaLabel,
+      href: deal.href,
+      imageUrl: deal.imageUrl,
+      altText: deal.altText,
+      endsLabel: deal.endsLabel,
+      addMoreLabel: deal.addMoreLabel,
+      excludesOffers: deal.excludesOffers,
     });
   };
   const count = visible.length;
@@ -193,6 +231,12 @@ export function PromotionWidget() {
   const go = (delta: number) => {
     const next = visible[index + delta];
     if (next) setCurrentId(next.id);
+  };
+
+  // #1910 R8 — closes this panel (focus is not sent back to the tab: the Rewards panel takes over).
+  const seeRewards = () => {
+    setExpanded(false);
+    openRewardsPanel();
   };
 
   const hideShown = () => {
@@ -303,78 +347,127 @@ export function PromotionWidget() {
             key={shown.id}
             className="flex flex-col gap-3 px-4 motion-safe:animate-[deal-fade_200ms_ease-out] md:max-xl:landscape:flex-row md:max-xl:landscape:items-start"
           >
-            {shown.imageUrl && (
-              <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
-                <ImageWithFallback
-                  src={shown.imageUrl}
-                  alt={shown.altText ?? ""}
-                  className="h-full w-full object-contain"
-                  fallback={null}
-                />
-                {/* #1904 — at every width: the panel has no hover overlay to stand in for it. */}
-                <QuickViewEyeButton name={shown.headline} onOpen={openShown} />
-              </div>
-            )}
-            <div className="min-w-0 space-y-2">
-              <div className="flex flex-wrap gap-1.5">
-                <UrgencyBadge tier={shown.urgency} />
-                {shown.badgeText && (
-                  <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
-                    {shown.badgeText}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-start gap-1">
-                <h2
-                  id={headingId}
-                  ref={headingRef}
-                  tabIndex={-1}
-                  className="min-w-0 flex-1 text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
-                >
-                  {/* #1904 R7 — the title opens Quick View, like a card's title. The heading still
-                      names the panel (aria-labelledby), so the eye button stays outside it. */}
-                  <button
-                    type="button"
-                    onClick={openShown}
-                    className="text-left hover:text-action hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-xs"
+            {shown.kind === "bonus" && (
+              <>
+                <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
+                  <IconMedallion icon3d="rewards-coin" size={72} decorative />
+                </div>
+                <div className="min-w-0 space-y-2">
+                  {shown.bonus.urgency && (
+                    <div className="flex flex-wrap gap-1.5">
+                      <UrgencyBadge tier={shown.bonus.urgency} />
+                    </div>
+                  )}
+                  <h2
+                    id={headingId}
+                    ref={headingRef}
+                    tabIndex={-1}
+                    className="text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
                   >
-                    {shown.headline}
-                  </button>
-                </h2>
-                {!shown.imageUrl && (
-                  <span className="relative block size-tap shrink-0">
-                    <QuickViewEyeButton name={shown.headline} onOpen={openShown} />
-                  </span>
+                    {shown.bonus.headline}
+                  </h2>
+                  <ul className="space-y-1 text-sm text-primary-muted">
+                    {shown.bonus.tierLines.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+                    <Icon name="clock" className="h-4 w-4" />
+                    {shown.bonus.endsLabel}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button type="button" onClick={seeRewards} className={DEAL_BUTTON_CLASSES}>
+                      See rewards
+                      <Icon name="arrow-right" className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={hideShown}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary-muted hover:bg-surface-muted hover:text-primary motion-safe:transition-colors"
+                    >
+                      <Icon name="eye-off" className="h-4 w-4" />
+                      Hide this bonus
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+            {deal && (
+              <>
+                {deal.imageUrl && (
+                  <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
+                    <ImageWithFallback
+                      src={deal.imageUrl}
+                      alt={deal.altText ?? ""}
+                      className="h-full w-full object-contain"
+                      fallback={null}
+                    />
+                    {/* #1904 — at every width: the panel has no hover overlay to stand in for it. */}
+                    <QuickViewEyeButton name={deal.headline} onOpen={openShown} />
+                  </div>
                 )}
-              </div>
-              {shown.subtitle && <p className="text-sm text-primary-muted">{shown.subtitle}</p>}
-              {shown.endsLabel && (
-                <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
-                  <Icon name="clock" className="h-4 w-4" />
-                  {shown.endsLabel}
-                </p>
-              )}
-              {shown.addMoreLabel && (
-                <p className="text-sm font-semibold text-action">{shown.addMoreLabel}</p>
-              )}
-              {shown.excludesOffers && (
-                <p className="text-xs text-primary-muted">{EXCLUDES_OFFERS_NOTE}</p>
-              )}
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <Link href={shown.href} prefetch={false} className={DEAL_BUTTON_CLASSES}>
-                  {shown.ctaLabel}
-                  <Icon name="arrow-right" className="h-4 w-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={hideShown}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary-muted hover:bg-surface-muted hover:text-primary motion-safe:transition-colors"
-                >
-                  <Icon name="eye-off" className="h-4 w-4" />
-                  Hide this deal
-                </button>
-              </div>
-            </div>
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    <UrgencyBadge tier={deal.urgency} />
+                    {deal.badgeText && (
+                      <span className="inline-block rounded-full bg-action px-2.5 py-1 text-xs font-bold text-white">
+                        {deal.badgeText}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-start gap-1">
+                    <h2
+                      id={headingId}
+                      ref={headingRef}
+                      tabIndex={-1}
+                      className="min-w-0 flex-1 text-lg font-extrabold leading-tight outline-none focus-visible:ring-2 focus-visible:ring-action"
+                    >
+                      {/* #1904 R7 — the title opens Quick View, like a card's title. The heading still
+                        names the panel (aria-labelledby), so the eye button stays outside it. */}
+                      <button
+                        type="button"
+                        onClick={openShown}
+                        className="text-left hover:text-action hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action rounded-xs"
+                      >
+                        {deal.headline}
+                      </button>
+                    </h2>
+                    {!deal.imageUrl && (
+                      <span className="relative block size-tap shrink-0">
+                        <QuickViewEyeButton name={deal.headline} onOpen={openShown} />
+                      </span>
+                    )}
+                  </div>
+                  {deal.subtitle && <p className="text-sm text-primary-muted">{deal.subtitle}</p>}
+                  {deal.endsLabel && (
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-primary">
+                      <Icon name="clock" className="h-4 w-4" />
+                      {deal.endsLabel}
+                    </p>
+                  )}
+                  {deal.addMoreLabel && (
+                    <p className="text-sm font-semibold text-action">{deal.addMoreLabel}</p>
+                  )}
+                  {deal.excludesOffers && (
+                    <p className="text-xs text-primary-muted">{EXCLUDES_OFFERS_NOTE}</p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Link href={deal.href} prefetch={false} className={DEAL_BUTTON_CLASSES}>
+                      {deal.ctaLabel}
+                      <Icon name="arrow-right" className="h-4 w-4" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={hideShown}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-semibold text-primary-muted hover:bg-surface-muted hover:text-primary motion-safe:transition-colors"
+                    >
+                      <Icon name="eye-off" className="h-4 w-4" />
+                      Hide this deal
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 

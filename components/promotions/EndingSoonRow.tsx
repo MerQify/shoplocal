@@ -1,13 +1,22 @@
 import { HorizontalScroller } from "@/components/layout/HorizontalScroller";
 import { DealCard } from "@/components/promotions/DealCard";
+import { FestiveBonusDealCard } from "@/components/promotions/FestiveBonusDealCard";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
+import type { FestiveBonusCard } from "@/lib/festive-bonus";
 
 /**
  * #1896 R14 — the Shop page's Ending Soon row: the same deals, in the same order, as the Ending Soon
- * panel for this visitor (one read, `getAllDealsForVisitor`). Renders nothing when there are none.
+ * panel for this visitor (one read, `getAllDealsForVisitor`). #1910 — the festive bonus card, when a
+ * bonus period runs, comes first, on top of the deal limit. Renders nothing when there is neither.
  */
-export function EndingSoonRow({ deals }: { deals: WidgetPromotion[] }) {
-  if (deals.length === 0) return null;
+export function EndingSoonRow({
+  deals,
+  bonus,
+}: {
+  deals: WidgetPromotion[];
+  bonus: FestiveBonusCard | null;
+}) {
+  if (deals.length === 0 && !bonus) return null;
   return (
     <section
       data-ending-soon
@@ -20,6 +29,7 @@ export function EndingSoonRow({ deals }: { deals: WidgetPromotion[] }) {
         as="ul"
         itemWidthClassName="[&>*]:w-40 [&>*]:shrink-0 sm:[&>*]:w-44 lg:[&>*]:w-52"
       >
+        {bonus && <FestiveBonusDealCard bonus={bonus} as="li" />}
         {deals.map((deal) => (
           <DealCard key={deal.id} deal={deal} as="li" />
         ))}

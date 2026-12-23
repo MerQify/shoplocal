@@ -21,6 +21,9 @@ import {
   type PromotionRow,
 } from "@/lib/repositories/promotions";
 import { getCurrentVendorIdOrNull } from "@/lib/tenant";
+import { getLoyaltyConfig, getTiers } from "@/lib/repositories/loyalty";
+import { listBonusPeriods } from "@/lib/repositories/loyalty-bonus";
+import { festiveBonusCard, type FestiveBonusCard } from "@/lib/festive-bonus";
 import { getCurrentVendorProfile } from "@/lib/vendor-service";
 
 /** #1896 R24 — how many other live website promotions "All deals" reads. */
@@ -31,9 +34,41 @@ export interface VisitorDeals {
   endingSoon: WidgetPromotion[];
   /** #1896 R24 — everything else this visitor can use: Ending Soon deals past the limit, then the rest. */
   more: DealCard[];
+  /** #1910 — the festive bonus card, shown first and on top of the limit, or null. */
+  bonus: FestiveBonusCard | null;
 }
 
-const NO_DEALS: VisitorDeals = { endingSoon: [], more: [] };
+const NO_DEALS: VisitorDeals = { endingSoon: [], more: [], bonus: null };
+
+/**
+ * #1910 R4 — the store's festive bonus card. Its own reads, so a failure here leaves the deals alone:
+ * logged, and the card is simply not shown.
+ */
+async function readBonus(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  now: Date,
+): Promise<FestiveBonusCard | null> {
+  try {
+    // A store with loyalty off reads nothing more.
+    const config = await getLoyaltyConfig(prisma, vendorId);
+    if (!config.loyaltyEnabled) return null;
+    const [tiers, periods] = await Promise.all([
+      getTiers(prisma, vendorId),
+      listBonusPeriods(prisma, vendorId),
+    ]);
+    return festiveBonusCard({
+      loyaltyEnabled: true,
+      pointsPerPoundEarned: config.pointsPerPoundEarned,
+      tiers,
+      periods,
+      now,
+    });
+  } catch (error) {
+    console.error("Festive bonus could not be read:", error);
+    return null;
+  }
+}
 
 /**
  * #1872, #1896 — one visitor's deals, shared by `GET /api/promotions/widget` (the panel) and the
@@ -50,7 +85,7 @@ async function readVisitorDeals(
   const vendorId = await getCurrentVendorIdOrNull();
   if (!vendorId) return NO_DEALS;
   const prisma = getPrisma();
-  const [candidates, status, summary, profile, liveRows] = await Promise.all([
+  const [candidates, status, summary, profile, liveRows, bonus] = await Promise.all([
     listEndingSoonCandidates(prisma, vendorId, now),
     resolveCustomerStatus(vendorId, userId),
     getCartIdentity().then((identity) => getCartRepository().getSummary(identity)),
@@ -58,6 +93,7 @@ async function readVisitorDeals(
     withMore
       ? listLivePromotions(prisma, vendorId, now, ALL_DEALS_LIMIT, "WEBSITE")
       : Promise.resolve([] as PromotionRow[]),
+    readBonus(prisma, vendorId, now),
   ]);
   const { CDN_BASE_URL } = getEnv();
   const cdn = CDN_BASE_URL ?? null;
@@ -98,7 +134,7 @@ async function readVisitorDeals(
   };
 
   const endingSoon = await toWidget(shown);
-  if (!withMore) return { endingSoon, more: [] };
+  if (!withMore) return { endingSoon, more: [], bonus };
 
   // The rest: what the carousel would offer this visitor, minus anything already listed above (a
   // deal is in Ending Soon or the carousel, never both, so this filter is a guard, not a rule).
@@ -110,15 +146,16 @@ async function readVisitorDeals(
     ...(await toWidget(overflow)),
     ...others.map((row) => toCarouselDealCard(row, cdn)),
   ];
-  return { endingSoon, more };
+  return { endingSoon, more, bonus };
 }
 
-/** The Ending Soon panel's deals for this visitor (`GET /api/promotions/widget`). */
+/** The Ending Soon panel's deals and festive bonus for this visitor (`GET /api/promotions/widget`). */
 export async function getWidgetPromotionsForVisitor(
   userId: string | null,
   now = new Date(),
-): Promise<WidgetPromotion[]> {
-  return (await readVisitorDeals(userId, now, false)).endingSoon;
+): Promise<{ promotions: WidgetPromotion[]; bonus: FestiveBonusCard | null }> {
+  const { endingSoon, bonus } = await readVisitorDeals(userId, now, false);
+  return { promotions: endingSoon, bonus };
 }
 
 /** #1896 R24 — the Shop page's Ending Soon row and "All deals" section for this visitor. */
