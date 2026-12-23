@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Change: See rewards on the Ending Soon bonus card opens `/account/loyalty` (#1915).** Owner
+  request, 23 Dec. In the home page's Ending Soon panel and the Shop page's Ending Soon row, the bonus
+  card's See rewards is now a link to the shopper's Loyalty & Rewards page (signed-out shoppers sign in
+  first) instead of opening the Rewards side panel; the `#1910` open-rewards event is removed. No
+  migration. Store-admin guide 2.37.0, shopper guide 1.24.0.
+
 - **Feature: bonus period pictures, "special occasions" wording, shopper preview on `/staff/loyalty`
   (#1913).** Owner request, 23 Dec. Each bonus period can have a picture for its Ending Soon card
   (panel and Shop row; fitted, the rewards coin without one): **Upload picture** or **Generate with

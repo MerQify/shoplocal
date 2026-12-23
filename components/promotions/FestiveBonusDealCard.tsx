@@ -7,12 +7,12 @@ import { IconMedallion } from "@/components/icons/IconMedallion";
 import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
 import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
 import type { FestiveBonusCard } from "@/lib/festive-bonus";
-import { openRewardsPanel } from "@/lib/rewards-events";
+import Link from "next/link";
 
 /**
  * #1910 R9 — the festive bonus, first in the Shop page's Ending Soon row. The same shell and 4:3
  * picture box as `DealCard`, with the rewards medallion in place of a picture. No Quick View and no
- * hide button (deal cards in the row have none either); "See rewards" opens the Rewards panel.
+ * hide button (deal cards in the row have none either); "See rewards" opens `/account/loyalty` (#1915).
  * Every name and figure comes from the store's settings, via `festiveBonusCard`.
  */
 export function FestiveBonusDealCard({
@@ -64,10 +64,11 @@ export function FestiveBonusDealCard({
           </p>
           <div className="mt-auto border-t border-black/5 pt-2">
             {interactive ? (
-              <button type="button" onClick={openRewardsPanel} className={DEAL_BUTTON_CLASSES}>
+              // #1915 — the shopper's Loyalty & Rewards page (owner, 23 Dec).
+              <Link href="/account/loyalty" prefetch={false} className={DEAL_BUTTON_CLASSES}>
                 See rewards
                 <Icon name="arrow-right" className="h-4 w-4" />
-              </button>
+              </Link>
             ) : (
               <span className={DEAL_BUTTON_CLASSES} aria-hidden="true">
                 See rewards

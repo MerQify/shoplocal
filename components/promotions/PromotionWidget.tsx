@@ -18,7 +18,6 @@ import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
 import type { FestiveBonusCard } from "@/lib/festive-bonus";
 import { IconMedallion } from "@/components/icons/IconMedallion";
-import { openRewardsPanel } from "@/lib/rewards-events";
 import { useQuickView } from "@/components/product/quick-view-context";
 import { QuickViewEyeButton } from "@/components/product/QuickViewCardTriggers";
 import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
@@ -66,7 +65,7 @@ const HEADER_GAP_PX = 8;
  * - Each deal states its end in UK time; nothing counts down. No text sits over the picture (#657).
  * - #1910 — while a festive bonus period runs, the bonus card is the first entry, on top of the
  *   store's deal limit. It counts in the tab and "Deal X of N", can be hidden for the session like a
- *   deal, and its "See rewards" closes this panel and opens the Rewards panel. With no deals, the
+ *   deal, and its "See rewards" links to `/account/loyalty` (#1915). With no deals, the
  *   bonus alone still renders the tab.
  */
 export function PromotionWidget() {
@@ -233,12 +232,6 @@ export function PromotionWidget() {
     if (next) setCurrentId(next.id);
   };
 
-  // #1910 R8 — closes this panel (focus is not sent back to the tab: the Rewards panel takes over).
-  const seeRewards = () => {
-    setExpanded(false);
-    openRewardsPanel();
-  };
-
   const hideShown = () => {
     if (!shown) return;
     const next = hidePromotion(readWidgetSession(), shown.id, shown.fingerprint);
@@ -386,10 +379,11 @@ export function PromotionWidget() {
                     {shown.bonus.endsLabel}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button type="button" onClick={seeRewards} className={DEAL_BUTTON_CLASSES}>
+                    {/* #1915 — the shopper's Loyalty & Rewards page (owner, 23 Dec). */}
+                    <Link href="/account/loyalty" prefetch={false} className={DEAL_BUTTON_CLASSES}>
                       See rewards
                       <Icon name="arrow-right" className="h-4 w-4" />
-                    </button>
+                    </Link>
                     <button
                       type="button"
                       onClick={hideShown}
