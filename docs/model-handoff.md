@@ -54,15 +54,19 @@ reconciliation. If overall project state did not materially change, leave this f
   runs. AFC staging already has an "X'Mas" period to 26 Dec; the other staging stores and both
   production databases have none.
 
-  **`#1913` (bonus period pictures, "special occasions" wording, staff preview) joins the same release
-  (owner, 23 Dec).** It adds migration `20261223120000_bonus_period_image` (additive), so its staging
-  merge needs owner approval. Built on `feature/1913-bonus-image-preview` (worktree
-  `shoplocal-wt-1889`, carries the `#1910` post-ship docs). On 23 Dec it awaits the owner applying the
-  migration to dev, then Validate.
+  **`#1913` (bonus period pictures, "special occasions" wording, staff preview, PR #1914,
+  `42194f2`) joined the same release (owner, 23 Dec)** with migration
+  `20261223120000_bonus_period_image` (additive, owner-approved merge; applied on dev and both
+  staging databases). An AI picture can still contain stray text or objects: staff should check each
+  one (validation needed two prompt fixes).
+
+  **`#1915` (See rewards on the bonus card opens `/account/loyalty`, no migration) joins the same
+  release (owner, 23 Dec).** Built on `feature/1915-see-rewards-link` (worktree `shoplocal-wt-1889`,
+  carries the `#1913` post-ship docs).
 
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
   on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
-  #1907). `staging` is now `32c5e01`. All three migrations are additive and applied on dev and both
+  #1907). `staging` is now `42194f2`. All four migrations (with `#1913`'s) are additive and applied on dev and both
   staging databases.
 
   A pre-production review on 22 Dec gave a **Go**:
@@ -75,12 +79,12 @@ reconciliation. If overall project state did not materially change, leave this f
   - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
     CHANGELOG and the index);
   - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`, `#1908`,
-    `#1910`);
+    `#1910`, `#1913`);
   - staff to update the store's "Aheed Rewards" promotion text (it still says "in 30 days"), and to
     add a Christmas bonus period if the bonus should be live;
   - the owner's approval.
 
-  Post-ship docs for `#1910` are on the local branch `docs/1910-post-ship` (carry forward).
+  Post-ship docs for `#1913` ride `feature/1915-see-rewards-link`.
   Follow-ups: `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
