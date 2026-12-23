@@ -378,10 +378,14 @@ export function buildCategoryFallbackPrompt(
  */
 export function buildBonusPeriodImagePrompt(periodName: string): string {
   const occasion = sanitizePromptForSafety(periodName.trim()) || "a special occasion";
+  // Validation run 2: image models paint words that appear in the prompt and largely ignore "no
+  // text", so the scene is described positively: plain, unprinted surfaces, no signs or cards.
   return (
-    `Warm, celebratory still-life photograph for a local shop's ${occasion} rewards bonus: ` +
-    `seasonal decorations, lights and wrapped gifts in the colours of the occasion, ` +
-    `soft studio lighting, shallow depth of field, centred subject on a clean background, realistic. ` +
+    `Warm still-life photograph of a celebration of ${occasion}: ` +
+    `gifts wrapped in plain unprinted paper with satin ribbons, seasonal decorations and soft fairy ` +
+    `lights in the colours of the occasion, arranged on a table in front of a plain blank wall. ` +
+    `Every surface is plain and unprinted; there are no signs, cards, banners, tags or books. ` +
+    `Soft studio lighting, shallow depth of field, centred, realistic. ` +
     BONUS_IMAGE_PROMPT_GUARDRAILS
   );
 }

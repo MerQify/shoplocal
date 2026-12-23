@@ -273,6 +273,9 @@ describe("Generate with AI (R4)", () => {
     expect(prompt).toContain("No people");
     // Validation run 1: a "gold coin motif" came back as crypto coins with lettering.
     expect(prompt).not.toMatch(/coin motif/i);
+    // Validation run 2: the model painted the occasion's name; the scene is described as unprinted.
+    expect(prompt).toContain("Every surface is plain and unprinted");
+    expect(prompt).not.toMatch(/rewards bonus|local shop/i);
     expect(prompt).toContain(
       "No coins, no money, no banknotes, no currency or cryptocurrency symbols.",
     );
