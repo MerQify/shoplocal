@@ -14,7 +14,7 @@ changes.
 |-----|--------------|---------------|
 | R1 | Read + DB | The migration holds only the two `ADD COLUMN`s and sorts last against `origin/staging`. Applied to dev by the owner; `/api/rewards` and `/staff/loyalty` still load. |
 | R2, R3 | Unit + E2E | Repository and action tests pass (scoping, refusals, key prefix, flag by source). On preview as `demo-store-admin`: add a period ending in 5 days, upload a picture → it shows on the period, not flagged; Remove picture → "No picture". |
-| R4 | Unit + E2E | Route tests pass. On preview, Generate with AI → a picture appears flagged "AI picture, check it …"; Approve picture clears the flag. If dev has no AI provider or budget, the exact refusal text shows, and the row is reported unverified for a real picture. |
+| R4 | Unit + E2E | Route tests pass. On preview, Generate with AI → a picture appears flagged "AI picture, shoppers can already see it. …"; Approve picture clears the flag. If dev has no AI provider or budget, the exact refusal text shows, and the row is reported unverified for a real picture. |
 | R5 | E2E | The controls above appear, the heading reads "Bonus periods (special occasions)", and the tier help says "bonus period (special occasion)". |
 | R6, R7 | Unit + E2E | With a picture set: `/api/promotions/widget` returns `imageUrl`; the home panel and the `/categories` row show the picture fitted in the picture box. After Remove picture: the medallion again. A shopper who hid the card sees it again after the picture changes. |
 | R8 | Unit + E2E | Off-season, the Rewards panel says "… bonus rates return during special occasions."; Ways to earn says "Special occasions". The scan test passes. |

@@ -350,7 +350,17 @@ export function PromotionWidget() {
             {shown.kind === "bonus" && (
               <>
                 <div className="relative flex h-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-muted md:h-40 md:max-xl:landscape:h-44 md:max-xl:landscape:w-56">
-                  <IconMedallion icon3d="rewards-coin" size={72} decorative />
+                  {/* #1913 — the period's own picture, fitted; the medallion without one. */}
+                  {shown.bonus.imageUrl ? (
+                    <ImageWithFallback
+                      src={shown.bonus.imageUrl}
+                      alt=""
+                      className="h-full w-full object-contain"
+                      fallback={<IconMedallion icon3d="rewards-coin" size={72} decorative />}
+                    />
+                  ) : (
+                    <IconMedallion icon3d="rewards-coin" size={72} decorative />
+                  )}
                 </div>
                 <div className="min-w-0 space-y-2">
                   {shown.bonus.urgency && (

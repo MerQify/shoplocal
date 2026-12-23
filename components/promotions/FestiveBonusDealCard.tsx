@@ -1,6 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/Card";
+import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { Icon } from "@/components/icons/Icon";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 import { UrgencyBadge } from "@/components/promotions/UrgencyBadge";
@@ -17,17 +18,31 @@ import { openRewardsPanel } from "@/lib/rewards-events";
 export function FestiveBonusDealCard({
   bonus,
   as = "div",
+  interactive = true,
 }: {
   bonus: FestiveBonusCard;
   as?: "div" | "li";
+  /** #1913 R9 — false on `/staff/loyalty`'s preview: See rewards is shown, not clickable. */
+  interactive?: boolean;
 }) {
   const Wrapper = as;
+  const medallion = <IconMedallion icon3d="rewards-coin" size={64} decorative />;
   return (
     <Wrapper className="skew-card-wrap" data-festive-bonus-card="">
       <Card variant="product">
         <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden bg-surface-muted">
           <div className="skew-card-inner flex h-full w-full items-center justify-center">
-            <IconMedallion icon3d="rewards-coin" size={64} decorative />
+            {/* #1913 — the period's own picture, fitted, never cropped; the medallion without one. */}
+            {bonus.imageUrl ? (
+              <ImageWithFallback
+                src={bonus.imageUrl}
+                alt=""
+                className="h-full w-full object-contain"
+                fallback={medallion}
+              />
+            ) : (
+              medallion
+            )}
           </div>
         </div>
 
@@ -48,10 +63,17 @@ export function FestiveBonusDealCard({
             {bonus.endsLabel}
           </p>
           <div className="mt-auto border-t border-black/5 pt-2">
-            <button type="button" onClick={openRewardsPanel} className={DEAL_BUTTON_CLASSES}>
-              See rewards
-              <Icon name="arrow-right" className="h-4 w-4" />
-            </button>
+            {interactive ? (
+              <button type="button" onClick={openRewardsPanel} className={DEAL_BUTTON_CLASSES}>
+                See rewards
+                <Icon name="arrow-right" className="h-4 w-4" />
+              </button>
+            ) : (
+              <span className={DEAL_BUTTON_CLASSES} aria-hidden="true">
+                See rewards
+                <Icon name="arrow-right" className="h-4 w-4" />
+              </span>
+            )}
           </div>
         </div>
       </Card>

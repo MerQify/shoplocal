@@ -89,10 +89,11 @@ export function WaysToEarnAccordion({
               />
               <div>
                 <p className={`font-semibold ${isDark ? "text-white" : "text-primary"}`}>
-                  Festive bonus
+                  Special occasions
                 </p>
-                {/* #1908 — tiers are per order and only during festive bonus periods. */}
-                <p>Festive bonus: up to {maxMultiplier}× points on bigger orders.</p>
+                {/* #1908 — tiers are per order and only during bonus periods; #1913 — shoppers read
+                    "special occasions", not "festive". */}
+                <p>Special occasions: up to {maxMultiplier}× points on bigger orders.</p>
               </div>
             </div>
           )}

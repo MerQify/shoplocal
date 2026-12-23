@@ -84,3 +84,21 @@ export function formatExampleAmounts(amountsPence: readonly number[]): string {
     .map((p) => (p % 100 === 0 ? String(p / 100) : (p / 100).toFixed(2)))
     .join(", ");
 }
+
+// ---- #1913 — a bonus period's picture (upload or Generate with AI) ------------------------------
+
+/** Every picture a store's periods may use lives under this prefix; anything else is refused. */
+export function bonusImageKeyPrefix(vendorId: string): string {
+  return `loyalty-bonus/${vendorId}/`;
+}
+
+export const BONUS_IMAGE_MESSAGES = {
+  refused: "You don't have permission to change this store's loyalty settings.",
+  badKey: "That picture can't be used.",
+  noPeriod: "That bonus period no longer exists.",
+} as const;
+
+/** Where a picture came from: an AI picture is flagged for review until approved (#1535). */
+export type BonusImageSource = "upload" | "ai";
+
+export type BonusImageActionResult = { ok: true } | { ok: false; error: string };

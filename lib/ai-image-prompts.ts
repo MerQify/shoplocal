@@ -371,6 +371,25 @@ export function buildCategoryFallbackPrompt(
  * A wide banner photo for a promotion. `subject` is what the promotion sells (the product, the
  * bundle's contents or the department); the headline only sets the mood and is never drawn as text.
  */
+/**
+ * #1913 — the picture on a store's bonus period card in Ending Soon ("X'Mas", "Eid", "Diwali" …).
+ * The name is an admin's free text, so it is sanitised and only describes the occasion; nothing is
+ * written into the picture, which sits beside the card's own text.
+ */
+export function buildBonusPeriodImagePrompt(periodName: string): string {
+  const occasion = sanitizePromptForSafety(periodName.trim()) || "a special occasion";
+  return (
+    `Warm, celebratory still-life photograph for a local shop's ${occasion} rewards bonus: ` +
+    `seasonal decorations and gift-like arrangements in the colours of the occasion, a gold coin motif, ` +
+    `soft studio lighting, shallow depth of field, centred subject on a clean background, realistic. ` +
+    BONUS_IMAGE_PROMPT_GUARDRAILS
+  );
+}
+
+const BONUS_IMAGE_PROMPT_GUARDRAILS =
+  "No people, no faces, no hands, no animals. " +
+  "No text, no lettering, no numbers, no labels, no logos, no price tags.";
+
 export function buildPromotionBannerPrompt(subject: string, headline: string): string {
   const rawWhat = subject.trim() || headline.trim();
   const what = sanitizePromptForSafety(rawWhat);

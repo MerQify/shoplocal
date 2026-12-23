@@ -22,6 +22,10 @@ type DbWs = ReturnType<typeof getPrismaWs>;
 
 export interface StoredBonusPeriod extends BonusPeriod {
   id: string;
+  /** #1913 — the Ending Soon bonus card's picture: a relative storage key, or null. */
+  imageKey: string | null;
+  /** #1913 — an AI picture not yet approved by a store admin (staff-side only, as banners). */
+  imageNeedsReview: boolean;
 }
 
 const dayOf = (stored: Date) => stored.toISOString().slice(0, 10);
@@ -29,7 +33,14 @@ const dayOf = (stored: Date) => stored.toISOString().slice(0, 10);
 export async function listBonusPeriods(db: AnyDb, vendorId: string): Promise<StoredBonusPeriod[]> {
   const rows = await db.loyaltyBonusPeriod.findMany({
     where: { vendorId },
-    select: { id: true, name: true, startDate: true, endDate: true },
+    select: {
+      id: true,
+      name: true,
+      startDate: true,
+      endDate: true,
+      imageKey: true,
+      imageNeedsReview: true,
+    },
     orderBy: [{ startDate: "asc" }, { createdAt: "asc" }],
   });
   return rows.map((r) => ({
@@ -37,6 +48,8 @@ export async function listBonusPeriods(db: AnyDb, vendorId: string): Promise<Sto
     name: r.name,
     startDay: dayOf(r.startDate),
     endDay: dayOf(r.endDate),
+    imageKey: r.imageKey,
+    imageNeedsReview: r.imageKey !== null && r.imageNeedsReview,
   }));
 }
 
@@ -57,6 +70,27 @@ export async function addBonusPeriod(
 /** Removes one of THIS store's periods; another store's id matches nothing. Returns how many went. */
 export async function removeBonusPeriod(db: Db, vendorId: string, id: string): Promise<number> {
   const { count } = await db.loyaltyBonusPeriod.deleteMany({ where: { id, vendorId } });
+  return count;
+}
+
+/**
+ * #1913 R2 — sets (or, with `imageKey: null`, clears) the picture of one of THIS store's periods.
+ * Another store's id matches nothing. Returns how many rows changed. `getPrismaWs()` only:
+ * `updateMany` crashes over the HTTP adapter even on zero rows (#382).
+ */
+export async function setBonusPeriodImage(
+  prismaWs: DbWs,
+  vendorId: string,
+  id: string,
+  input: { imageKey: string | null; imageNeedsReview: boolean },
+): Promise<number> {
+  const { count } = await prismaWs.loyaltyBonusPeriod.updateMany({
+    where: { id, vendorId },
+    data: {
+      imageKey: input.imageKey,
+      imageNeedsReview: input.imageKey !== null && input.imageNeedsReview,
+    },
+  });
   return count;
 }
 

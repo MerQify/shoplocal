@@ -93,7 +93,7 @@ export function LoyaltyRatesCard({
           <span>
             {active
               ? `${active.name} bonus on until ${formatBonusDay(active.endDay)}.`
-              : `${tierList} bonus rates return during festive periods.${
+              : `${tierList} bonus rates return during special occasions.${
                   next
                     ? ` Next: ${next.name}, ${formatBonusDay(next.startDay)} – ${formatBonusDay(next.endDay)}.`
                     : ""

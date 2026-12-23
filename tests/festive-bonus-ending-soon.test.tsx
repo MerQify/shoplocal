@@ -82,7 +82,14 @@ const TIERS: LoyaltyTier[] = [
   { key: "GOLD", name: "Gold", thresholdPence: 10000, multiplierBps: 15000 },
   { key: "SILVER", name: "Silver", thresholdPence: 5000, multiplierBps: 12500 },
 ];
-const CHRISTMAS = { id: "p1", name: "Christmas", startDay: "2026-12-01", endDay: "2027-01-06" };
+const CHRISTMAS = {
+  id: "p1",
+  name: "Christmas",
+  startDay: "2026-12-01",
+  endDay: "2027-01-06",
+  imageKey: null as string | null,
+  imageNeedsReview: false,
+};
 // 22 Dec 2026, 12:00 UK (GMT).
 const NOW = new Date("2026-12-22T12:00:00Z");
 
@@ -92,6 +99,7 @@ const input = (over: Partial<FestiveBonusInput> = {}): FestiveBonusInput => ({
   tiers: TIERS,
   periods: [CHRISTMAS],
   now: NOW,
+  cdnBaseUrl: null,
   ...over,
 });
 
@@ -100,6 +108,8 @@ const storedPeriod = (p: typeof CHRISTMAS) => ({
   name: p.name,
   startDate: new Date(`${p.startDay}T00:00:00Z`),
   endDate: new Date(`${p.endDay}T00:00:00Z`),
+  imageKey: p.imageKey,
+  imageNeedsReview: p.imageNeedsReview,
 });
 
 afterEach(() => {
@@ -286,6 +296,7 @@ const BONUS: FestiveBonusCard = {
   endsLabel: "Ends Wed 6 Jan",
   urgency: "dont-miss",
   urgencyLabel: "Don't Miss Out!",
+  imageUrl: null,
   fingerprint: "0badf00d",
 };
 
@@ -434,7 +445,7 @@ describe("LoyaltyRatesCard off-season (R10)", () => {
     expect(text).toContain("Earn 1 point per £1 spent.");
     expect(text).toContain("100 points = £1.00 off your next shop!");
     expect(container.querySelector("[data-bonus-status]")?.textContent).toBe(
-      "Silver and Gold bonus rates return during festive periods.",
+      "Silver and Gold bonus rates return during special occasions.",
     );
     expect(text).not.toContain("Spend £50.00");
     expect(container.querySelector("table")).toBeNull();

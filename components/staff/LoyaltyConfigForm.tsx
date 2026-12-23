@@ -167,8 +167,8 @@ export function LoyaltyConfigForm({
               "Tier qualifying window (days)" field is gone: no rolling spend decides the rate. */}
           <p className="text-xs text-primary-muted">
             A tier&apos;s rate applies to a single order whose goods (after discounts, excluding
-            delivery) reach its threshold, and only for orders placed during a festive bonus period
-            below. At other times every order earns the base rate.
+            delivery) reach its threshold, and only for orders placed during a bonus period (special
+            occasion) below. At other times every order earns the base rate.
           </p>
 
           {tiers.length === 0 ? (

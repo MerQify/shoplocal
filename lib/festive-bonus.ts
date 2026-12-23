@@ -20,6 +20,7 @@ import {
 } from "@/lib/promotion-placement";
 import { fnv1aHex } from "@/lib/promotion-fingerprint";
 import type { StoredBonusPeriod } from "@/lib/repositories/loyalty-bonus";
+import { composePublicUrl } from "@/lib/storage";
 
 export interface FestiveBonusCard {
   /** `bonus-<period id>`: the session cookie's id, so it is hidden like a deal. */
@@ -29,6 +30,8 @@ export interface FestiveBonusCard {
   endsLabel: string;
   urgency: UrgencyTier | null;
   urgencyLabel: string | null;
+  /** #1913 — the period's own picture, or null for the rewards medallion. */
+  imageUrl: string | null;
   fingerprint: string;
 }
 
@@ -38,6 +41,8 @@ export interface FestiveBonusInput {
   tiers: readonly LoyaltyTier[];
   periods: readonly StoredBonusPeriod[];
   now: Date;
+  /** #1913 — composes the picture's URL at read time (ADR-003); null shows the medallion. */
+  cdnBaseUrl: string | null;
 }
 
 /** The start of the UK day after `endDay`: the instant the bonus stops (inclusive last day). */
@@ -84,6 +89,10 @@ export function festiveBonusCard(input: FestiveBonusInput): FestiveBonusCard | n
     endsLabel: `Ends ${formatBonusDay(period.endDay)}`,
     urgency,
     urgencyLabel: urgency ? URGENCY_BADGES[urgency].label : null,
+    imageUrl:
+      period.imageKey && input.cdnBaseUrl
+        ? composePublicUrl(input.cdnBaseUrl, period.imageKey)
+        : null,
     fingerprint: fnv1aHex(
       JSON.stringify([
         period.id,
@@ -91,6 +100,7 @@ export function festiveBonusCard(input: FestiveBonusInput): FestiveBonusCard | n
         period.startDay,
         period.endDay,
         input.pointsPerPoundEarned,
+        period.imageKey ?? null,
         tiers.map((t) => [t.key, t.name, t.thresholdPence, t.multiplierBps]),
       ]),
     ),

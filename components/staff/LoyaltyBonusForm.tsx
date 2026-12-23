@@ -18,12 +18,16 @@ import {
 } from "@/lib/loyalty-bonus-settings";
 import { inputClass, labelClass } from "@/lib/form-classes";
 import { Icon } from "@/components/icons/Icon";
+import { BonusPeriodImageControls } from "@/components/staff/BonusPeriodImageControls";
 
 interface Period {
   id: string;
   name: string;
   startDay: string;
   endDay: string;
+  /** #1913 — the period's picture, composed from its key by the page, or null. */
+  imageUrl: string | null;
+  imageNeedsReview: boolean;
 }
 
 const dayLabel = (day: string) =>
@@ -75,12 +79,13 @@ export function LoyaltyBonusForm({
         className="mt-8 space-y-4 rounded-2xl border border-black/10 bg-white p-5"
       >
         <h2 id="festive-bonus-heading" className="text-lg font-semibold text-primary">
-          Festive bonus periods
+          Bonus periods (special occasions)
         </h2>
         <p className="text-sm text-primary-muted">
           Orders placed on any day from the first to the last day of a period earn their
           order&apos;s tier rate (for example Silver on £50 or more). On every other day, every
-          order earns the base rate. Days are UK calendar days.
+          order earns the base rate. Days are UK calendar days. Each period can have a picture for
+          its card in the Ending Soon panel and row: upload one, or generate one with AI.
         </p>
 
         {periods.length === 0 ? (
@@ -107,6 +112,12 @@ export function LoyaltyBonusForm({
                     Remove
                   </button>
                 </form>
+                <BonusPeriodImageControls
+                  periodId={p.id}
+                  periodName={p.name}
+                  imageUrl={p.imageUrl}
+                  imageNeedsReview={p.imageNeedsReview}
+                />
               </li>
             ))}
           </ul>

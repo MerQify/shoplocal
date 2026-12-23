@@ -48,7 +48,7 @@ R4. `POST /api/admin/loyalty/bonus-image-generate` (body `{ periodId }`), ADMIN 
 
 R5. Each listed period shows:
 - its picture (fitted, `alt=""`), or "No picture";
-- while flagged, the text "AI picture, check it before shoppers see it" and an **Approve picture**
+- while flagged, the text "AI picture, shoppers can already see it. Check it, then approve, replace or remove it." and an **Approve picture**
   button;
 - **Upload picture** (or **Replace picture** when one exists), **Generate with AI**, and
   **Remove picture** (when one exists);
