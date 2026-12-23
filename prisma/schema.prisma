@@ -821,13 +821,18 @@ model VendorLoyaltyTier {
 // Both dates are calendar days stored as the UTC midnight of the day (lib/local-datetime.ts), like
 // Inventory.expectedRestockDate. Set by a store admin at /staff/loyalty.
 model LoyaltyBonusPeriod {
-  id        String   @id @default(uuid())
-  vendorId  String
-  vendor    Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
-  name      String
-  startDate DateTime
-  endDate   DateTime
-  createdAt DateTime @default(now())
+  id               String   @id @default(uuid())
+  vendorId         String
+  vendor           Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  name             String
+  startDate        DateTime
+  endDate          DateTime
+  createdAt        DateTime @default(now())
+  // #1913 — an optional picture for the Ending Soon bonus card: a relative storage key (ADR-003),
+  // uploaded or generated with AI. An AI picture stays flagged until a store admin approves,
+  // replaces or removes it (as Promotions banners, #1535).
+  imageKey         String?
+  imageNeedsReview Boolean  @default(false)
 
   @@index([vendorId, startDate])
 }

@@ -6,6 +6,18 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: bonus period pictures, "special occasions" wording, shopper preview on `/staff/loyalty`
+  (#1913).** Owner request, 23 Dec. Each bonus period can have a picture for its Ending Soon card
+  (panel and Shop row; fitted, the rewards coin without one): **Upload picture** or **Generate with
+  AI** on `/staff/loyalty`, as Promotions banners. An AI picture is marked for review until approved,
+  replaced or removed; shoppers see it at once. A picture change shows a hidden card again. Shoppers
+  and staff read "special occasions" instead of "festive" ("Silver and Gold bonus rates return during
+  special occasions."; Ways to earn "Special occasions"; staff "Bonus periods (special occasions)").
+  `/staff/loyalty` opens with **What shoppers see**: the rewards card right now and on a bonus day,
+  and the Ending Soon card, from the saved settings. New `POST /api/admin/loyalty/bonus-image-generate`.
+  Migration `20261223120000_bonus_period_image` adds `LoyaltyBonusPeriod.imageKey` and
+  `imageNeedsReview` (additive). Store-admin guide 2.36.0, shopper guide 1.23.0.
+
 - **Feature: the festive bonus in Ending Soon; Standard-only rewards card off-season (#1910).** Owner
   request, 22 Dec. While a store's festive bonus period runs (loyalty on, a tier above 1×), a bonus
   card leads the home page's Ending Soon panel and the Shop page's Ending Soon row: the period name,

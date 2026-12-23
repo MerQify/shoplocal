@@ -10,6 +10,12 @@ import { DEFAULT_EXAMPLE_AMOUNTS_PENCE } from "@/lib/loyalty";
 import { getReferralOffer } from "@/lib/referral-offer-service";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { LoyaltyShopperPreview } from "@/components/staff/LoyaltyShopperPreview";
+import { getLoyaltyRates } from "@/lib/rewards-service";
+import { previewBonusCard } from "@/lib/loyalty-preview";
+import { getCurrentVendorProfile } from "@/lib/vendor-service";
+import { getEnv } from "@/lib/config";
+import { composePublicUrl } from "@/lib/storage";
 
 // Reads the session and this vendor's live config — must render per-request.
 export const dynamic = "force-dynamic";
@@ -38,13 +44,32 @@ export default async function StaffLoyaltyPage() {
   }
 
   const loyalty = getLoyaltyRepository();
-  const [config, tiers, referralOffer, periods, exampleAmounts] = await Promise.all([
+  const [config, tiers, referralOffer, periods, exampleAmounts, profile] = await Promise.all([
     loyalty.config(),
     loyalty.tiers(),
     getReferralOffer(auth.vendorId),
     listBonusPeriods(auth.vendorId),
     listExampleAmounts(auth.vendorId),
+    getCurrentVendorProfile(),
   ]);
+  const cdn = getEnv().CDN_BASE_URL ?? null;
+  // #1913 R9 — the shoppers' own data path (`getLoyaltyRates`, as the Rewards panel), only while
+  // loyalty is on: with it off shoppers see no rewards card at all.
+  const now = new Date();
+  const rates = config.loyaltyEnabled
+    ? await getLoyaltyRates(auth.vendorId, config, tiers, now)
+    : null;
+  const bonusCard = rates
+    ? previewBonusCard({
+        loyaltyEnabled: true,
+        pointsPerPoundEarned: config.pointsPerPoundEarned,
+        tiers,
+        periods,
+        today: rates.today,
+        now,
+        cdnBaseUrl: cdn,
+      })
+    : null;
 
   return (
     <PageContainer width="standard">
@@ -53,10 +78,21 @@ export default async function StaffLoyaltyPage() {
         How this store&apos;s customers earn and spend points. Changes apply to future orders only —
         points already earned keep the rate they were earned at.
       </p>
+      {rates && (
+        <LoyaltyShopperPreview
+          rates={rates}
+          storeName={profile?.name ?? ""}
+          bonusCard={bonusCard}
+        />
+      )}
       <LoyaltyConfigForm config={config} tiers={tiers} />
-      {/* #1908 — festive bonus periods (when tier rates apply) and the worked-examples amounts. */}
+      {/* #1908 — bonus periods (when tier rates apply) and the worked-examples amounts; #1913 — each
+          period's picture. */}
       <LoyaltyBonusForm
-        periods={periods}
+        periods={periods.map((p) => ({
+          ...p,
+          imageUrl: p.imageKey && cdn ? composePublicUrl(cdn, p.imageKey) : null,
+        }))}
         exampleAmountsPence={
           exampleAmounts.length > 0 ? exampleAmounts : [...DEFAULT_EXAMPLE_AMOUNTS_PENCE]
         }

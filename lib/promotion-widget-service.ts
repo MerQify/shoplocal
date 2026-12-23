@@ -48,6 +48,7 @@ async function readBonus(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
   now: Date,
+  cdnBaseUrl: string | null,
 ): Promise<FestiveBonusCard | null> {
   try {
     // A store with loyalty off reads nothing more.
@@ -63,6 +64,7 @@ async function readBonus(
       tiers,
       periods,
       now,
+      cdnBaseUrl,
     });
   } catch (error) {
     console.error("Festive bonus could not be read:", error);
@@ -93,7 +95,7 @@ async function readVisitorDeals(
     withMore
       ? listLivePromotions(prisma, vendorId, now, ALL_DEALS_LIMIT, "WEBSITE")
       : Promise.resolve([] as PromotionRow[]),
-    readBonus(prisma, vendorId, now),
+    readBonus(prisma, vendorId, now, getEnv().CDN_BASE_URL ?? null),
   ]);
   const { CDN_BASE_URL } = getEnv();
   const cdn = CDN_BASE_URL ?? null;

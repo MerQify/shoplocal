@@ -4,7 +4,7 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.35.0"
+version: "2.36.0"
 updated: 2026-12-23
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
@@ -131,8 +131,9 @@ customers.
 **Who can access:** Store admins only
 
 **What you can do:** Switch your loyalty scheme on or off, set the earn rate, set the redemption
-value, define tiers with order thresholds and point multipliers, set **Festive bonus periods** and
-the **Example order amounts** shoppers see, and set your **Referral offer**.
+value, define tiers with order thresholds and point multipliers, set **Bonus periods (special
+occasions)** with an optional picture each and the **Example order amounts** shoppers see, and set
+your **Referral offer**. **What shoppers see** at the top of the page previews it all (`#1913`).
 
 **Typical workflow:** You set this up once and revisit it rarely. Decide how many points a pound
 earns, what a point is worth when spent, then add tiers such as Silver and Gold with the spend needed
@@ -141,17 +142,26 @@ to reach each and the multiplier it grants.
 **Important fields and filters:** The earn rate and redemption value are the two figures that decide
 what the scheme costs you.
 
-**Tiers are per order, and only in festive bonus periods (#1908).** A tier's threshold is measured on
+**Tiers are per order, and only in bonus periods (special occasions) (#1908).** A tier's threshold is measured on
 **one order**: its goods after discounts, not counting delivery. For example, Silver at £50 means an
 order with £50 or more of goods earns the Silver multiplier. That only happens for orders **placed
-during a festive bonus period**. On every other day, every order earns the base rate (the
+during a bonus period**. On every other day, every order earns the base rate (the
 **Earn** field), whatever its size. There is no longer a "qualifying window": a customer does not
 build up to a tier over several orders. Points are whole numbers, rounded down, so a £50 Silver
 order at 1.25× earns 62 points.
 
-- **Festive bonus periods:** add one with a name (for example "Christmas" or "Eid"), a first day and
-  a last day. Both days count, in UK time. Add as many as you like; **Remove** takes one away. With no
-  period set, tier rates are off. A period that has ended can stay listed or be removed.
+- **Bonus periods (special occasions):** add one with a name (for example "Christmas" or "Eid"), a
+  first day and a last day. Both days count, in UK time. Add as many as you like; **Remove** takes one
+  away. With no period set, tier rates are off. A period that has ended can stay listed or be removed.
+- **A picture for each period (`#1913`):** shown on the period's card in your Ending Soon panel and
+  row, fitted, never cropped. Without one the card shows a gold rewards coin. Beside each period:
+  - **Upload picture** (or **Replace picture**): any image file up to 2 MB, saved straight away.
+  - **Generate with AI:** a picture made from the period's name, with no text in it, using your
+    store's AI allowance like a Promotions banner. It is saved straight away and marked "AI picture,
+    shoppers can already see it". **Shoppers see it at once, so check it:** **Approve picture**
+    clears the mark, or replace or remove it.
+  - **Remove picture:** back to the rewards coin.
+  A shopper who hid the card for their session sees it again after its picture changes.
 - **Example order amounts:** the order values in the shoppers' "Examples of how it works" table, as
   a comma-separated list of pounds (1 to 10 amounts, £1 to £1,000). The table works out each row's
   rate, points and value from your own settings, as they would be during a bonus period.
@@ -159,29 +169,42 @@ order at 1.25× earns 62 points.
 Shoppers see your rates, whether a bonus period is on (and the next one), and the examples in the
 **Rewards** panel and on **Loyalty & Rewards** in their account. **Outside a bonus period, that card
 shows the Standard rate only** (`#1910`): your tier rows and the examples table are hidden, and a line
-says your tier rates return during festive periods, with the next period's dates when one is set.
+says "`<Silver and Gold>` bonus rates return during special occasions.", with the next period's dates
+when one is set.
 **During a bonus period, a bonus card also leads your Ending Soon panel and Ending Soon row** (see
 [Ending Soon deals](#ending-soon-deals)). The wording uses your store's name
 from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
 tiers, update it in **Promotions**.
 
+**What shoppers see (`#1913`).** The top of the page shows, from your saved settings, the rewards
+card exactly as shoppers get it **right now**, the same card **during a bonus period** (using your
+running or next period), and the **Ending Soon card** with its picture when a period is running or
+coming up. It changes after each save, and is not shown while loyalty is off.
+
 **Checking it still works (post-ship sanity check, `#1908`).** Last run: 2026-12-22 on staging after
-PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run.
+PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run. Step 6
+(`#1910`): 2026-12-23 after PR #1911 (`32c5e01`), `/api/promotions/widget` only: `bonus` null on the
+two hosts with no period, and AFC staging's "X'Mas" card returned; the browser part not yet run.
 1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
    tiers, `periods` and `today`, and no `tier` key.
-2. As a store admin, open `/staff/loyalty` → **Festive bonus periods** and **Example order amounts**
-   sections, and no "Tier qualifying window" field.
+2. As a store admin, open `/staff/loyalty` → **What shoppers see**, **Bonus periods (special
+   occasions)** and **Example order amounts** sections, and no "Tier qualifying window" field.
 3. Add a period from today to a week ahead → it is listed, and the Rewards panel says
    `<name> bonus on until <last day>.`
 4. As a customer, pay a test order with £50–£60 of goods (`4242 4242 4242 4242`) → the points earned
    match the Silver row (e.g. £50 → 62).
 5. Remove the period and pay another £50 order → it earns 50, and the panel shows the Standard row
-   only, saying the tier "bonus rates return during festive periods" (`#1910`). Re-add a period if
+   only, saying the tier "bonus rates return during special occasions" (`#1910`, `#1913`). Re-add a period if
    you want the bonus live.
 6. With a period running (`#1910`), open the home page → the **Ending Soon** tab appears even with no
    deals, and its first entry is `<name> bonus` with one line per tier, "Ends `<last day>`" and
    **See rewards**, which closes the panel and opens the Rewards panel. The Shop page's Ending Soon
    row starts with the same card, and the number of deals shown is unchanged.
+7. With a period running (`#1913`), **Generate with AI** on it → a picture appears, marked as an AI
+   picture; **Approve picture** clears the mark. Reload the home page in a private window → the
+   Ending Soon card shows the picture. **Remove picture** → the rewards coin returns.
+8. The top of `/staff/loyalty` (`#1913`) → **What shoppers see** matches the Rewards panel shoppers
+   get, and the Ending Soon card matches the home page's.
 
 **Switching loyalty off hides it from shoppers.** With loyalty off, every Rewards link, setting
 and help entry disappears from your storefront: the Rewards button, the footer's Rewards link, the
@@ -456,14 +479,14 @@ number are not lost: they appear first in **All deals** on the Shop page, with t
 move up into Ending Soon as earlier deals end. Which promotions count as Ending Soon deals, and the
 badges they carry, are explained in the staff guide's Promotions section.
 
-**While a festive bonus period runs, a bonus card comes first** (`#1910`). It shows when loyalty is
+**While a bonus period (special occasion) runs, a bonus card comes first** (`#1910`). It shows when loyalty is
 on, at least one tier earns more than the standard rate, and today falls in one of your bonus
-periods (see **Loyalty** above). It names the period, lists each tier's rate and order value from
-your settings, says when the bonus ends, and carries the same countdown badges as a deal once it has
+periods (see **Loyalty** above). It names the period, shows its picture if it has one (`#1913`, see
+**Loyalty** above), lists each tier's rate and order value from your settings, says when the bonus ends, and carries the same countdown badges as a deal once it has
 14 days or fewer left (never **Flash Deal!**). Its **See rewards** button opens the Rewards panel.
 **It is extra to this number**: it never takes a deal's place, and with no deals the tab still
 appears for the card alone. Shoppers can hide it for their session in the panel; it comes back if you
-change the period or the rates. To stop showing it, remove the period.
+change the period, its picture or the rates. To stop showing it, remove the period.
 
 ## Help Centre Answers — `/staff/faqs`
 

@@ -102,8 +102,8 @@ describe("WaysToEarnAccordion", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
-    // #1908 — renamed from "Loyalty tier boosts": tiers now run in festive bonus periods.
-    expect(screen.getByText("Festive bonus")).toBeTruthy();
+    // #1908 — renamed from "Loyalty tier boosts"; #1913 — "Special occasions", not "festive".
+    expect(screen.getByText("Special occasions")).toBeTruthy();
 
     cleanup();
     render(
@@ -116,7 +116,7 @@ describe("WaysToEarnAccordion", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /ways to earn/i }));
-    expect(screen.queryByText("Festive bonus")).toBeNull();
+    expect(screen.queryByText("Special occasions")).toBeNull();
   });
 });
 

@@ -332,7 +332,7 @@ describe("LoyaltyRatesCard (R7)", () => {
       "Earn reward points every time you shop at Example Store.",
     );
     expect(container.querySelector("[data-bonus-status]")?.textContent).toBe(
-      "Silver and Gold bonus rates return during festive periods. Next: Christmas, Tue 1 Dec – Wed 6 Jan.",
+      "Silver and Gold bonus rates return during special occasions. Next: Christmas, Tue 1 Dec – Wed 6 Jan.",
     );
     cleanup();
   });
