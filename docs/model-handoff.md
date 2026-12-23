@@ -60,13 +60,14 @@ reconciliation. If overall project state did not materially change, leave this f
   staging databases). An AI picture can still contain stray text or objects: staff should check each
   one (validation needed two prompt fixes).
 
-  **`#1915` (See rewards on the bonus card opens `/account/loyalty`, no migration) joins the same
-  release (owner, 23 Dec).** Built on `feature/1915-see-rewards-link` (worktree `shoplocal-wt-1889`,
-  carries the `#1913` post-ship docs).
+  **`#1915` (See rewards on the bonus card opens `/account/loyalty`, PR #1916, `f7713b9`) and
+  `#1917` (the bonus picture fills its box, `object-cover`, PR #1918, `3eaa72d`; an owner-directed
+  quick fix with no spec folder, the full test run left to CI) joined the same release (owner, 23
+  Dec).** Neither has a migration.
 
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
   on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
-  #1907). `staging` is now `42194f2`. All four migrations (with `#1913`'s) are additive and applied on dev and both
+  #1907). `staging` is now `3eaa72d`. All four migrations (with `#1913`'s) are additive and applied on dev and both
   staging databases.
 
   A pre-production review on 22 Dec gave a **Go**:
@@ -79,12 +80,11 @@ reconciliation. If overall project state did not materially change, leave this f
   - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
     CHANGELOG and the index);
   - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`, `#1908`,
-    `#1910`, `#1913`);
+    `#1910`, `#1913`, `#1915`, `#1917`);
   - staff to update the store's "Aheed Rewards" promotion text (it still says "in 30 days"), and to
     add a Christmas bonus period if the bonus should be live;
-  - the owner's approval.
-
-  Post-ship docs for `#1913` ride `feature/1915-see-rewards-link`.
+  - the owner's approval: **given 23 Dec** ("looks good now promote the changes to prod") after the
+    owner checked staging.
   Follow-ups: `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
