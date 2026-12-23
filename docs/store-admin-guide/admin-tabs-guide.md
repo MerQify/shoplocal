@@ -166,7 +166,9 @@ from its settings. If your store has a "Rewards" promotion whose text describes 
 tiers, update it in **Promotions**.
 
 **Checking it still works (post-ship sanity check, `#1908`).** Last run: 2026-12-22 on staging after
-PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run.
+PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run. Step 6
+(`#1910`): 2026-12-23 after PR #1911 (`32c5e01`), `/api/promotions/widget` only: `bonus` null on the
+two hosts with no period, and AFC staging's "X'Mas" card returned; the browser part not yet run.
 1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
    tiers, `periods` and `today`, and no `tier` key.
 2. As a store admin, open `/staff/loyalty` → **Festive bonus periods** and **Example order amounts**
