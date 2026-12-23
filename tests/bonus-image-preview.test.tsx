@@ -271,6 +271,11 @@ describe("Generate with AI (R4)", () => {
     expect(prompt).not.toMatch(/chicken wings/i);
     expect(prompt).toContain("No text");
     expect(prompt).toContain("No people");
+    // Validation run 1: a "gold coin motif" came back as crypto coins with lettering.
+    expect(prompt).not.toMatch(/coin motif/i);
+    expect(prompt).toContain(
+      "No coins, no money, no banknotes, no currency or cryptocurrency symbols.",
+    );
     expect(buildBonusPeriodImagePrompt("  ")).toContain("a special occasion");
   });
 });

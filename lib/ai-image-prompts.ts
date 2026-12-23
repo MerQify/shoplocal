@@ -380,14 +380,17 @@ export function buildBonusPeriodImagePrompt(periodName: string): string {
   const occasion = sanitizePromptForSafety(periodName.trim()) || "a special occasion";
   return (
     `Warm, celebratory still-life photograph for a local shop's ${occasion} rewards bonus: ` +
-    `seasonal decorations and gift-like arrangements in the colours of the occasion, a gold coin motif, ` +
+    `seasonal decorations, lights and wrapped gifts in the colours of the occasion, ` +
     `soft studio lighting, shallow depth of field, centred subject on a clean background, realistic. ` +
     BONUS_IMAGE_PROMPT_GUARDRAILS
   );
 }
 
+// #1913 validation: "a gold coin motif" produced cryptocurrency-style coins with lettering, so the
+// prompt names no money at all and rules it out explicitly.
 const BONUS_IMAGE_PROMPT_GUARDRAILS =
   "No people, no faces, no hands, no animals. " +
+  "No coins, no money, no banknotes, no currency or cryptocurrency symbols. " +
   "No text, no lettering, no numbers, no labels, no logos, no price tags.";
 
 export function buildPromotionBannerPrompt(subject: string, headline: string): string {
