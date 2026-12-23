@@ -6,6 +6,8 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: staging records for #1915 and #1917** (roadmap rows, handoff) before the 23 Dec promotion.
+
 - **Change: the Ending Soon bonus card's picture fills its box (#1917).** Owner request, 23 Dec: no
   left and right gaps. The bonus period's picture is cropped to fill (`object-cover`) in the home
   panel and the Shop row; deal pictures stay fitted.
