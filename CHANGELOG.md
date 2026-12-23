@@ -6,6 +6,8 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 23 Dec 2026 promotion** (`releases/2026-12-23-036ddd2.md`, release issue #1920).
+
 - **Docs: staging records for #1915 and #1917** (roadmap rows, handoff) before the 23 Dec promotion.
 
 - **Change: the Ending Soon bonus card's picture fills its box (#1917).** Owner request, 23 Dec: no
