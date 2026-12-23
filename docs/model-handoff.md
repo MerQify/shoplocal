@@ -49,6 +49,11 @@ reconciliation. If overall project state did not materially change, leave this f
   and only inside an admin-set bonus period. No period is set on any database yet, so until an admin
   adds one every order earns the base rate.
 
+  **`#1910` (festive bonus card in Ending Soon, no migration) joins the same release (owner, 22 Dec)**
+  so it is live for Christmas. Built on `feature/1910-festive-bonus-ending-soon` (worktree
+  `shoplocal-wt-1889`, carries the `#1908` post-ship docs commit). On 23 Dec it is awaiting Validate,
+  then its staging merge. The card appears only once an admin adds a bonus period.
+
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
   on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
   #1907). `staging` is now `3c1c5eb`. All three migrations are additive and applied on dev and both
