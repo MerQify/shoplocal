@@ -308,7 +308,7 @@ describe("the bonus card's picture (R6, R7)", () => {
     );
     const img = container.querySelector(`img[src="https://cdn.example/${PREFIX}a.webp"]`);
     expect(img?.getAttribute("alt")).toBe("");
-    expect(img?.className).toContain("object-contain");
+    expect(img?.className).toContain("object-cover"); // #1917 — fills the box
     rerender(<FestiveBonusDealCard bonus={card(null)} />);
     expect(container.querySelector(`img[src^="https://cdn.example/${PREFIX}"]`)).toBeNull();
     expect(container.querySelector("img")).not.toBeNull(); // the medallion
