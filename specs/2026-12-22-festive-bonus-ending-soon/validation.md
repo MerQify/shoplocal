@@ -48,4 +48,36 @@ Ending Soon request and the Shop page.
 
 ## Results
 
-Not yet run.
+### Run 1 — 23 Dec 2026 — PASS (not independent), branch at `e4ceb755`
+
+Same session as the build (Opus 5.5), under the owner's in-session rule. It is **not independent**.
+Dev database `ep-withered-wildflower` (`.env` and `.dev.vars` agree; nothing exported).
+
+**Gates:**
+- lint, `format:check`, `tsc --noEmit`: 0.
+- `vitest --maxWorkers=4`, run alone: 571 files / 8,115 tests passed, 3 skipped.
+- `npm run build`: 0, and the iOS 15.4 postbuild check passed (195 files).
+- `kms:validate`, `kms:check-generated`, `kms:assemble:internal` and the `kms/site-internal` build: 0.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1-R3 | PASS | Rule tests: null cases, exact fields for Silver £50 1.25× / Gold £100 1.5×, every badge boundary, BST, never Flash, fingerprint changes. `lib/promotion-fingerprint.ts` has one `fnv1aHex`, used by `promotionFingerprint` and `festiveBonusCard`; `tests/promotion-fingerprint.test.ts` is unchanged and passes. |
+| R4, R5 | PASS | Service tests pass. Preview, no period: `/api/promotions/widget` → `{"promotions":[],"bonus":null}`. After adding "Christmas" 23 Dec – 6 Jan as `demo-store-admin`, it returned `bonus` with id `bonus-<uuid>`, "Christmas bonus", both tier lines from dev's tiers and "Ends Wed 6 Jan". `promotions` stayed `[]` (dev has no live deals). `urgency` was `null`, which is correct by R2: 14.7 days left rounds up to 15. See the note below. |
+| R6-R8 | PASS | Panel tests pass. Browser, `/` in a fresh session: the tab "Ending soon deals (1)" showed for the bonus alone and opened by itself. The panel held the medallion (decorative, `alt=""`), "Christmas bonus", both tier lines, "Ends Wed 6 Jan", See rewards and Hide this bonus, with no Quick View. See rewards closed the panel and opened the Rewards panel. Hide this bonus removed the card and the tab, and they stayed gone after a reload, so a real uuid id survives the cookie. |
+| R9 | PASS, 360 px unverified | `/categories`: the row's first child is the bonus card, 208 px wide (the row's `lg:w-52`, the same as a deal card), with See rewards only. Clicking it opened the Rewards panel. **360 px not checked in a browser:** Chrome refused to resize the window, and the app's frame headers block an iframe. The card takes its width from the row's shared classes (`w-40` below 640 px) and has no `nowrap` text. |
+| R10 | PASS | Card tests pass. During the period, `/account/loyalty` and the Rewards panel showed the Standard/Silver/Gold rows, "Christmas bonus on until Wed 6 Jan." and 7 example rows. After Remove, both showed only the Standard row, "100 points = …" and "Silver and Gold bonus rates return during festive periods.", with no table. |
+| R11 | PASS | The vendor-copy guard passes. A grep of the new and changed components found no store name, tier name or figure; `per £1` is a unit, and the "100 points" line comes from `#1908`. |
+| R12 | PASS | Store-admin guide 2.35.0 (Loyalty, Ending Soon, `#1908` post-ship step 6 for the card); shopper guide 1.22.0. The docs site builds. |
+| R13 | PASS | 35 new tests pass. The changes to existing tests match the build notes' list exactly. |
+| R14, R15 | PASS | CHANGELOG entry on the branch; gates as above. |
+
+**Spec-document note (not a code defect):** the R4/R5 row expects an `urgency` for a period running
+from today to today + 14. Under R2 that period always has 15 days left (both days count), so its
+`urgency` is `null`. The row is inconsistent with R2. On staging (SC-1, ending 6 Jan), the badge first
+appears on 24 Dec.
+
+**Observed, not this slice:** the Shop row's left scroll arrow sits over the first card's left edge,
+covering the "C" of "Christmas bonus" at 1280 px. `HorizontalScroller` is unchanged, so deal cards in
+that position get the same overlap.
+
+**Not verified:** 360 px rendering (above); a real phone. Dev data restored: no bonus periods.
