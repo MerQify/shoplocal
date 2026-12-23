@@ -54,6 +54,12 @@ reconciliation. If overall project state did not materially change, leave this f
   runs. AFC staging already has an "X'Mas" period to 26 Dec; the other staging stores and both
   production databases have none.
 
+  **`#1913` (bonus period pictures, "special occasions" wording, staff preview) joins the same release
+  (owner, 23 Dec).** It adds migration `20261223120000_bonus_period_image` (additive), so its staging
+  merge needs owner approval. Built on `feature/1913-bonus-image-preview` (worktree
+  `shoplocal-wt-1889`, carries the `#1910` post-ship docs). On 23 Dec it awaits the owner applying the
+  migration to dev, then Validate.
+
   **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
   on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
   #1907). `staging` is now `32c5e01`. All three migrations are additive and applied on dev and both
