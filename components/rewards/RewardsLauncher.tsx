@@ -11,7 +11,6 @@ import {
   REFERRAL_COOKIE,
   type ConsentValue,
 } from "@/lib/storage-keys";
-import { OPEN_REWARDS_EVENT } from "@/lib/rewards-events";
 import { Icon } from "@/components/icons/Icon";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 
@@ -65,13 +64,6 @@ export function RewardsLauncher({
     };
     window.addEventListener(CONSENT_CHANGE_EVENT, onConsent);
     return () => window.removeEventListener(CONSENT_CHANGE_EVENT, onConsent);
-  }, []);
-
-  // #1910 R8 — the festive bonus card's "See rewards" opens the panel; data loads as on a click.
-  useEffect(() => {
-    const onOpen = () => setOpen(true);
-    window.addEventListener(OPEN_REWARDS_EVENT, onOpen);
-    return () => window.removeEventListener(OPEN_REWARDS_EVENT, onOpen);
   }, []);
 
   // Fetch rewards data when opened if not already present

@@ -4,7 +4,7 @@ title: "Shopping Guide & Help Center"
 audience: [shopper]
 type: guide
 status: approved
-version: "1.23.0"
+version: "1.24.0"
 updated: 2026-12-23
 visibility: public
 summary: "A complete guide for customers on how to browse, place orders, and manage their account."
@@ -21,7 +21,7 @@ Welcome! This guide explains how to find what you need, place orders, and make t
   - **What's in it:** every deal there has a discount code and shows exactly when it ends, in UK time, soonest first. Its badge tells you how soon: **Last Chance!** (the last day), **Flash Deal!** (a short sale with 2-3 days left), **Hurry, Ends Soon!** (2-3 days left), **Ends Within a Week!** or **Don't Miss Out!** (up to 14 days left).
   - **Using it:** swipe sideways or use the arrows to move between deals. Choose **Close ending soon deals**, press Esc or tap the tab again to fold it away.
   - **Hide this deal** stops that deal showing until you close your browser. If a deal needs a minimum spend, the panel tells you how much more to add.
-  - **Special-occasion bonus:** while the shop runs a bonus period for a special occasion, a bonus card comes first. It shows the occasion's picture if the shop added one, the higher points rates for bigger orders, when the bonus ends and, in its last 14 days, a countdown badge. **See rewards** opens the **Rewards** panel; **Hide this bonus** hides the card until you close your browser.
+  - **Special-occasion bonus:** while the shop runs a bonus period for a special occasion, a bonus card comes first. It shows the occasion's picture if the shop added one, the higher points rates for bigger orders, when the bonus ends and, in its last 14 days, a countdown badge. **See rewards** opens your **Loyalty & Rewards** page (sign in first if you are not signed in); **Hide this bonus** hides the card until you close your browser.
   - **On the Shop page** (Categories), the same deals (and the bonus card, when there is one) are in an **Ending Soon** row after the WhatsApp banner, followed by **All deals**: every other offer you can use.
   - **Other offers** are in the homepage carousel; one marked **New** started in the last three days. Its last card, **More Deals**, takes you to **All deals**.
 - **Categories:** Use the menu to browse by category (e.g., Fresh Produce, Meat).

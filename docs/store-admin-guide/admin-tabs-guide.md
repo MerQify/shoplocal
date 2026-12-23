@@ -4,7 +4,7 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.36.0"
+version: "2.37.0"
 updated: 2026-12-23
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
@@ -185,6 +185,9 @@ coming up. It changes after each save, and is not shown while loyalty is off.
 PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run. Step 6
 (`#1910`): 2026-12-23 after PR #1911 (`32c5e01`), `/api/promotions/widget` only: `bonus` null on the
 two hosts with no period, and AFC staging's "X'Mas" card returned; the browser part not yet run.
+Steps 7-8 (`#1913`): 2026-12-23 after PR #1914 (`42194f2`), `/api/promotions/widget` only: AFC
+staging's card carries `imageUrl` (null, no picture yet), so the migration ran; the browser part not
+yet run.
 1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
    tiers, `periods` and `today`, and no `tier` key.
 2. As a store admin, open `/staff/loyalty` → **What shoppers see**, **Bonus periods (special
@@ -198,7 +201,8 @@ two hosts with no period, and AFC staging's "X'Mas" card returned; the browser p
    you want the bonus live.
 6. With a period running (`#1910`), open the home page → the **Ending Soon** tab appears even with no
    deals, and its first entry is `<name> bonus` with one line per tier, "Ends `<last day>`" and
-   **See rewards**, which closes the panel and opens the Rewards panel. The Shop page's Ending Soon
+   **See rewards**, which opens the shopper's **Loyalty & Rewards** page (`/account/loyalty`,
+   `#1915`; signed-out shoppers sign in first). The Shop page's Ending Soon
    row starts with the same card, and the number of deals shown is unchanged.
 7. With a period running (`#1913`), **Generate with AI** on it → a picture appears, marked as an AI
    picture; **Approve picture** clears the mark. Reload the home page in a private window → the
@@ -483,7 +487,8 @@ badges they carry, are explained in the staff guide's Promotions section.
 on, at least one tier earns more than the standard rate, and today falls in one of your bonus
 periods (see **Loyalty** above). It names the period, shows its picture if it has one (`#1913`, see
 **Loyalty** above), lists each tier's rate and order value from your settings, says when the bonus ends, and carries the same countdown badges as a deal once it has
-14 days or fewer left (never **Flash Deal!**). Its **See rewards** button opens the Rewards panel.
+14 days or fewer left (never **Flash Deal!**). Its **See rewards** button opens the shopper's **Loyalty & Rewards** page
+(`/account/loyalty`; signed-out shoppers are asked to sign in first, `#1915`).
 **It is extra to this number**: it never takes a deal's place, and with no deals the tab still
 appears for the card alone. Shoppers can hide it for their session in the panel; it comes back if you
 change the period, its picture or the rates. To stop showing it, remove the period.

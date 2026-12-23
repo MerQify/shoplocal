@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QuickViewProvider } from "@/components/product/quick-view-context";
 import { PromotionWidget } from "@/components/promotions/PromotionWidget";
 import { EndingSoonRow } from "@/components/promotions/EndingSoonRow";
 import { LoyaltyRatesCard } from "@/components/rewards/LoyaltyRatesCard";
-import { RewardsLauncher } from "@/components/rewards/RewardsLauncher";
 import { DEAL_BUTTON_CLASSES } from "@/lib/deal-button";
 import {
   bonusEndsAt,
@@ -15,10 +14,8 @@ import {
   type FestiveBonusInput,
 } from "@/lib/festive-bonus";
 import { fnv1aHex, promotionFingerprint } from "@/lib/promotion-fingerprint";
-import { OPEN_REWARDS_EVENT, openRewardsPanel } from "@/lib/rewards-events";
 import type { LoyaltyRatesData, LoyaltyTier } from "@/lib/loyalty";
 import type { WidgetPromotion } from "@/lib/promotion-widget";
-import type { RewardsData } from "@/components/rewards/RewardsPanel";
 import { FIXTURE_NOW, flashRow } from "./fixtures/promotion-row";
 
 /**
@@ -345,7 +342,7 @@ describe("PromotionWidget with a bonus (R6-R8)", () => {
     expect(panel.textContent).toContain("Silver: 1.25 points per £1 on orders of £50.00 or more.");
     expect(panel.textContent).toContain("Ends Wed 6 Jan");
     expect(panel.textContent).toContain("Don't Miss Out!");
-    expect(within(panel).getByRole("button", { name: /See rewards/ }).className).toBe(
+    expect(within(panel).getByRole("link", { name: /See rewards/ }).className).toBe(
       DEAL_BUTTON_CLASSES,
     );
     // The medallion stands in for a deal picture, and there is no Quick View.
@@ -370,40 +367,18 @@ describe("PromotionWidget with a bonus (R6-R8)", () => {
     );
   });
 
-  it("See rewards closes the panel and opens the Rewards panel", async () => {
-    const opened = vi.fn();
-    window.addEventListener(OPEN_REWARDS_EVENT, opened);
+  it("See rewards links to the shopper's Loyalty & Rewards page (#1915)", async () => {
     renderPanel({ promotions: [], bonus: BONUS });
-    const tab = await screen.findByRole("button", { name: "Ending soon deals (1)" });
-    fireEvent.click(tab);
-    expect(tab.getAttribute("aria-expanded")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: /See rewards/ }));
-    expect(opened).toHaveBeenCalledTimes(1);
-    expect(tab.getAttribute("aria-expanded")).toBe("false");
-    window.removeEventListener(OPEN_REWARDS_EVENT, opened);
-  });
-});
-
-describe("RewardsLauncher (R8)", () => {
-  it("opens on the event", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => new Promise(() => {})),
-    );
-    render(<RewardsLauncher initialData={null as RewardsData | null} vendorName="Example Store" />);
-    const button = screen.getByRole("button", { name: "Open rewards and loyalty panel" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    act(() => openRewardsPanel());
-    expect(
-      screen.getByRole("button", { name: "Close rewards panel" }).getAttribute("aria-expanded"),
-    ).toBe("true");
+    await screen.findByRole("button", { name: "Ending soon deals (1)" });
+    const link = screen.getByRole("link", { name: /See rewards/ });
+    expect(link.getAttribute("href")).toBe("/account/loyalty");
+    expect(link.className).toBe(DEAL_BUTTON_CLASSES);
+    expect(screen.queryByRole("button", { name: /See rewards/ })).toBeNull();
   });
 });
 
 describe("EndingSoonRow with a bonus (R9)", () => {
   it("puts the bonus card first, with See rewards and no hide or Quick View", () => {
-    const opened = vi.fn();
-    window.addEventListener(OPEN_REWARDS_EVENT, opened);
     const { container } = render(<EndingSoonRow deals={[]} bonus={BONUS} />);
     const items = container.querySelector("[data-ending-soon] ul")!.children;
     expect(items).toHaveLength(1);
@@ -413,9 +388,12 @@ describe("EndingSoonRow with a bonus (R9)", () => {
     expect(card.textContent).toContain("Christmas bonus");
     expect(card.textContent).toContain("Gold: 1.5 points per £1 on orders of £100.00 or more.");
     expect(within(card).queryByRole("button", { name: /hide|quick view/i })).toBeNull();
-    fireEvent.click(within(card).getByRole("button", { name: /See rewards/ }));
-    expect(opened).toHaveBeenCalledTimes(1);
-    window.removeEventListener(OPEN_REWARDS_EVENT, opened);
+    // #1915 — a link to the shopper's Loyalty & Rewards page, not a panel button.
+    expect(
+      within(card)
+        .getByRole("link", { name: /See rewards/ })
+        .getAttribute("href"),
+    ).toBe("/account/loyalty");
   });
 
   it("lists the bonus before the deals", () => {
