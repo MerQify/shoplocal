@@ -1,6 +1,7 @@
 import { getPrisma } from "@/lib/db";
 import { getCurrentVendorId } from "@/lib/tenant";
-import { REFERRAL_DISCOUNT_PENCE, REFERRAL_REWARD_POINTS } from "@/lib/referrals";
+import { DEFAULT_REFERRAL_OFFER, type ReferralOffer } from "@/lib/referrals";
+import { getReferralOffer } from "@/lib/repositories/referral-offer";
 import {
   countReferralRedemptions,
   getOrCreateReferralCode,
@@ -11,6 +12,8 @@ export interface ReferralStats {
   referralCode: string;
   completedCount: number;
   discountOffPence: number;
+  /** #1902 — the store's referral minimum order, pence. */
+  minOrderPence: number;
   rewardPoints: number;
 }
 
@@ -25,17 +28,28 @@ export interface ReferralStats {
  * "unavailable" rather than sharing a link that would not work.
  */
 export async function getReferralStats(userId: string): Promise<ReferralStats> {
-  const fixed = { discountOffPence: REFERRAL_DISCOUNT_PENCE, rewardPoints: REFERRAL_REWARD_POINTS };
   try {
     const prisma = getPrisma();
     const vendorId = await getCurrentVendorId();
-    const [referralCode, completedCount] = await Promise.all([
+    // #1902 — the store's own offer, read alongside the code; the copy and the code agree.
+    const [referralCode, completedCount, offer] = await Promise.all([
       getOrCreateReferralCode(prisma, vendorId, userId),
       countReferralRedemptions(prisma, vendorId, userId),
+      getReferralOffer(prisma, vendorId),
     ]);
-    return { referralCode, completedCount, ...fixed };
+    return { referralCode, completedCount, ...asStats(offer) };
   } catch (error) {
     console.error("Referrals: reading or creating the shopper's referral code failed", error);
-    return { referralCode: "", completedCount: 0, ...fixed };
+    // No code is shared in this branch (the card shows "unavailable"), so the defaults only fill
+    // the copy around it.
+    return { referralCode: "", completedCount: 0, ...asStats(DEFAULT_REFERRAL_OFFER) };
   }
+}
+
+function asStats(offer: ReferralOffer) {
+  return {
+    discountOffPence: offer.discountPence,
+    minOrderPence: offer.minOrderPence,
+    rewardPoints: offer.rewardPoints,
+  };
 }

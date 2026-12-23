@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { addBundleToCart } from "@/features/cart/add-bundle-to-cart";
 import { formatPrice } from "@/components/product/format-price";
 import { ImageWithFallback } from "@/components/ui/ImageWithFallback";
 import { Card } from "@/components/ui/Card";
 import {
   availableBundleItems,
+  bundleAddLabel,
   bundleRegularPence,
   bundleSavingPence,
   bundleTotalPence,
@@ -12,6 +12,8 @@ import {
 } from "@/lib/bundle-pricing";
 import { IconMedallion } from "@/components/icons/IconMedallion";
 import { savingLabel } from "@/lib/price-psychology";
+import { BundleQuickViewButtons, BundleQuickViewNameLink } from "./BundleQuickViewTrigger";
+import type { BundleQuickViewData } from "@/components/product/quick-view-context";
 
 interface BundleCardProps {
   id: string;
@@ -71,6 +73,12 @@ interface BundleCardProps {
  * 44px tall below `lg` like the product card's add control (`specs/design-system.md`, "Touch
  * targets"). The saving leads, as a badge on the photo in the product card's markdown style and
  * from the same `savingLabel`, and stays as text under the price so it is never image-only.
+ *
+ * #1897 — QUICK VIEW, LIKE A PRODUCT CARD. Where the card links to the bundle's page, it carries the
+ * product card's three Quick View triggers (`BundleQuickViewTrigger.tsx`: the hover overlay, the
+ * mobile eye button and a plain click on the name) and opens the bundle in the same drawer. The card
+ * itself stays a server component; only those triggers are client islands. On the bundle's own page
+ * (`linkToPage={false}`) there is nothing to preview, so there are no triggers.
  */
 /** A bundle with no photo, or whose stored photo is missing (#655): the same box either way. */
 function NoBundleImage() {
@@ -99,6 +107,9 @@ export function BundleCard({
   const savingBadge = savingPence > 0 ? savingLabel(regularPence, totalPence) : null;
   // #1831 — units, not distinct products: "4 × Medium Chicken" used to sit under "1 item".
   const unitCount = available.reduce((sum, item) => sum + item.quantity, 0);
+  const imageUrl = imageKey && cdnBaseUrl ? `${cdnBaseUrl}/${imageKey}` : null;
+  const quickView: BundleQuickViewData | null =
+    slug && linkToPage ? { id, slug, name, tagline, imageUrl, altText, items } : null;
 
   return (
     <li className="skew-card-wrap">
@@ -108,10 +119,10 @@ export function BundleCard({
             exactly the same size and position a product photo would. */}
         <div className="relative aspect-4/3 w-full shrink-0 overflow-hidden bg-surface-muted">
           <div className="skew-card-inner h-full w-full">
-            {imageKey && cdnBaseUrl ? (
+            {imageUrl ? (
               // #655: a missing object shows the same Package box as a bundle with no image.
               <ImageWithFallback
-                src={`${cdnBaseUrl}/${imageKey}`}
+                src={imageUrl}
                 alt={altText ?? ""}
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:group-hover:scale-100"
                 fallback={<NoBundleImage />}
@@ -125,18 +136,13 @@ export function BundleCard({
               {savingBadge}
             </div>
           )}
+          {quickView && <BundleQuickViewButtons bundle={quickView} />}
         </div>
 
         <div className="skew-card-inner flex flex-1 flex-col gap-3 p-3.5">
           <div>
             <h3 className="line-clamp-2 text-sm leading-tight font-semibold text-black/90">
-              {slug && linkToPage ? (
-                <Link href={`/bundles/${slug}`} className="hover:text-action hover:underline">
-                  {name}
-                </Link>
-              ) : (
-                name
-              )}
+              {quickView ? <BundleQuickViewNameLink bundle={quickView} /> : name}
             </h3>
             {tagline && <p className="mt-0.5 line-clamp-2 text-xs text-black/60">{tagline}</p>}
           </div>
@@ -176,7 +182,7 @@ export function BundleCard({
                 data-tap-surface="bundle-card"
                 className="flex w-full min-h-tap lg:min-h-0 items-center justify-center whitespace-nowrap rounded-xl bg-action px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-action-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
               >
-                {savingPence > 0 ? "Buy this offer" : `Add all ${unitCount} to basket`}
+                {bundleAddLabel(savingPence, unitCount)}
               </button>
             </form>
           </div>

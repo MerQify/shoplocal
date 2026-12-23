@@ -11,6 +11,11 @@ import { ProductRow } from "@/components/product/ProductRow";
 import { BundleRow } from "@/components/bundle/BundleRow";
 import { getBundlesForStorefront } from "@/lib/bundles-service";
 import { PageContainer } from "@/components/layout/PageContainer";
+import { EndingSoonRow } from "@/components/promotions/EndingSoonRow";
+import { AllDealsSection } from "@/components/promotions/AllDealsSection";
+import { DEFAULT_PRODUCT_GRID_DENSITY } from "@/lib/product-grid-density";
+import { getAllDealsForVisitor, type VisitorDeals } from "@/lib/promotion-widget-service";
+import { getStorefrontSession } from "@/lib/storefront-session";
 
 // Without this, Next's build-time static optimization tries to prerender this
 // page in plain Node — but lib/db.ts loads Prisma via @prisma/client/wasm,
@@ -54,6 +59,14 @@ export default async function CategoriesPage() {
   const cartQuantities = await getRequestCartQuantities();
   // #232 — request-memoised, so both product rows below share ONE favourite query.
   const favouriteState = await getRequestFavouriteState();
+  // #1896 R24/R25 — this visitor's Ending Soon row and "All deals", from one read. A failed read
+  // leaves both sections out; the rest of the Shop page still renders.
+  const deals: VisitorDeals = await getStorefrontSession()
+    .then((session) => getAllDealsForVisitor(session?.user?.id ?? null))
+    .catch((error: unknown) => {
+      console.error("Shop page deals could not be read:", error);
+      return { endingSoon: [], more: [], bonus: null };
+    });
   const { CDN_BASE_URL } = getEnv();
   const qrImageUrl =
     profile?.whatsappCommunityQrKey && CDN_BASE_URL
@@ -71,6 +84,15 @@ export default async function CategoriesPage() {
         vendorName={profile?.name ?? ""}
         whatsappCommunityUrl={profile?.whatsappCommunityUrl ?? null}
         qrImageUrl={qrImageUrl}
+      />
+
+      {/* #1896 — after the WhatsApp banner: the Ending Soon row (the store's limit, soonest first),
+          then every other deal this visitor can use. The home carousel's "More Deals" card links to
+          #all-deals. */}
+      <EndingSoonRow deals={deals.endingSoon} bonus={deals.bonus} />
+      <AllDealsSection
+        deals={deals.more}
+        density={profile?.productGridDensity ?? DEFAULT_PRODUCT_GRID_DENSITY}
       />
 
       {/* P8.5c (#347): after the departments, before the product rows — the

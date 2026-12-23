@@ -20,9 +20,13 @@ const CODE_SHAPE = /^REF-[A-HJ-NP-Z2-9]{8}$/;
 const findFirst = vi.fn();
 const create = vi.fn();
 const count = vi.fn();
+// #1902 — a new code reads the store's referral offer; no settings row means the defaults, which is
+// what the R7 assertion below pins (REFERRAL_DISCOUNT_PENCE / MIN_REFERRAL_ORDER_PENCE).
+const vendorConfigFindUnique = vi.fn(async () => null);
 const prisma = {
   discountCode: { findFirst, create },
   discountRedemption: { count },
+  vendorConfig: { findUnique: vendorConfigFindUnique },
 } as never;
 
 const violation = (code: string) => Object.assign(new Error("unique"), { code });

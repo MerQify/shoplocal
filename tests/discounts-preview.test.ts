@@ -93,10 +93,26 @@ function readOnlyDb(code: CodeRow | null, priorUses = 0, loyaltyEnabled = true) 
       deleteMany: refuse,
     },
     product: {
-      findMany: vi.fn(async () => [] as Array<{ id: string }>),
+      findMany: vi.fn(async () => [] as unknown[]),
     },
+    // #1889 — the other live coded promotions and bundle constituents the eligibility rule reads.
+    promotion: { findMany: vi.fn(async () => [] as unknown[]) },
+    bundleItem: { findMany: vi.fn(async () => [] as unknown[]) },
   };
 }
+
+/** #1889 — a product row as `loadCodeEligibility` selects it. Full price unless overridden. */
+const productFacts = (
+  id: string,
+  categoryId: string,
+  overrides: { basePrice?: number; originalPrice?: number | null; parentId?: string | null } = {},
+) => ({
+  id,
+  basePrice: overrides.basePrice ?? 100,
+  originalPrice: overrides.originalPrice ?? null,
+  categoryId,
+  category: { parentId: overrides.parentId ?? null },
+});
 
 /** The same reads, plus the one write `claimCode` makes, which succeeds. */
 function claimingDb(code: CodeRow | null, priorUses = 0, loyaltyEnabled = true) {
@@ -327,7 +343,10 @@ describe("department-scoped promotional discounts", () => {
 
     const db = readOnlyDb(codeRow);
     // Mock product lookup: only BUTCHERY_ITEM belongs to BUTCHERY_CAT
-    db.product.findMany = vi.fn(async () => [{ id: BUTCHERY_ITEM }]);
+    db.product.findMany = vi.fn(async () => [
+      productFacts(BUTCHERY_ITEM, BUTCHERY_CAT),
+      productFacts(BAKERY_ITEM, "cat-bakery"),
+    ]);
 
     const result = await previewCode(db as never, VENDOR, {
       code: "MEAT10",
@@ -335,8 +354,8 @@ describe("department-scoped promotional discounts", () => {
       subtotalPence: 3000, // £30.00 total cart
       deliveryFeePence: 300,
       cartItems: [
-        { productId: BUTCHERY_ITEM, lineTotalPence: 2000 }, // £20.00 Butchery
-        { productId: BAKERY_ITEM, lineTotalPence: 1000 }, // £10.00 Bakery
+        { productId: BUTCHERY_ITEM, quantity: 20, lineTotalPence: 2000 }, // £20.00 Butchery
+        { productId: BAKERY_ITEM, quantity: 10, lineTotalPence: 1000 }, // £10.00 Bakery
       ],
     });
 
@@ -365,14 +384,14 @@ describe("department-scoped promotional discounts", () => {
 
     const db = readOnlyDb(codeRow);
     // No matching products in the department
-    db.product.findMany = vi.fn(async () => []);
+    db.product.findMany = vi.fn(async () => [productFacts(BAKERY_ITEM, "cat-bakery")]);
 
     const result = await previewCode(db as never, VENDOR, {
       code: "MEAT10",
       userId: "u-1",
       subtotalPence: 1000,
       deliveryFeePence: 300,
-      cartItems: [{ productId: BAKERY_ITEM, lineTotalPence: 1000 }],
+      cartItems: [{ productId: BAKERY_ITEM, quantity: 10, lineTotalPence: 1000 }],
     });
 
     expect(result).toEqual({ ok: false, reason: "NO_ELIGIBLE_ITEMS" });
@@ -396,6 +415,10 @@ describe("department-scoped promotional discounts", () => {
     });
 
     const db = readOnlyDb(codeRow);
+    db.product.findMany = vi.fn(async () => [
+      productFacts(BUTCHERY_ITEM, BUTCHERY_CAT),
+      productFacts(BAKERY_ITEM, "cat-bakery"),
+    ]);
 
     const result = await previewCode(db as never, VENDOR, {
       code: "ALL10",
@@ -403,8 +426,8 @@ describe("department-scoped promotional discounts", () => {
       subtotalPence: 3000,
       deliveryFeePence: 300,
       cartItems: [
-        { productId: BUTCHERY_ITEM, lineTotalPence: 2000 },
-        { productId: BAKERY_ITEM, lineTotalPence: 1000 },
+        { productId: BUTCHERY_ITEM, quantity: 20, lineTotalPence: 2000 },
+        { productId: BAKERY_ITEM, quantity: 10, lineTotalPence: 1000 },
       ],
     });
 
@@ -413,5 +436,132 @@ describe("department-scoped promotional discounts", () => {
       // Full cart is discounted: 10% of £30.00 = £3.00 (300p)
       expect(result.discountPence).toBe(300);
     }
+  });
+});
+
+/**
+ * #1889 R3–R7 — a percentage or fixed-amount code skips lines already discounted. The rule itself
+ * is unit-tested in tests/discount-eligibility.test.ts; these prove `previewCode` wires it in.
+ */
+describe("#1889 codes skip items already on offer", () => {
+  const FULL = "prod-full";
+  const WAS = "prod-was";
+  const MULTI = "prod-multi";
+  const storeWide10 = () => aCode({ kind: "PERCENTAGE", value: 1000 });
+
+  function dbWithBasket(code: CodeRow) {
+    const db = readOnlyDb(code);
+    db.product.findMany = vi.fn(async () => [
+      productFacts(FULL, "cat-a"),
+      productFacts(WAS, "cat-a", { originalPrice: 150 }),
+      productFacts(MULTI, "cat-a", { basePrice: 500 }),
+    ]);
+    return db;
+  }
+
+  it("takes the code off full-price lines only and reports what it applied to", async () => {
+    const db = dbWithBasket(storeWide10());
+    const result = await previewCode(db as never, VENDOR, {
+      ...base,
+      code: "ALL10",
+      userId: USER,
+      subtotalPence: 4800,
+      cartItems: [
+        { productId: FULL, quantity: 20, lineTotalPence: 2000 },
+        { productId: WAS, quantity: 10, lineTotalPence: 1000 },
+        { productId: MULTI, quantity: 4, lineTotalPence: 1800 },
+      ],
+    });
+    expect(result).toEqual(
+      expect.objectContaining({ ok: true, discountPence: 200, eligibleSubtotalPence: 2000 }),
+    );
+    // #1893 R3 — the lines it applied to, for the order's VAT split.
+    if (result.ok) expect(result.eligibleProductIds).toEqual([FULL]);
+  });
+
+  it("refuses with ALREADY_DISCOUNTED when every in-scope line is already discounted", async () => {
+    const db = dbWithBasket(storeWide10());
+    const result = await previewCode(db as never, VENDOR, {
+      ...base,
+      code: "ALL10",
+      userId: USER,
+      subtotalPence: 2800,
+      cartItems: [
+        { productId: WAS, quantity: 10, lineTotalPence: 1000 },
+        { productId: MULTI, quantity: 4, lineTotalPence: 1800 },
+      ],
+    });
+    expect(result).toEqual({ ok: false, reason: "ALREADY_DISCOUNTED" });
+  });
+
+  it("skips a line another live coded promotion targets", async () => {
+    const db = dbWithBasket(storeWide10());
+    db.promotion.findMany = vi.fn(async () => [
+      { productId: null, categoryId: "cat-a", bundleId: null },
+    ]);
+    const result = await previewCode(db as never, VENDOR, {
+      ...base,
+      code: "ALL10",
+      userId: USER,
+      subtotalPence: 2000,
+      cartItems: [{ productId: FULL, quantity: 20, lineTotalPence: 2000 }],
+    });
+    expect(result).toEqual({ ok: false, reason: "ALREADY_DISCOUNTED" });
+  });
+
+  it("judges the minimum spend on the eligible subtotal", async () => {
+    const db = dbWithBasket(aCode({ kind: "PERCENTAGE", value: 1000, minSubtotalPence: 2500 }));
+    const result = await previewCode(db as never, VENDOR, {
+      ...base,
+      code: "MIN25",
+      userId: USER,
+      subtotalPence: 3000,
+      cartItems: [
+        { productId: FULL, quantity: 20, lineTotalPence: 2000 },
+        { productId: WAS, quantity: 10, lineTotalPence: 1000 },
+      ],
+    });
+    expect(result).toEqual({ ok: false, reason: "BELOW_MINIMUM" });
+  });
+
+  it("leaves a FREE_DELIVERY code unaffected by discounted lines", async () => {
+    const code = { ...aCode({ value: 0 }), kind: "FREE_DELIVERY" } as unknown as CodeRow;
+    const db = dbWithBasket(code);
+    const result = await previewCode(db as never, VENDOR, {
+      ...base,
+      code: "FREEDEL",
+      userId: USER,
+      subtotalPence: 1000,
+      cartItems: [{ productId: WAS, quantity: 10, lineTotalPence: 1000 }],
+    });
+    expect(result).toEqual(expect.objectContaining({ ok: true, discountPence: 300 }));
+    expect(db.promotion.findMany).not.toHaveBeenCalled();
+    // #1893 R3 — no eligibility ran, so no VAT split.
+    if (result.ok) expect(result.eligibleProductIds).toBeUndefined();
+  });
+
+  it("claimCode reaches the same decision as previewCode", async () => {
+    const db = claimingDb(storeWide10());
+    db.product.findMany = vi.fn(async () => [
+      productFacts(FULL, "cat-a"),
+      productFacts(WAS, "cat-a", { originalPrice: 150 }),
+    ]);
+    const input = {
+      ...base,
+      code: "ALL10",
+      userId: USER,
+      subtotalPence: 3000,
+      cartItems: [
+        { productId: FULL, quantity: 20, lineTotalPence: 2000 },
+        { productId: WAS, quantity: 10, lineTotalPence: 1000 },
+      ],
+    };
+    const preview = await previewCode(db as never, VENDOR, input);
+    const claim = await claimCode(db as never, VENDOR, input);
+    expect(preview).toEqual(expect.objectContaining({ ok: true, discountPence: 200 }));
+    expect(claim).toEqual(expect.objectContaining({ ok: true }));
+    if (claim.ok) expect(claim.claim.discountPence).toBe(200);
+    // #1893 R3 — the claim carries the eligible lines out to placeOrder.
+    if (claim.ok) expect(claim.claim.eligibleProductIds).toEqual([FULL]);
   });
 });

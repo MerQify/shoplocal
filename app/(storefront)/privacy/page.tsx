@@ -13,6 +13,7 @@ import {
   CONSENT_COOKIE,
   REFERRAL_COOKIE,
   FILTERS_COLLAPSED_KEY,
+  PROMO_WIDGET_COOKIE,
 } from "@/lib/storage-keys";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PLATFORM_LEGAL_PROVIDER } from "@/lib/platform-defaults";
@@ -233,6 +234,16 @@ export default async function PrivacyPage() {
               <span>
                 Shown in your browser as{" "}
                 <span className="font-semibold">{FILTERS_COLLAPSED_KEY}</span>.
+              </span>
+            </li>
+            {/* #1872 — a browser-session cookie (no expiry), so the browser deletes it on close. */}
+            <li>
+              Remembers, for this browser session only, that the Ending Soon panel has opened and
+              which deals you hid. It is deleted when you close your browser and holds no personal
+              information.{" "}
+              <span>
+                Shown in your browser as{" "}
+                <span className="font-semibold">{PROMO_WIDGET_COOKIE}</span>.
               </span>
             </li>
             <li>

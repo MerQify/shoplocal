@@ -24,6 +24,8 @@ vi.mock("@/lib/categories-service", () => ({
   getCategoryRepository: () => ({ listTopLevel: async () => [] }),
 }));
 vi.mock("@/lib/promotions-service", () => ({ getLivePromotionsForStorefront: async () => [] }));
+// #1872 — the landing page now reads the session for the carousel's customer-type filter; a guest.
+vi.mock("@/lib/storefront-session", () => ({ getStorefrontSession: async () => null }));
 vi.mock("@/lib/customer-feedback-service", () => ({
   getCustomerFeedbackRepository: () => ({
     listApproved: async () => [],

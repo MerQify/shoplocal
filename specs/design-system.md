@@ -4,8 +4,8 @@ title: Design System
 audience: [dev]
 type: doc
 status: approved
-version: "1.27.0"
-updated: 2026-11-12
+version: "1.33.0"
+updated: 2026-12-22
 visibility: internal
 summary: The authored decision doc for Aheed's visual language — brand-kit colors, typography, shape tokens, per-vendor runtime theming (primitive + semantic override), and the open items (logo assets, danger-color role) carried into later phases.
 tags: [design-system, tokens, brand, multi-tenancy]
@@ -460,6 +460,9 @@ both the hook and the `tap` class:
   below `lg` the row takes its height from them and Add stretches to match;
 - `gallery-arrow`: the Quick View carousel's previous and next arrows, a 44px button around the same
   32px circle.
+- `bundle-quick-view` (`#1897`): the add-to-basket button in Quick View's bundle mode
+  (`BundleQuickViewContent`), 44px at every width. A bundle card's own Quick View triggers reuse
+  the product card's classes, so its mobile eye button is the same 44px box around a 28px circle.
 
 `#981` covered the review controls `#979` left out, on **both** surfaces that render them — Quick
 View and the product page, which share `ReviewForm` and `StarRatingInput`:
@@ -632,6 +635,76 @@ background.
   Rewards, the cart or the contact trigger. **Moving any floating button higher means raising this
   padding too.**
 
+## Floating surfaces: layer order (#1872, 2026-12-20)
+
+Several controls float over the storefront. Their order is fixed, lowest first:
+
+| Layer | Surfaces |
+| --- | --- |
+| `z-30` | The Ending Soon tab and panel |
+| `z-40` | The sticky `<header>`, **a stacking context**: the floating cart button and the cart drawer render inside it, so their own `z-50` only orders them within the header |
+| `z-50` | Cookie banner, `FloatingContact`, `RewardsLauncher` |
+| `z-[60]` | `CartFeedback` (the "added to basket" message) |
+
+So the consent choice, the basket and the basket message are never hidden by an offer. **A fixed
+surface meant to sit below the cart drawer must be below `z-40`, not below `z-50`**: the widget first
+shipped to validation at `z-40`, and being later in the DOM it painted over the open drawer and, on
+phones, over the basket button (#1872, 20 Dec 2026). Since #1906 the widget shows,
+and opens by itself, on the home page only, so it never covers an add-to-basket control. While the
+panel is open it sets `data-offers-open` on `<html>`, and `StorefrontChrome` hides `FloatingContact`
+(all widths) and `RewardsLauncher` (below 768 px, where the panel spans most of the width) through
+that attribute. The widget opens by itself only after the cookie banner has been answered, so the
+two never compete. A new floating surface takes a place in this table rather than a new z-index.
+
+**The Ending Soon tab and slide-out panel (#1872 as Flash Deals, renamed by #1896; owner decisions 20 and 21 Dec 2026).**
+- **The tab:** a vertical tab, fixed in the middle of the right edge on every device. Its text is set
+  with `writing-mode: vertical-rl`, not a rotation, so it reads top to bottom and keeps its layout
+  box. A chevron points left while closed and right while open.
+- **The panel:** slides out from the right with the tab attached to its left edge. One fixed strip
+  holds both and moves on `transform` only (300 ms, ease-out, `motion-safe:`). Closed, the strip is
+  translated by everything but the tab, and the panel is `invisible`, so nothing off-screen can take
+  focus. The `visibility` transition applies only on closing: on opening the panel must be visible
+  at once, or focus cannot move to its heading (validation run 3). `inert` would do this, but it needs Safari 15.5 and the floor is 15.4.
+- **Sizing:** the tab is 32 px wide on phones, with a transparent hit area making it 44 px, and
+  44 px from 768 px up. The panel is `min(88vw − 2rem, 360px)` on phones, 400 px on tablet portrait
+  and desktop, and 560 px in tablet landscape, with the picture beside the text there.
+- **Height:** the panel is capped in script so its top clears the sticky header by 8 px and its
+  bottom clears the floating basket button.
+- **Placement:** the tab sits clear of `FloatingContact`, the basket button and the rewards launcher,
+  so none of them overlap it. While the contact **menu** is open, its buttons reach up over the tab,
+  so `FloatingContact` sets `data-contact-open` on `<html>` and the whole widget hides on it, the
+  mirror of `data-offers-open`. On phones it covers a 32 px strip of page content at the right edge,
+  which the owner accepted.
+- **Scrollbar:** the panel's scrolling area uses `.thin-scrollbar` (`app/globals.css`): a 6 px,
+  token-coloured scrollbar. It is for this panel only; other scrolling areas keep the browser
+  default.
+
+**Urgency badges (#1896, owner decisions 21 Dec 2026).** `components/promotions/UrgencyBadge.tsx`
+is the one badge for an Ending Soon deal, used by the panel, the Shop page's Ending Soon row and
+"All deals". It is a bold pill holding a registry icon and the label, on a fixed colour per tier:
+
+| Tier | Label | Icon | Background / text |
+| --- | --- | --- | --- |
+| `last-chance` | Last Chance! | `flame` | `--color-urgency-red` / white |
+| `flash` | Flash Deal! | `lightning` | `--color-urgency-yellow` / `--color-urgency-ink` |
+| `hurry` | Hurry, Ends Soon! | `lightning` | `--color-urgency-yellow` / `--color-urgency-ink` |
+| `within-week` | Ends Within a Week! | `clock` | `--color-urgency-orange` / white |
+| `dont-miss` | Don't Miss Out! | `timer` | `--color-urgency-purple` / white |
+
+- The five `--color-urgency-*` tokens live in `design-system/tokens/tokens.css`. Each pair above
+  is held to 4.5:1 by `tests/design-tokens-contrast.test.ts`.
+- They are the same for every vendor and deliberately absent from `brandStyle()`: the colour means
+  "how soon", not "whose store".
+- Icons come from the registry (Noto artwork), never typed emoji, so the badge looks the same on
+  every device.
+- The badge always sits beside the deal's exact end time. It makes a time claim, so only a deal
+  `lib/promotion-placement.ts` proves will end may carry it.
+
+**The More Deals card (#1896).** The home carousel's last slide is always a "More Deals" card, in
+the next panel tone, linking to `/categories#all-deals`. It counts as a slide for rotation, the dots
+and the slide labels, but not towards the 12-promotion limit. The "All deals" section carries
+`scroll-mt-24`, so the sticky header never covers its heading.
+
 ## Page width: one container, three steps (#1180, 2026-10-20)
 
 **Every page's top-level container is `components/layout/PageContainer.tsx`.** A page does not write
@@ -671,6 +744,34 @@ container; stretching a sign-in form to 672px would be a visible downgrade sold 
 
 **Chrome that is still not on this scale:** `StorefrontFooter.tsx` is `max-w-6xl` while every other
 chrome element is `max-w-7xl`. Left alone by `#1180` deliberately — it is chrome, not a page.
+
+## Shopper detail cards: one shell, one Quick View (#1904, 2026-12-22)
+
+**Every shopper card that stands for something with more detail renders as the product card does.**
+Product cards, bundle cards and deal cards all use:
+- **the same shell:** `Card variant="product"` (`.skew-card`) inside a `.skew-card-wrap` wrapper;
+- **the same picture box:** a 4:3 `aspect-4/3` box, always present;
+- **the same three Quick View triggers:**
+  - a hover "Quick View" button, `hidden sm:flex`;
+  - a 44px (`size-tap`) eye button, `sm:hidden`;
+  - a plain click on the title, which stays a real link, so modified and middle clicks follow it.
+
+  They open the one `QuickViewDrawer`, in product, bundle or deal mode. Bundles and deals take
+  their triggers from `components/product/QuickViewCardTriggers.tsx`.
+
+The rules differ by card only where the content does:
+- **Product photos fill the box** (`object-cover`). **Deal pictures are fitted** (`object-contain`),
+  because they often carry text that cropping would cut (owner decision).
+- **A card shows only the essentials:** title and summary at two lines each, the end date or price,
+  and the main button. The full text, conditions and terms live in Quick View.
+- **One button style per action.** A deal's button is `DEAL_BUTTON_CLASSES` (`lib/deal-button.ts`),
+  the product card's add control, with the promotion's own wording, on the card, in Quick View and
+  in the Ending Soon panel.
+- **Lists of deals use the product grids:** All deals renders through `ProductGrid` with the store's
+  density, and the Ending Soon row uses the bundle row's item width.
+
+Not detail cards, and so outside this rule: home carousel slides (including More Deals), department
+tiles, customer reviews and staff panel cards.
 
 ## Product grids (#962, 2026-10-02)
 
@@ -729,6 +830,7 @@ To ensure compliance with WCAG AA standards (minimum 4.5:1 contrast ratio for te
 - **Heading Hierarchy:** Component heading levels (`h1`, `h2`, `h3`) must not skip ranks in the document flow. Where a visual heading is absent but semantically required (e.g., a "Products" wrapper for `h3` product cards following a category `h1`), inject a visually hidden `<h2 className="sr-only">` to satisfy the hierarchy.
 - **Interactive Elements:** Icon-only buttons (such as quantity increment/decrement controls) must carry explicit `aria-label`s, with inner icons marked `aria-hidden="true"`.
 - **Modal surfaces:** A component that overlays the page (the cart drawer) must carry `role="dialog"`, `aria-modal="true"` and an `aria-labelledby` naming its own heading; move focus into itself on open, trap `Tab`/`Shift+Tab` within itself while open, restore focus to the opener on close, and close on `Escape`. A non-blocking banner (the cookie banner) must **not** trap focus — trapping there would be a defect, not compliance.
+  **The Ending Soon panel (`components/promotions/PromotionWidget.tsx`, #1872, #1896) is a non-blocking surface too**: its panel carries `role="dialog"` with `aria-modal="false"` and does **not** trap focus, because the page behind it stays usable. Opening it from its tab moves focus to its heading, and `Escape`, **Close flash deals** or the tab itself (it carries `aria-expanded`) closes it and returns focus to the tab; opening **by itself** (once per browser session) never moves focus, since an unrequested focus jump fails WCAG 3.2.1.
 - **Disclosure surfaces** (added P2.6 slice 5, #568). A surface that reveals content **in place**, without blocking the page behind it, is a native `details` disclosure — not a dialog. It must **not** carry `role="dialog"`, `aria-modal`, a focus trap or an `Escape` handler; adding them there is the same category error as trapping focus in the cookie banner, just in the other direction. Two things follow from choosing `details` rather than a client-controlled panel, and both are the point rather than a side effect: it works with **no client JavaScript**, and because every interaction inside this storefront's filter surfaces is a real navigation, the next page arrives with the disclosure closed on its own — no `usePathname` effect, and so no exposure to the dependency-array trap `CLAUDE.md` records for the cart drawer. **The deciding question is not "does it slide in?" but "can the shopper still do this with JavaScript off?"** `#568`'s mobile filter panel looks exactly like a drawer and is a disclosure, because the filters it holds are reachable today at every viewport without JavaScript, and putting them behind a JS-only opener would have removed a capability rather than added one. The cart drawer is legitimately a dialog by the same test: `/cart` is a real page behind it, so nothing is lost when its JavaScript does not run.
 - **What may and may not be duplicated across a disclosure's two branches** (added 2026-09-09, #681). `FilterPanel` renders `ProductFilterForm` **twice** — once inside the below-`md` `details` disclosure, once inside the `md`-and-above `aside` — because CSS cannot move one node between two containers. That is safe **only** because of a property that file states explicitly: the form uses no `id` attributes and labels by wrapping its inputs, so nothing is duplicated that the accessibility tree or a `form=` reference could confuse. **The general rule is that the exemption is narrow and does not extend to landmarks.** A `nav`, `main`, `header`, `aside` or anything carrying an `aria-label` renders **once**, outside both branches — two copies put two identically-named landmarks in the accessibility tree, which is a real defect for a screen-reader user navigating by landmark even though it is invisible on screen. `#681`'s `CollectionNav` therefore sits above the panel rather than inside it, which has the second benefit of keeping the storefront's collection entry points visible on a narrow viewport instead of collapsing them behind the disclosure — **an entry point hidden by default is not an entry point**. When adding anything to a duplicated branch, the question to ask is: would two of these confuse the accessibility tree? If yes, it belongs outside.
 

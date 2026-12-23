@@ -371,6 +371,32 @@ export function buildCategoryFallbackPrompt(
  * A wide banner photo for a promotion. `subject` is what the promotion sells (the product, the
  * bundle's contents or the department); the headline only sets the mood and is never drawn as text.
  */
+/**
+ * #1913 — the picture on a store's bonus period card in Ending Soon ("X'Mas", "Eid", "Diwali" …).
+ * The name is an admin's free text, so it is sanitised and only describes the occasion; nothing is
+ * written into the picture, which sits beside the card's own text.
+ */
+export function buildBonusPeriodImagePrompt(periodName: string): string {
+  const occasion = sanitizePromptForSafety(periodName.trim()) || "a special occasion";
+  // Validation run 2: image models paint words that appear in the prompt and largely ignore "no
+  // text", so the scene is described positively: plain, unprinted surfaces, no signs or cards.
+  return (
+    `Warm still-life photograph of a celebration of ${occasion}: ` +
+    `gifts wrapped in plain unprinted paper with satin ribbons, seasonal decorations and soft fairy ` +
+    `lights in the colours of the occasion, arranged on a table in front of a plain blank wall. ` +
+    `Every surface is plain and unprinted; there are no signs, cards, banners, tags or books. ` +
+    `Soft studio lighting, shallow depth of field, centred, realistic. ` +
+    BONUS_IMAGE_PROMPT_GUARDRAILS
+  );
+}
+
+// #1913 validation: "a gold coin motif" produced cryptocurrency-style coins with lettering, so the
+// prompt names no money at all and rules it out explicitly.
+const BONUS_IMAGE_PROMPT_GUARDRAILS =
+  "No people, no faces, no hands, no animals. " +
+  "No coins, no money, no banknotes, no currency or cryptocurrency symbols. " +
+  "No text, no lettering, no numbers, no labels, no logos, no price tags.";
+
 export function buildPromotionBannerPrompt(subject: string, headline: string): string {
   const rawWhat = subject.trim() || headline.trim();
   const what = sanitizePromptForSafety(rawWhat);

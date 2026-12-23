@@ -4,8 +4,8 @@ title: "Store Features & Settings Reference Guide"
 audience: [store-admin]
 type: guide
 status: approved
-version: "1.0.0"
-updated: 2026-10-25
+version: "1.1.0"
+updated: 2026-12-22
 visibility: internal
 summary: "Detailed reference for store operating hours, delivery zone postcodes, fulfilment time slots, loyalty rules, and discount configurations."
 tags: [settings, delivery-areas, fulfilment, hours, discounts, loyalty]
@@ -51,7 +51,7 @@ This reference explains each operational feature available to store administrato
   - *Percentage Off:* e.g. 10% off the total order.
   - *Fixed Amount Off:* e.g. £5.00 off orders over £30.00.
 - **Eligibility Rules:** Minimum spend requirements, expiration dates, and maximum usage caps per code or customer.
-- **Friend Referral Codes:** Automatically generated customer referral codes. The referred shopper receives an initial order discount, and the referring customer earns loyalty rewards.
+- **Friend Referral Codes:** Automatically generated customer referral codes. The referred shopper receives an order discount, and the referring customer earns loyalty points. The discount, the friend's minimum order and the referrer's bonus are set under **Loyalty → Referral offer** (`/staff/loyalty`); saving there also updates codes customers already hold.
 
 ---
 

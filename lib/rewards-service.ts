@@ -1,8 +1,36 @@
 import { getLoyaltyRepository } from "@/lib/loyalty-service";
-import { maxTierMultiplier, resolveTier } from "@/lib/loyalty";
+import { maxTierMultiplier, type LoyaltyRatesData, type LoyaltyTier } from "@/lib/loyalty";
 import { getReferralStats } from "@/lib/referrals-service";
-import { buildReferralUrl, REFERRAL_DISCOUNT_PENCE, REFERRAL_REWARD_POINTS } from "@/lib/referrals";
+import { buildReferralUrl, DEFAULT_REFERRAL_OFFER } from "@/lib/referrals";
+import { getReferralOffer } from "@/lib/referral-offer-service";
+import { listBonusPeriods, listExampleAmounts } from "@/lib/loyalty-bonus-service";
+import { calendarDayInZone } from "@/lib/local-datetime";
+import { getCurrentVendorId } from "@/lib/tenant";
 import type { RewardsData } from "@/components/rewards/RewardsPanel";
+
+/**
+ * #1908 — the store's rates card data: its tiers, festive bonus periods and example amounts, with
+ * today's UK calendar day decided here on the server so the card and the earn path agree on "today".
+ */
+export async function getLoyaltyRates(
+  vendorId: string,
+  config: { pointsPerPoundEarned: number; pencePerPointRedeemed: number },
+  tiers: LoyaltyTier[],
+  now: Date = new Date(),
+): Promise<LoyaltyRatesData> {
+  const [periods, exampleAmountsPence] = await Promise.all([
+    listBonusPeriods(vendorId),
+    listExampleAmounts(vendorId),
+  ]);
+  return {
+    pointsPerPoundEarned: config.pointsPerPoundEarned,
+    pencePerPointRedeemed: config.pencePerPointRedeemed,
+    tiers,
+    periods: periods.map(({ name, startDay, endDay }) => ({ name, startDay, endDay })),
+    today: calendarDayInZone(now),
+    exampleAmountsPence,
+  };
+}
 
 /**
  * Service facade resolving unified loyalty and referral data for a shopper.
@@ -17,38 +45,60 @@ export async function getRewardsDataForUser(
 
   // #1101 / #1034 — a vendor with loyalty off runs no referral scheme, so nothing below may run for
   // it: `getReferralStats` would CREATE a live, redeemable referral code for every signed-in shopper,
-  // and the three loyalty reads would be discarded (the chrome renders no launcher for this vendor).
-  // Same shape as the signed-out branch; only `authenticated` still says whether a shopper is signed in.
-  if (!userId || !config.loyaltyEnabled) {
+  // and the loyalty reads would be discarded (the chrome renders no launcher for this vendor).
+  if (!config.loyaltyEnabled) {
     return {
       authenticated: userId !== null,
-      loyaltyEnabled: config.loyaltyEnabled,
+      loyaltyEnabled: false,
       balancePoints: 0,
       expiryDate: null,
       pointsPerPoundEarned: config.pointsPerPoundEarned,
       pencePerPointRedeemed: config.pencePerPointRedeemed,
       minRedeemPoints: config.minRedeemPoints,
-      tier: null,
-      // #1077 — 1, not a tier read. A signed-out visitor has no tier, and `WaysToEarnAccordion`
-      // hides the boost line at 1, so fetching this vendor's tiers here would buy a query to
-      // render nothing. The signed-in branch below derives the real value from tiers it already has.
       maxMultiplier: 1,
+      rates: null,
       referralCode: "",
       referralsCompleted: 0,
       referralUrl: "",
-      discountOffPence: REFERRAL_DISCOUNT_PENCE,
-      rewardPoints: REFERRAL_REWARD_POINTS,
+      discountOffPence: DEFAULT_REFERRAL_OFFER.discountPence,
+      minOrderPence: DEFAULT_REFERRAL_OFFER.minOrderPence,
+      rewardPoints: DEFAULT_REFERRAL_OFFER.rewardPoints,
     };
   }
 
-  const [balance, tiers, windowSpend, referralStats] = await Promise.all([
+  // #1908 — every visitor of a loyalty store, signed in or not, sees how the store's rewards work,
+  // so the tiers are read for both. They also give the accordion's best multiplier.
+  const vendorId = await getCurrentVendorId();
+  const tiers = await loyalty.tiers();
+  const rates = await getLoyaltyRates(vendorId, config, tiers);
+
+  if (!userId) {
+    // #1902 — a signed-out visitor still reads the store's offer in "Refer your friends".
+    const offer = await getReferralOffer(vendorId);
+    return {
+      authenticated: false,
+      loyaltyEnabled: true,
+      balancePoints: 0,
+      expiryDate: null,
+      pointsPerPoundEarned: config.pointsPerPoundEarned,
+      pencePerPointRedeemed: config.pencePerPointRedeemed,
+      minRedeemPoints: config.minRedeemPoints,
+      maxMultiplier: maxTierMultiplier(tiers),
+      rates,
+      referralCode: "",
+      referralsCompleted: 0,
+      referralUrl: "",
+      discountOffPence: offer.discountPence,
+      minOrderPence: offer.minOrderPence,
+      rewardPoints: offer.rewardPoints,
+    };
+  }
+
+  // #1908 — no rolling-window spend read any more: the tier is per order, not per shopper.
+  const [balance, referralStats] = await Promise.all([
     loyalty.balance(userId, config),
-    loyalty.tiers(),
-    loyalty.windowSpend(userId, config.tierWindowDays),
     getReferralStats(userId),
   ]);
-
-  const currentTier = resolveTier(tiers, windowSpend);
 
   let expiryDate: string | null = null;
   if (
@@ -73,20 +123,19 @@ export async function getRewardsDataForUser(
 
   return {
     authenticated: true,
-    loyaltyEnabled: config.loyaltyEnabled,
+    loyaltyEnabled: true,
     balancePoints: balance.balancePoints,
     expiryDate,
     pointsPerPoundEarned: config.pointsPerPoundEarned,
     pencePerPointRedeemed: config.pencePerPointRedeemed,
     minRedeemPoints: config.minRedeemPoints,
-    tier: currentTier ? { name: currentTier.name, multiplierBps: currentTier.multiplierBps } : null,
-    // #1077 — derived from the `tiers` ALREADY fetched in the Promise.all above, so this adds no
-    // query. `/account/loyalty` computes the identical value the identical way.
     maxMultiplier: maxTierMultiplier(tiers),
+    rates,
     referralCode: referralStats.referralCode,
     referralsCompleted: referralStats.completedCount,
     referralUrl,
     discountOffPence: referralStats.discountOffPence,
+    minOrderPence: referralStats.minOrderPence,
     rewardPoints: referralStats.rewardPoints,
   };
 }

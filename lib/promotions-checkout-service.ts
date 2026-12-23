@@ -1,4 +1,7 @@
 import { getPrisma } from "@/lib/db";
+import { previewCheckoutCode } from "@/lib/checkout-preview-service";
+import type { CustomerStatus } from "@/lib/promotion-eligibility";
+import type { CartItemForDiscount } from "@/lib/repositories/discounts";
 import {
   resolveAutoPromotionAtCheckout,
   type AutoAppliedPromotion,
@@ -10,9 +13,14 @@ import {
  */
 export async function getAutoPromotionForCheckout(
   vendorId: string,
-  cartProductIds: string[],
+  cartLines: readonly CartItemForDiscount[],
+  status: CustomerStatus,
 ): Promise<AutoAppliedPromotion | null> {
-  return resolveAutoPromotionAtCheckout(getPrisma(), vendorId, cartProductIds);
+  // #1891 — fill in a code only when the Apply button's own preview would accept it.
+  return resolveAutoPromotionAtCheckout(getPrisma(), vendorId, cartLines, status, async (code) => {
+    const preview = await previewCheckoutCode(code);
+    return preview?.ok === true;
+  });
 }
 
 export type { AutoAppliedPromotion };

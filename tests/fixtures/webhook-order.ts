@@ -5,6 +5,7 @@ export function webhookOrder(overrides: Partial<WebhookOrder> = {}): WebhookOrde
   return {
     id: "o-1",
     vendorId: "v-1",
+    createdAt: new Date("2026-11-05T12:00:00Z"),
     orderNumber: "SHO-20261105-ABC123",
     status: "CONFIRMED",
     totalPence: 4250,

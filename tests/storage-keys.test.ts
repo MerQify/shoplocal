@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { readCookieWithFallback, type CookieJarReader } from "@/lib/storage-keys";
+import {
+  PROMO_WIDGET_COOKIE,
+  readCookieWithFallback,
+  type CookieJarReader,
+} from "@/lib/storage-keys";
 
 /**
  * #1080 R2 — the one fallback rule every server-side reader of a renamed cookie uses during the
@@ -27,5 +31,12 @@ describe("readCookieWithFallback (#1080 R2)", () => {
     expect(
       readCookieWithFallback(jar({ new_name: "N", old_name: "L" }), "new_name", "old_name"),
     ).toBe("N");
+  });
+});
+
+describe("PROMO_WIDGET_COOKIE (#1872 R12, R23)", () => {
+  it("is the vendor-neutral name the privacy page lists", () => {
+    expect(PROMO_WIDGET_COOKIE).toBe("store_promo_widget");
+    expect(PROMO_WIDGET_COOKIE).not.toMatch(/aheed|srimart/i);
   });
 });

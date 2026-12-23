@@ -56,6 +56,20 @@ describe("Aheed staging homepage promotion cache", () => {
     expect(platform.waitUntil).toHaveBeenCalledOnce();
   });
 
+  it("restores the discount code's dates too, which the Flash Deal test reads (#1872 R7)", async () => {
+    const codeEnds = new Date(start.getTime() + 60_000);
+    const withCode = {
+      ...row("vendor-a"),
+      discountCode: { startsAt: start, endsAt: codeEnds },
+    } as PromotionRow;
+    const cache = await openLandingPromotionCache("vendor-a");
+    cache?.write([withCode], start, null);
+    const [read] = (await cache?.read()) ?? [];
+    expect(read?.discountCode?.startsAt).toBeInstanceOf(Date);
+    expect(read?.discountCode?.endsAt).toEqual(codeEnds);
+    expect(open).toHaveBeenCalledWith("aheed-landing-promotions-v2");
+  });
+
   it.each(["starts", "ends"])(
     "expires the cached results when a promotion %s",
     async (transition) => {

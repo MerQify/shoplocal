@@ -11,6 +11,8 @@ import {
 } from "react";
 import type { ProductDetail, ProductSummary } from "@/lib/repositories/products";
 import type { ReviewSummary, ReviewInput } from "@/lib/repositories/reviews";
+import type { BundleItemInput } from "@/lib/bundle-pricing";
+import type { UrgencyTier } from "@/lib/promotion-placement";
 
 export interface QuickViewApiResponse {
   product: ProductDetail;
@@ -18,6 +20,40 @@ export interface QuickViewApiResponse {
   existingReview: ReviewInput | null;
   currentUser: { id: string; name: string } | null;
   cdnBaseUrl: string;
+}
+
+/**
+ * #1897 — a Value Bundle shown in the same drawer as a product. Everything the drawer needs is
+ * already on the bundle card, so this is handed over whole and the drawer makes no request for it.
+ */
+export interface BundleQuickViewData {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  imageUrl: string | null;
+  altText: string | null;
+  items: BundleItemInput[];
+}
+
+/**
+ * #1904 — a deal (a website promotion) shown in the same drawer as a product or a bundle. The card
+ * already holds everything the drawer shows, so it is handed over whole and nothing is fetched.
+ */
+export interface DealQuickViewData {
+  id: string;
+  headline: string;
+  subtitle: string | null;
+  badgeText: string | null;
+  urgency: UrgencyTier | null;
+  ctaLabel: string;
+  href: string;
+  imageUrl: string | null;
+  altText: string | null;
+  /** "" when the deal has no end date. */
+  endsLabel: string;
+  addMoreLabel: string | null;
+  excludesOffers: boolean;
 }
 
 export interface QuickViewContextValue {
@@ -31,6 +67,12 @@ export interface QuickViewContextValue {
     cdnBaseUrl?: string,
   ) => void;
   closeQuickView: () => void;
+  /** #1897 — set while a bundle is open; a product and a bundle are never open together. */
+  activeBundle: BundleQuickViewData | null;
+  openBundleQuickView: (bundle: BundleQuickViewData) => void;
+  /** #1904 — set while a deal is open; product, bundle and deal modes never overlap. */
+  activeDeal: DealQuickViewData | null;
+  openDealQuickView: (deal: DealQuickViewData) => void;
   prefetchQuickView: (slug: string) => void;
   getCached: (slug: string) => QuickViewApiResponse | null;
   setCached: (slug: string, data: QuickViewApiResponse) => void;
@@ -44,6 +86,10 @@ const defaultValue: QuickViewContextValue = {
   initialCdnBaseUrl: "",
   openQuickView: () => {},
   closeQuickView: () => {},
+  activeBundle: null,
+  openBundleQuickView: () => {},
+  activeDeal: null,
+  openDealQuickView: () => {},
   prefetchQuickView: () => {},
   getCached: () => null,
   setCached: () => {},
@@ -57,6 +103,8 @@ export function QuickViewProvider({ children }: { children: ReactNode }) {
   const [activeSlug, setActiveSlug] = useState<string | null>(null);
   const [initialProduct, setInitialProduct] = useState<ProductSummary | null>(null);
   const [initialCdnBaseUrl, setInitialCdnBaseUrl] = useState<string>("");
+  const [activeBundle, setActiveBundle] = useState<BundleQuickViewData | null>(null);
+  const [activeDeal, setActiveDeal] = useState<DealQuickViewData | null>(null);
   const cacheRef = useRef<Map<string, QuickViewApiResponse>>(new Map());
   const inFlightRef = useRef<Map<string, Promise<QuickViewApiResponse | null>>>(new Map());
 
@@ -95,13 +143,33 @@ export function QuickViewProvider({ children }: { children: ReactNode }) {
       setActiveSlug(slug);
       setInitialProduct(initial ?? null);
       setInitialCdnBaseUrl(cdnBaseUrl ?? "");
+      setActiveBundle(null);
+      setActiveDeal(null);
       setIsOpen(true);
     },
     [],
   );
 
+  const openBundleQuickView = useCallback((bundle: BundleQuickViewData) => {
+    setActiveBundle(bundle);
+    setActiveDeal(null);
+    setActiveSlug(null);
+    setInitialProduct(null);
+    setIsOpen(true);
+  }, []);
+
+  const openDealQuickView = useCallback((deal: DealQuickViewData) => {
+    setActiveDeal(deal);
+    setActiveBundle(null);
+    setActiveSlug(null);
+    setInitialProduct(null);
+    setIsOpen(true);
+  }, []);
+
   const closeQuickView = useCallback(() => {
     setIsOpen(false);
+    setActiveBundle(null);
+    setActiveDeal(null);
   }, []);
 
   const value = useMemo<QuickViewContextValue>(
@@ -112,6 +180,10 @@ export function QuickViewProvider({ children }: { children: ReactNode }) {
       initialCdnBaseUrl,
       openQuickView,
       closeQuickView,
+      activeBundle,
+      openBundleQuickView,
+      activeDeal,
+      openDealQuickView,
       prefetchQuickView,
       getCached,
       setCached,
@@ -124,6 +196,10 @@ export function QuickViewProvider({ children }: { children: ReactNode }) {
       initialCdnBaseUrl,
       openQuickView,
       closeQuickView,
+      activeBundle,
+      openBundleQuickView,
+      activeDeal,
+      openDealQuickView,
       prefetchQuickView,
       getCached,
       setCached,

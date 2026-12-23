@@ -4,8 +4,8 @@ title: "Store Admin Management Guide"
 audience: [store-admin]
 type: runbook
 status: approved
-version: "2.31.0"
-updated: 2026-11-29
+version: "2.37.0"
+updated: 2026-12-23
 visibility: internal
 summary: "How to use every owner-only page in the Store Admin Panel: discounts, loyalty, storefront configuration, delivery areas, reports, customers, payment issues, and team access."
 tags: ["admin", "guide", "ui", "configuration", "vendor", "payments", "team"]
@@ -131,15 +131,84 @@ customers.
 **Who can access:** Store admins only
 
 **What you can do:** Switch your loyalty scheme on or off, set the earn rate, set the redemption
-value, and define tiers with spend thresholds and point multipliers.
+value, define tiers with order thresholds and point multipliers, set **Bonus periods (special
+occasions)** with an optional picture each and the **Example order amounts** shoppers see, and set
+your **Referral offer**. **What shoppers see** at the top of the page previews it all (`#1913`).
 
 **Typical workflow:** You set this up once and revisit it rarely. Decide how many points a pound
 earns, what a point is worth when spent, then add tiers such as Silver and Gold with the spend needed
 to reach each and the multiplier it grants.
 
 **Important fields and filters:** The earn rate and redemption value are the two figures that decide
-what the scheme costs you. Tier thresholds are measured on customer spend; the multiplier applies to
-points earned once a customer is in that tier.
+what the scheme costs you.
+
+**Tiers are per order, and only in bonus periods (special occasions) (#1908).** A tier's threshold is measured on
+**one order**: its goods after discounts, not counting delivery. For example, Silver at £50 means an
+order with £50 or more of goods earns the Silver multiplier. That only happens for orders **placed
+during a bonus period**. On every other day, every order earns the base rate (the
+**Earn** field), whatever its size. There is no longer a "qualifying window": a customer does not
+build up to a tier over several orders. Points are whole numbers, rounded down, so a £50 Silver
+order at 1.25× earns 62 points.
+
+- **Bonus periods (special occasions):** add one with a name (for example "Christmas" or "Eid"), a
+  first day and a last day. Both days count, in UK time. Add as many as you like; **Remove** takes one
+  away. With no period set, tier rates are off. A period that has ended can stay listed or be removed.
+- **A picture for each period (`#1913`):** shown on the period's card in your Ending Soon panel and
+  row, fitted, never cropped. Without one the card shows a gold rewards coin. Beside each period:
+  - **Upload picture** (or **Replace picture**): any image file up to 2 MB, saved straight away.
+  - **Generate with AI:** a picture made from the period's name, with no text in it, using your
+    store's AI allowance like a Promotions banner. It is saved straight away and marked "AI picture,
+    shoppers can already see it". **Shoppers see it at once, so check it:** **Approve picture**
+    clears the mark, or replace or remove it.
+  - **Remove picture:** back to the rewards coin.
+  A shopper who hid the card for their session sees it again after its picture changes.
+- **Example order amounts:** the order values in the shoppers' "Examples of how it works" table, as
+  a comma-separated list of pounds (1 to 10 amounts, £1 to £1,000). The table works out each row's
+  rate, points and value from your own settings, as they would be during a bonus period.
+
+Shoppers see your rates, whether a bonus period is on (and the next one), and the examples in the
+**Rewards** panel and on **Loyalty & Rewards** in their account. **Outside a bonus period, that card
+shows the Standard rate only** (`#1910`): your tier rows and the examples table are hidden, and a line
+says "`<Silver and Gold>` bonus rates return during special occasions.", with the next period's dates
+when one is set.
+**During a bonus period, a bonus card also leads your Ending Soon panel and Ending Soon row** (see
+[Ending Soon deals](#ending-soon-deals)). The wording uses your store's name
+from its settings. If your store has a "Rewards" promotion whose text describes the old 30-day
+tiers, update it in **Promotions**.
+
+**What shoppers see (`#1913`).** The top of the page shows, from your saved settings, the rewards
+card exactly as shoppers get it **right now**, the same card **during a bonus period** (using your
+running or next period), and the **Ending Soon card** with its picture when a period is running or
+coming up. It changes after each save, and is not shown while loyalty is off.
+
+**Checking it still works (post-ship sanity check, `#1908`).** Last run: 2026-12-22 on staging after
+PR #1909 (`3c1c5eb`): step 1 passed on all three staging hosts; steps 2-5 not yet run. Step 6
+(`#1910`): 2026-12-23 after PR #1911 (`32c5e01`), `/api/promotions/widget` only: `bonus` null on the
+two hosts with no period, and AFC staging's "X'Mas" card returned; the browser part not yet run.
+Steps 7-8 (`#1913`): 2026-12-23 after PR #1914 (`42194f2`), `/api/promotions/widget` only: AFC
+staging's card carries `imageUrl` (null, no picture yet), so the migration ran; the browser part not
+yet run.
+1. `curl -s https://<store-host>/api/rewards` (signed out, loyalty on) → a `rates` object with your
+   tiers, `periods` and `today`, and no `tier` key.
+2. As a store admin, open `/staff/loyalty` → **What shoppers see**, **Bonus periods (special
+   occasions)** and **Example order amounts** sections, and no "Tier qualifying window" field.
+3. Add a period from today to a week ahead → it is listed, and the Rewards panel says
+   `<name> bonus on until <last day>.`
+4. As a customer, pay a test order with £50–£60 of goods (`4242 4242 4242 4242`) → the points earned
+   match the Silver row (e.g. £50 → 62).
+5. Remove the period and pay another £50 order → it earns 50, and the panel shows the Standard row
+   only, saying the tier "bonus rates return during special occasions" (`#1910`, `#1913`). Re-add a period if
+   you want the bonus live.
+6. With a period running (`#1910`), open the home page → the **Ending Soon** tab appears even with no
+   deals, and its first entry is `<name> bonus` with one line per tier, "Ends `<last day>`" and
+   **See rewards**, which opens the shopper's **Loyalty & Rewards** page (`/account/loyalty`,
+   `#1915`; signed-out shoppers sign in first). The Shop page's Ending Soon
+   row starts with the same card, and the number of deals shown is unchanged.
+7. With a period running (`#1913`), **Generate with AI** on it → a picture appears, marked as an AI
+   picture; **Approve picture** clears the mark. Reload the home page in a private window → the
+   Ending Soon card shows the picture. **Remove picture** → the rewards coin returns.
+8. The top of `/staff/loyalty` (`#1913`) → **What shoppers see** matches the Rewards panel shoppers
+   get, and the Ending Soon card matches the home page's.
 
 **Switching loyalty off hides it from shoppers.** With loyalty off, every Rewards link, setting
 and help entry disappears from your storefront: the Rewards button, the footer's Rewards link, the
@@ -157,6 +226,45 @@ reading before you raise the earn rate.
 
 **What happens after changes are saved:** New settings apply to checkouts from that point onward, and
 the redemption value applies to every existing balance.
+
+**Referral offer (#1902):** the **Referral offer** section, below the loyalty settings, has its own
+**Save referral offer** button. It sets three things:
+
+- **Friend's discount:** what a friend gets off their order through a customer's referral link,
+  from £1 to £20. It starts at £5.
+- **Friend's minimum order:** how much the friend must spend on full-price items to use it, up to
+  £100. It starts at £20. It can't be lower than the discount: £10 off a £5 minimum is refused with
+  "The discount can't be more than the minimum order."
+- **Referrer's bonus:** the points the customer who shared the link earns when the friend's order
+  is paid, from 0 to 1,000. It starts at 100. **0 means no bonus**, and the Rewards panel then stops
+  promising one.
+
+Saving **also updates every referral code your customers already hold**, so a link shared last
+month gives the new discount and asks for the new minimum. The message says how many codes were
+updated. The Rewards panel, the share messages and the referral terms show the new figures straight
+away. An order already placed keeps the discount it was charged. A bonus is paid at the amount set
+when the friend's order is paid, not when the link was shared. Switching loyalty off still switches
+referrals off.
+
+**Checking it still works (post-ship sanity check, `#1902`).** Last run: 2026-12-22 on staging after
+PR #1903 (`0e00fb7`): steps 1-2 passed on all three staging hosts; steps 3-7 not yet run.
+Quick checks (no sign-in) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. `curl -s https://<store-host>/api/rewards` (signed out) → `discountOffPence`, `minOrderPence`
+   and `rewardPoints` are present: 500, 2000 and 100 until an admin changes them. A store with
+   loyalty off shows the same defaults.
+
+Then signed in, on a store with loyalty on:
+3. As a store admin, open `/staff/loyalty` → a **Referral offer** section showing £5.00, £20.00 and
+   100.
+4. Enter £10.00 and £5.00, then **Save referral offer** → "The discount can't be more than the
+   minimum order." and nothing changes.
+5. Enter £3.00, £15.00 and 50, then save → "Saved. N referral codes updated."
+6. As a customer, open the Rewards panel → the referral card says £3.00 off an order of £15.00 and
+   50 bonus points; the terms say £15.00.
+7. Put it back to £5.00, £20.00 and 100 → "Saved." again, and the card shows £5.00 / £20.00 / 100
+   after a reload.
 
 ## Storefront — `/staff/storefront`
 
@@ -361,6 +469,29 @@ change, and it will email only shoppers whose consent counts. **Have the wording
 with legal knowledge before you switch it on.** Switching it off later hides the sign-up checkbox,
 the privacy wording and the opt-in, but a shopper who is currently opted in can still withdraw from
 their **Your data** page.
+
+### Ending Soon deals
+
+**Ending Soon deals** is a separate section after **Marketing consent**, with one number, **Most
+Ending Soon deals shown**, and a **Save** button (`#1896`). It is **10** until you change it, and
+it takes any whole number from **1 to 20**; anything else is refused with "Enter a whole number
+from 1 to 20." and nothing is saved.
+
+It sets how many deals ending in the next 14 days your **Ending Soon** panel (the tab on the right
+edge) and the **Ending Soon** row on your Shop page show, soonest ending first. Deals beyond the
+number are not lost: they appear first in **All deals** on the Shop page, with their badges, and
+move up into Ending Soon as earlier deals end. Which promotions count as Ending Soon deals, and the
+badges they carry, are explained in the staff guide's Promotions section.
+
+**While a bonus period (special occasion) runs, a bonus card comes first** (`#1910`). It shows when loyalty is
+on, at least one tier earns more than the standard rate, and today falls in one of your bonus
+periods (see **Loyalty** above). It names the period, shows its picture if it has one (`#1913`, see
+**Loyalty** above), lists each tier's rate and order value from your settings, says when the bonus ends, and carries the same countdown badges as a deal once it has
+14 days or fewer left (never **Flash Deal!**). Its **See rewards** button opens the shopper's **Loyalty & Rewards** page
+(`/account/loyalty`; signed-out shoppers are asked to sign in first, `#1915`).
+**It is extra to this number**: it never takes a deal's place, and with no deals the tab still
+appears for the card alone. Shoppers can hide it for their session in the panel; it comes back if you
+change the period, its picture or the rates. To stop showing it, remove the period.
 
 ## Help Centre Answers — `/staff/faqs`
 

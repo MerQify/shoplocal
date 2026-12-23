@@ -14,11 +14,14 @@ describe("Landing Hero LCP and Accessibility optimizations", () => {
     });
 
     it("renders rotation and pagination controls outside the slides track", () => {
-      // The controls block must appear after the track closing </div>
-      const trackCloseIndex = promoHeroSource.indexOf("        })}\n      </div>");
+      // The controls block must appear after the track: after the promotion slides and after the
+      // #1896 "More Deals" slide, which is the track's last child.
+      const slidesEndIndex = promoHeroSource.indexOf("          })}\n");
+      const moreDealsIndex = promoHeroSource.indexOf("data-more-deals");
       const controlsIndex = promoHeroSource.indexOf("Pause / Resume Controls & Indicator Dots");
-      expect(trackCloseIndex).toBeGreaterThan(-1);
-      expect(controlsIndex).toBeGreaterThan(trackCloseIndex);
+      expect(slidesEndIndex).toBeGreaterThan(-1);
+      expect(moreDealsIndex).toBeGreaterThan(slidesEndIndex);
+      expect(controlsIndex).toBeGreaterThan(moreDealsIndex);
     });
 
     it("ensures indicator dot buttons have a minimum touch target size (>= 24px)", () => {

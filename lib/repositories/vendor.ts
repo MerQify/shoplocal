@@ -140,6 +140,8 @@ export interface VendorProfile {
    * `false` for a vendor with no config row, which is also the column default.
    */
   marketingConsentEnabled: boolean;
+  /** #1896 — the store's "Most Ending Soon deals shown", raw (clamp with `clampEndingSoonMaxDeals`). */
+  endingSoonMaxDeals: number;
   id: string;
   bookingWindowDays: number;
   slotHoldDurationMinutes: number;
@@ -263,6 +265,7 @@ export async function fetchVendorProfile(
           offerCollection: true,
           assistantEnabled: true,
           marketingConsentEnabled: true,
+          endingSoonMaxDeals: true,
           bookingWindowDays: true,
           slotHoldDurationMinutes: true,
           offerDeliverySlots: true,
@@ -377,6 +380,7 @@ export async function fetchVendorProfile(
     offerCollection: vendor?.config?.offerCollection ?? false,
     assistantEnabled: vendor?.config?.assistantEnabled ?? false,
     marketingConsentEnabled: vendor?.config?.marketingConsentEnabled ?? false,
+    endingSoonMaxDeals: vendor?.config?.endingSoonMaxDeals ?? 10,
     id: vendorId,
     bookingWindowDays: vendor?.config?.bookingWindowDays ?? 14,
     slotHoldDurationMinutes: vendor?.config?.slotHoldDurationMinutes ?? 15,
@@ -949,6 +953,28 @@ export async function setVendorMarketingConsentEnabled(
   await prisma.vendorConfig.update({
     where: { vendorId },
     data: { marketingConsentEnabled: enabled },
+  });
+  return 1;
+}
+
+/**
+ * #1896 — the store's "Most Ending Soon deals shown", owned by `/staff/storefront`. Same shape as
+ * `setVendorMarketingConsentEnabled`: a singular, childless `update` on this vendor's own config row.
+ * The caller validates the range. Returns the number of rows changed (0 with no config row).
+ */
+export async function setVendorEndingSoonMaxDeals(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  maxDeals: number,
+): Promise<number> {
+  const existing = await prisma.vendorConfig.findUnique({
+    where: { vendorId },
+    select: { id: true },
+  });
+  if (!existing) return 0;
+  await prisma.vendorConfig.update({
+    where: { vendorId },
+    data: { endingSoonMaxDeals: maxDeals },
   });
   return 1;
 }

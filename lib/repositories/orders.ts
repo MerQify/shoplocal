@@ -32,7 +32,6 @@ import { Prisma } from "@prisma/client";
 import type { CancellationMessage, CancellationReason } from "@prisma/client/wasm";
 import type { CancellationNotice } from "@/lib/order-notifications/next-step";
 import {
-  awardReferralBonusPoints,
   earnPoints,
   getLoyaltyConfig,
   getTiers,
@@ -40,9 +39,12 @@ import {
   reverseEarn,
   reverseRedemption,
   spendPoints,
-  windowSpendPence,
 } from "@/lib/repositories/loyalty";
-import { referralBonusRecipient, REFERRAL_REWARD_POINTS } from "@/lib/referrals";
+import { listBonusPeriods } from "@/lib/repositories/loyalty-bonus";
+import { isBonusDay } from "@/lib/loyalty";
+import { calendarDayInZone } from "@/lib/local-datetime";
+import { referralBonusRecipient } from "@/lib/referrals";
+import { awardStoreReferralBonus } from "@/lib/repositories/referral-offer";
 import {
   DiscountClaimError,
   claimCode,
@@ -495,6 +497,7 @@ export async function placeOrder(
               deliveryFeePence: preDiscount.deliveryFeePence,
               cartItems: lines.map((l) => ({
                 productId: l.productId,
+                quantity: l.quantity,
                 lineTotalPence: l.lineTotalPence ?? l.unitPricePence * l.quantity,
               })),
             });
@@ -540,8 +543,11 @@ export async function placeOrder(
         );
       }
 
+      // #1893 — the code's share of the discount reduces only the lines it applied to.
+      const codeEligibleProductIds = claimed?.ok ? claimed.claim.eligibleProductIds : undefined;
       const vatBreakdown = computeVatBreakdown(
         lines.map((l) => ({
+          productId: l.productId,
           unitPricePence: l.unitPricePence,
           quantity: l.quantity,
           lineTotalPence: l.lineTotalPence,
@@ -549,6 +555,9 @@ export async function placeOrder(
           available: l.available,
         })),
         totals.discountPence,
+        codeEligibleProductIds
+          ? { codeDiscountPence, eligibleProductIds: codeEligibleProductIds }
+          : undefined,
       );
 
       // Retry against the unique index rather than assuming randomness never collides.
@@ -1985,6 +1994,8 @@ export async function advanceOrderStatusBulk(
 export interface WebhookOrder {
   id: string;
   vendorId: string;
+  /** #1908 — when the order was placed; its UK calendar day decides the festive bonus. */
+  createdAt: Date;
   orderNumber: string;
   status: string;
   totalPence: number;
@@ -2097,6 +2108,7 @@ export async function findOrderForWebhook(
     select: {
       id: true,
       vendorId: true,
+      createdAt: true,
       orderNumber: true,
       status: true,
       totalPence: true,
@@ -2256,17 +2268,19 @@ export async function confirmPayment(
   // semantics inside a write path.
   const currency = rawCurrency.toUpperCase();
 
-  // Tier depends on a windowed spend query, so it is resolved before the
-  // transaction opens rather than holding one open across extra reads. The
-  // multiplier it produces is snapshotted onto the EARN row, which is what keeps
-  // a historical earn explainable after the tier table changes underneath it.
+  // The tiers and the festive bonus periods are read before the transaction opens rather than
+  // holding one open across extra reads. The multiplier they produce is snapshotted onto the EARN
+  // row, which keeps a historical earn explainable after the tiers or periods change.
+  //
+  // #1908 — the tier is the ORDER's own (its eligible spend, in `earnPoints`), and it applies only
+  // when the order was PLACED on a UK calendar day inside a festive bonus period. The rolling
+  // `tierWindowDays` spend no longer decides the rate.
   const loyaltyConfig = await getLoyaltyConfig(prisma, order.vendorId);
-  const tiers =
-    loyaltyConfig.loyaltyEnabled && order.userId ? await getTiers(prisma, order.vendorId) : [];
-  const windowSpend =
-    loyaltyConfig.loyaltyEnabled && order.userId
-      ? await windowSpendPence(prisma, order.vendorId, order.userId, loyaltyConfig.tierWindowDays)
-      : 0;
+  const earns = loyaltyConfig.loyaltyEnabled && order.userId !== null;
+  const tiers = earns ? await getTiers(prisma, order.vendorId) : [];
+  const bonusDay = earns
+    ? isBonusDay(await listBonusPeriods(prisma, order.vendorId), calendarDayInZone(order.createdAt))
+    : false;
 
   return prisma.$transaction(async (tx) => {
     const { count } = await tx.order.updateMany({
@@ -2314,7 +2328,7 @@ export async function confirmPayment(
       discountPence: order.discountPence,
       config: loyaltyConfig,
       tiers,
-      windowSpendPence: windowSpend,
+      bonusDay,
     });
 
     // Credit referral bonus points to the referrer if a referral discount code was redeemed.
@@ -2331,7 +2345,8 @@ export async function confirmPayment(
       loyaltyConfig.loyaltyEnabled,
     );
     if (referrerUserId) {
-      await awardReferralBonusPoints(tx, order.vendorId, referrerUserId, REFERRAL_REWARD_POINTS);
+      // #1902 — the store's bonus as it stands when the friend's order is paid; 0 means none.
+      await awardStoreReferralBonus(tx, order.vendorId, referrerUserId);
     }
 
     // #1733 R22 — "Recovered": the paying customer's recent recovery email led here. Inside this

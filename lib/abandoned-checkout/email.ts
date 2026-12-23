@@ -1,4 +1,5 @@
 import { formatPrice } from "@/components/product/format-price";
+import { codeExcludesOffers, EXCLUDES_OFFERS_NOTE } from "@/lib/discount-eligibility";
 import type { EmailBrand } from "@/lib/email/layout/brand";
 import { fallbackBrand } from "@/lib/email/layout/fallback";
 import type { EmailBlock } from "@/lib/email/layout/render";
@@ -81,9 +82,16 @@ export function codeBenefit(code: RecoveryCode): string {
 }
 
 function codeText(code: RecoveryCode): string {
+  // #1894 — a goods code skips items already on offer (#1889), and its minimum counts only the
+  // items it applies to, so the email says both. Free delivery is unaffected.
+  const goodsCode = codeExcludesOffers(code.kind);
   const conditions: string[] = [];
   if (code.minSubtotalPence > 0) {
-    conditions.push(`on orders over ${formatPrice(code.minSubtotalPence)}`);
+    conditions.push(
+      goodsCode
+        ? `on ${formatPrice(code.minSubtotalPence)} or more of full-price items`
+        : `on orders over ${formatPrice(code.minSubtotalPence)}`,
+    );
   }
   if (code.endsAt) {
     const date = code.endsAt.toLocaleDateString("en-GB", {
@@ -94,7 +102,8 @@ function codeText(code: RecoveryCode): string {
     conditions.push(`until ${date}`);
   }
   const suffix = conditions.length ? ` ${conditions.join(", ")}` : "";
-  return `As a thank-you for coming back, here's **${codeBenefit(code)}**${suffix}. Use code **${code.code}** at checkout.`;
+  const terms = goodsCode ? ` ${EXCLUDES_OFFERS_NOTE}` : "";
+  return `As a thank-you for coming back, here's **${codeBenefit(code)}**${suffix}. Use code **${code.code}** at checkout.${terms}`;
 }
 
 export function buildRecoveryEmail(input: RecoveryEmailInput): RenderedEmail {

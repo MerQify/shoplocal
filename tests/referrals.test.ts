@@ -8,6 +8,7 @@ import {
   buildReferralUrl,
   buildShareLinks,
   MIN_REFERRAL_ORDER_PENCE,
+  referralTerms,
 } from "@/lib/referrals";
 import { formatPrice } from "@/components/product/format-price";
 
@@ -73,7 +74,12 @@ describe("referral rules and helpers", () => {
   });
 
   it("builds valid social share links", () => {
-    const share = buildShareLinks("https://aheed.co.uk/?ref=REF-1234", "Aheed Food Centre", 500);
+    const share = buildShareLinks(
+      "https://aheed.co.uk/?ref=REF-1234",
+      "Aheed Food Centre",
+      500,
+      2000,
+    );
     expect(share.facebook).toContain("facebook.com/sharer");
     expect(share.twitter).toContain("twitter.com/intent/tweet");
     expect(share.email).toContain("mailto:");
@@ -82,7 +88,7 @@ describe("referral rules and helpers", () => {
 
   // #729 R5 — every share message names the vendor passed in and assumes no product category.
   it("names the given store and never says grocery, for a non-grocery vendor", () => {
-    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500);
+    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500, 2000);
     for (const link of Object.values(share)) {
       const decoded = decodeURIComponent(link);
       expect(decoded).not.toMatch(/grocer/i);
@@ -95,7 +101,7 @@ describe("referral rules and helpers", () => {
 
   // #907 R23 — every share message quotes the discount it is given, never a fixed "£5".
   it("formats the given discount in the X, WhatsApp and email messages", () => {
-    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 750);
+    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 750, 2000);
     for (const link of [share.twitter, share.email, share.whatsapp]) {
       const decoded = decodeURIComponent(link);
       expect(decoded).toContain("£7.50");
@@ -105,11 +111,20 @@ describe("referral rules and helpers", () => {
 
   // #1079 R23 — the code is one use per friend on any order over the minimum; no "first order" rule.
   it("states the minimum order and never promises a first-order rule", () => {
-    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500);
+    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500, 2000);
     for (const link of [share.twitter, share.email, share.whatsapp]) {
       const decoded = decodeURIComponent(link);
       expect(decoded).toContain(`off an order of ${formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more`);
       expect(decoded).not.toMatch(/first order/i);
+    }
+  });
+
+  // #1889 R17 — the full terms by email, the short form where room is tight.
+  it("states the referral terms in every share message", () => {
+    const share = buildShareLinks("https://srimart.example/?ref=REF-1234", "SriMart", 500, 2000);
+    expect(decodeURIComponent(share.email)).toContain(referralTerms());
+    for (const link of [share.twitter, share.whatsapp]) {
+      expect(decodeURIComponent(link)).toContain("Full-price items only.");
     }
   });
 });

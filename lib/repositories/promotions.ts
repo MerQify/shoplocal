@@ -1,5 +1,6 @@
 import type { getPrisma } from "@/lib/db";
 import type { AudienceSegment, PromotionChannel } from "@prisma/client";
+import { ENDING_SOON_DAYS } from "@/lib/promotion-placement";
 
 export type { AudienceSegment, PromotionChannel } from "@prisma/client";
 
@@ -54,6 +55,11 @@ export interface PromotionRow {
     kind: "PERCENTAGE" | "FIXED_AMOUNT" | "FREE_DELIVERY";
     value: number;
     minSubtotalPence: number;
+    /** #1872, #1896 — the Ending Soon test (`lib/promotion-placement.ts`) and "can it be had now". */
+    startsAt: Date;
+    endsAt: Date | null;
+    isActive: boolean;
+    remainingRedemptions: number | null;
   } | null;
   product?: {
     id: string;
@@ -122,6 +128,10 @@ const PROMOTION_SELECT = {
       kind: true,
       value: true,
       minSubtotalPence: true,
+      startsAt: true,
+      endsAt: true,
+      isActive: true,
+      remainingRedemptions: true,
     },
   },
   product: {
@@ -195,17 +205,24 @@ export async function getPromotionById(
  * List live promotions for the storefront hero.
  * Filters: isActive = true, startsAt <= now (or null), endsAt >= now (or null).
  * Ordered by priority descending, then createdAt descending.
+ *
+ * `channel` (#1871) narrows to one marketing channel. The storefront passes `WEBSITE`, so a
+ * promotion saved for WhatsApp, Facebook or Instagram never renders on the site. Since #1876,
+ * checkout's auto-apply passes `WEBSITE` too. A code promoted on another channel is still a real
+ * code when the shopper types it: the manual-code path does not read promotions at all.
  */
 export async function listLivePromotions(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
   now: Date,
   limit = 3,
+  channel?: PromotionChannel,
 ): Promise<PromotionRow[]> {
   const rows = await prisma.promotion.findMany({
     where: {
       vendorId,
       isActive: true,
+      ...(channel ? { channel } : {}),
       AND: [
         { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
         { OR: [{ endsAt: null }, { endsAt: { gte: now } }] },
@@ -214,6 +231,39 @@ export async function listLivePromotions(
     select: PROMOTION_SELECT,
     orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
     take: limit,
+  });
+  return rows as PromotionRow[];
+}
+
+/** #1896 R7a — a safety bound on one store's Ending Soon candidates; the 14-day window is the real one. */
+export const ENDING_SOON_CANDIDATE_LIMIT = 200;
+
+/**
+ * #1896 R7a — the website promotions that could be Ending Soon deals at `now`: live (the same filter
+ * as `listLivePromotions`), carrying a code, and ending within `ENDING_SOON_DAYS`. Soonest end
+ * first, so no deal ending soon is lost to a priority-ordered cut (the old 50-row read could).
+ * `lib/promotion-placement.ts` still decides each row; this only narrows the read.
+ */
+export async function listEndingSoonCandidates(
+  prisma: ReturnType<typeof getPrisma>,
+  vendorId: string,
+  now: Date,
+): Promise<PromotionRow[]> {
+  const horizon = new Date(now.getTime() + ENDING_SOON_DAYS * 24 * 60 * 60 * 1000);
+  const rows = await prisma.promotion.findMany({
+    where: {
+      vendorId,
+      isActive: true,
+      channel: "WEBSITE",
+      discountCodeId: { not: null },
+      AND: [
+        { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+        { endsAt: { gt: now, lte: horizon } },
+      ],
+    },
+    select: PROMOTION_SELECT,
+    orderBy: [{ endsAt: "asc" }, { priority: "desc" }, { createdAt: "desc" }],
+    take: ENDING_SOON_CANDIDATE_LIMIT,
   });
   return rows as PromotionRow[];
 }

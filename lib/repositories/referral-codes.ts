@@ -1,10 +1,7 @@
 import type { getPrisma } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/repositories/prisma-errors";
-import {
-  generateRandomReferralCode,
-  MIN_REFERRAL_ORDER_PENCE,
-  REFERRAL_DISCOUNT_PENCE,
-} from "@/lib/referrals";
+import { generateRandomReferralCode } from "@/lib/referrals";
+import { getReferralOffer } from "@/lib/repositories/referral-offer";
 
 /**
  * A shopper's referral code (#991, #987) — the ONLY DB access for it.
@@ -51,6 +48,9 @@ export async function getOrCreateReferralCode(
   const existing = await findOwnedCode(prisma, vendorId, userId);
   if (existing) return existing;
 
+  // #1902 — a new code carries the store's current offer; a later change rewrites it with the rest.
+  const offer = await getReferralOffer(prisma, vendorId);
+
   for (let attempt = 1; attempt <= MAX_REFERRAL_CODE_CREATE_ATTEMPTS; attempt++) {
     try {
       const created = await prisma.discountCode.create({
@@ -60,8 +60,8 @@ export async function getOrCreateReferralCode(
           referrerUserId: userId,
           description: REFERRAL_CODE_DESCRIPTION,
           kind: "FIXED_AMOUNT",
-          value: REFERRAL_DISCOUNT_PENCE,
-          minSubtotalPence: MIN_REFERRAL_ORDER_PENCE,
+          value: offer.discountPence,
+          minSubtotalPence: offer.minOrderPence,
           maxPerCustomer: 1,
           remainingRedemptions: null,
           isActive: true,

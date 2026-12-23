@@ -11,7 +11,7 @@ export async function openLandingPromotionCache(vendorId: string) {
     if ((env as { APP_ENV?: string }).APP_ENV !== "staging") return null;
     if ((await headers()).get("host") !== HOST) return null;
 
-    const cache = await caches.open("aheed-landing-promotions-v1");
+    const cache = await caches.open("aheed-landing-promotions-v2");
     const key = new Request(
       `https://${HOST}/api/landing-promotion-cache/${encodeURIComponent(vendorId)}`,
     );

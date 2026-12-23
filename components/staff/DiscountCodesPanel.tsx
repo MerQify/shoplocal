@@ -112,6 +112,13 @@ export function DiscountCodesPanel({ codes }: { codes: CodeListRow[] }) {
         className="space-y-4 rounded-2xl border border-black/10 bg-white p-5"
       >
         <h2 className="text-sm font-bold text-primary">New code</h2>
+        {/* #1894 — the #1889 rule, where staff create the code they will advertise. */}
+        <p data-code-stacking-rule className="text-xs text-primary-muted">
+          Percentage and fixed-amount codes never apply to items already on offer: items with a
+          was-price, multi-buy prices (which includes bundles) and items in another promotion with
+          its own code. The minimum order counts only the items a code applies to. Free-delivery
+          codes are not affected.
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>

@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.29.0"
-updated: "2026-12-14"
+version: "2.38.1"
+updated: "2026-12-22"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -399,6 +399,11 @@ headline, upload the banner, set the dates, and save.
 rendered on the department hero, and that only ever displays top-level departments, so there is
 nowhere for a subcategory campaign to appear.
 
+**Only Website Storefront promotions appear on the storefront (#1871).** The **Marketing Channel**
+field decides it: a promotion saved for **WhatsApp Broadcast**, **Facebook Post** or **Instagram
+Promo** is a preview and is not shown anywhere on your site. A discount code it promotes still works
+at checkout.
+
 **Common mistakes and limitations:** A campaign's headline and subtitle are free text, so a typo goes
 live exactly as typed — read it back before saving. Scheduling a campaign does not switch anything
 else off; if two departments both run campaigns, both display on their own pages. The real product
@@ -415,9 +420,281 @@ banner is marked **needs review** until you press **Approve banner**, or replace
 press **Save changes**, because nothing in this section is kept until you save. Both AI buttons are
 for store admins and count against the daily AI allowance.
 
+**Where a promotion appears (#1872, #1896).** Each promotion goes to exactly one of two places. The
+shop decides automatically from the promotion's code and dates; there is no switch for it.
+
+- **Ending Soon.** A vertical **Ending Soon** tab sits in the middle of the right edge of the
+  **home page only** (#1906), and the panel slides out from it. The same deals also show as an
+  **Ending Soon** row on the Shop page (`/categories`), after the WhatsApp banner. Other pages
+  (departments, search, products, bundles) show neither the tab nor the panel.
+  A promotion is an Ending Soon deal when **all** of these are true:
+  - it has a discount code;
+  - it has a start date and an end date;
+  - its code starts no later than the promotion and **ends no later than it**;
+  - it has **14 days or less** left.
+
+  Each deal carries a badge for how soon it ends, counted in whole days (23 hours left counts as
+  1 day), and states its exact end in UK time:
+
+  | Days left | Badge |
+  | --- | --- |
+  | 1 | 🔥 **Last Chance!** (red) |
+  | 2-3, and the whole deal runs 72 hours or less | ⚡ **Flash Deal!** (yellow) |
+  | 2-3, a longer deal | ⚡ **Hurry, Ends Soon!** (yellow) |
+  | 4-7 | 🕒 **Ends Within a Week!** (orange) |
+  | 8-14 | ⏳ **Don't Miss Out!** (purple) |
+
+  A deal disappears as soon as its code is switched off, has expired or has no uses left. The
+  badges are the same colours for every store.
+- **The homepage carousel** shows everything else: promotions without a code, without both dates,
+  whose code does not match the dates, or with more than 14 days left (until their last 14 days).
+  A carousel promotion that started in the last 3 days carries a **New** badge.
+
+Any target can be an Ending Soon deal: store-wide, a department, a product or a bundle.
+
+**Checking where yours will show.** The list on this page has a **Shows as** line under each
+promotion:
+
+| It says | What it means |
+| --- | --- |
+| **Ending Soon · Last Chance!** (or another badge) | It is in Ending Soon now, with that badge. |
+| **Carousel · no discount code** | Attach a code if it is meant to be a deal. |
+| **Carousel · no start and end date** | Set both dates. |
+| **Carousel · its code stays valid after the deal ends** | The code would outlive the deal, so the time limit would not be true. End the code with the deal. |
+| **Carousel · its code starts after the deal** | The deal would show before it can be used. |
+| **Carousel · moves to Ending Soon on …** | It qualifies, and joins Ending Soon at that date and time (14 days before it ends). |
+
+**How many deals show, and where (#1896).**
+
+- **Homepage carousel:** at most **12** promotions at a time. Those 12 are your store's 12
+  highest-priority live website promotions. Any of them that is in Ending Soon, or is not for that
+  customer, is left out, so a customer may see fewer than 12. A **More Deals** card always comes
+  last and is not counted in the 12.
+- **More Deals card:** shows whenever the carousel shows at least one promotion. Its **See all
+  deals** button takes the customer to the Shop page (`/categories`), straight to its **All deals**
+  section. That section sits after the WhatsApp banner and the Ending Soon row, and lists every
+  other live deal the customer can use, with no limit: first any Ending Soon deals beyond your
+  limit (with their badges), then all the rest.
+- **Ending Soon (the panel and the Shop page row):** up to your store's **Most Ending Soon deals
+  shown** (Storefront settings), **10** unless you change it, anything from **1 to 20**, soonest
+  ending first. **Flash Deal!** deals are not counted separately: they are Ending Soon deals with
+  that badge, inside the same limit.
+- Nothing is lost: a deal beyond the Ending Soon limit, or beyond the carousel's 12, still appears
+  in **All deals** on the Shop page.
+
+**What a deal card shows (#1904):** deal cards on the Shop page look and work like product and
+bundle cards:
+- **Picture:** the same picture box, with your promotion picture fitted inside it, never cropped, so
+  text on it stays readable. A deal without a picture shows an offer icon in the same box.
+- **Text:** the badges, the headline and summary (two lines each), and the end date if it has one.
+- **Button:** at the bottom, with your promotion's own wording, in the same style everywhere.
+
+Everything else is in **Quick View**: the full summary, "Add £X more" and "Excludes items already
+on offer and bundles." Shoppers open it like a product's Quick View: the **Quick View** button over
+the picture on a computer, the eye button on a phone, or a click on the headline. The deal shown in
+the **Ending Soon** panel opens in Quick View too, from its eye button or its headline. Keep the
+headline and the first line of the summary meaningful on their own, because that is all the card
+shows.
+
+**Checking it still works (post-ship sanity check, `#1904`).** Last run: 2026-12-22 on staging after
+PR #1905 (`734e5b9`): steps 1-3 passed on AFC staging (8 deal cards; the ShopLocal hosts have no live
+deals); steps 4-7 not yet run.
+Quick checks (no browser) first, on a store with live website deals:
+1. `curl -s https://<store-host>/categories | grep -c 'data-deal-card'` → at least `1`.
+2. `curl -s https://<store-host>/categories | grep -o 'aria-label="Quick view [^"]*"' | head` →
+   lines for deals as well as products (a deal's headline after "Quick view").
+3. `curl -s https://<store-host>/categories | grep -o 'data-product-grid="" data-density="[A-Z]*"'`
+   → the All deals grid uses the store's density, like product listings.
+
+Then in a browser:
+4. On a computer, on `/categories`, compare **All deals** with a product row → same card shape,
+   picture box and button position; no picture cut off.
+5. Point at a deal's picture and press **Quick View** → the same side panel as a product's opens,
+   with the deal's full description, end date (if any), terms and its button.
+6. On a phone, tap a deal's eye button, then its title → the same panel opens both times.
+7. On the home page, open the **Ending Soon** tab and tap the deal's eye button → its Quick View
+   opens; press **×** and the Ending Soon panel is still open.
+
+The panel opens by itself once per browser session, on the home page, the only page that shows it
+(#1906). Every other page, including the Shop page with its own Ending Soon row, shows no tab.
+
+**Checking it still works (post-ship sanity check, `#1906`).** Last run: 2026-12-22 on staging after PR
+#1907 (`e23b110`): health on all three hosts and the AFC Shop row checked; steps 1-3 not yet run. With
+at least one live Ending Soon deal, in a new private window:
+1. Open the home page and answer the cookie banner → the **Ending Soon** panel slides out by itself,
+   with its tab on the right edge.
+2. Open the Shop page, a department, a search and a product page → no Ending Soon tab or panel.
+3. On the Shop page, scroll past the WhatsApp banner → the **Ending Soon** row (and **All deals**,
+   when there are other deals) is still there. A shopper
+can hide a deal for the rest of their session. It comes back if you change its headline,
+description, picture, badge, button text, link or the code's offer. Changing only its priority,
+dates or the active switch does not bring it back.
+
+**What Audience Segment does (#1876).** It decides who sees the promotion, in the carousel and in the
+widget alike:
+
+- **All Customers:** everyone, including guests.
+- **New Customers Only:** a signed-in customer with no order at this store yet (an unpaid or cancelled
+  order does not count).
+- **Returning Customers:** a signed-in customer with at least one order here.
+- **Loyalty Club Members:** a signed-in customer with a rewards account here, while rewards are switched
+  on.
+
+A guest, or anyone the shop cannot recognise, sees **All Customers** promotions only. They are never
+treated as a new customer, so a new-customer offer needs them to sign in.
+
+**Codes applied automatically at checkout.** Checkout fills in a promotion's discount code by itself
+only for a **Website Storefront** promotion the customer qualifies for under the rules above. A code
+the shopper types in, or one from a referral link, works exactly as before, whatever the
+promotion's channel or customer type.
+
+**Discount codes never stack on items already on offer (`#1889`).** A percentage or fixed-amount
+code takes money off only the basket lines that are not already discounted. A line is skipped when:
+
+- the product shows a **was-price** (its original price is above its current price);
+- the line is charged a **multi-buy price** (for example "4 for £18"). Bundles add their products
+  one by one at their multi-buy prices, so this is how a bundle's saving is recognised;
+- another live promotion **with its own code** targets that product, its department or its bundle.
+  A code still works on its own promotion's target, so "20% off Rice" applies to full-price rice.
+
+Skipped lines don't count towards the code's minimum spend either. At checkout the shopper sees
+what the code applied to ("on £24.50 of eligible items"), or, when everything in the basket is
+already discounted, "This code doesn't apply to items already on offer, multi-buy prices or items
+in another promotion." Every code-backed promotion in the carousel and in Ending Soon says
+"Excludes items already on offer and bundles." Free-delivery codes are not affected. Checkout fills
+in a code by itself only when checkout would accept it for that customer and basket, so a code
+below its minimum, already used up by them or out of date is never filled in (`#1891`). Don't
+attach a code to a bundle promotion: its products are usually multi-buy priced, so the code would
+take nothing off.
+
+The VAT on the order follows the items the code applied to (`#1893`). A code that took money off
+only zero-rated food leaves the VAT on a 20% item untouched. Checkout-recovery emails, the
+Discount Codes screen and the promotion form all state the rule too (`#1894`): the email adds
+"Excludes items already on offer and bundles." and gives its minimum as "£X or more of full-price
+items".
+
+**Checking discount codes skip offers (post-ship sanity check, `#1889`, `#1893`, `#1891`,
+`#1894`).** Last run: 2026-12-21 on staging after PR #1895 (`7e830db`): steps 1-3 passed on all
+three staging hosts (only `staging.aheedfoodcentre.co.uk` had a code-backed deal, and no
+code-backed promotion was in any carousel, so step 3 read 0); steps 4-12 have not run. Any other
+result: stop and reopen the issue named in that step.
+
+Quick checks (no sign-in):
+
+1. `curl -s https://<store-host>/api/health` → `commit` is the deployed merge, `db.ok` is `true`.
+2. `curl -s https://<store-host>/api/promotions/widget` → each code-backed deal has
+   `"excludesOffers":true`, and the body has no `"code"` key.
+3. `curl -s https://<store-host>/ | grep -c "Excludes items already on offer and bundles."` → at
+   least 1 while a code-backed promotion is in the carousel, otherwise 0.
+
+In a browser (a staff login, then the demo customer with Stripe test cards):
+
+4. Make a live store-wide 10% code. As the customer, put a full-price item, an item with a
+   was-price, a multi-buy quantity and an item in another coded promotion in the basket, then enter
+   the code → only the full-price item is discounted, and the status reads "Code X applied: −£…
+   (on £… of eligible items)."
+5. Pay with the test card `4242 4242 4242 4242` → the order's discount equals what step 4 showed.
+6. A basket of only the was-price item and the multi-buy quantity, with the same code → "This code
+   doesn't apply to items already on offer, multi-buy prices or items in another promotion." No
+   discount.
+7. A basket of full-price items only → 10% of the whole basket, with no "(on … )" text.
+8. Open the Rewards panel → the referral terms ("Referral discounts apply to full-price items
+   only. …") sit under the "Refer your friends" offer, and again in "Ways to earn".
+9. VAT (`#1893`): give the 10% code a £30.00 minimum and put it on a live store-wide Ending Soon deal.
+   Fill the basket with zero-rated full-price food worth more than £30.00, plus one 20% item with
+   a was-price → the code is applied to the food only, and checkout's "Standard-rated (20%)" VAT
+   equals the 20% item's price ÷ 6, untouched by the discount.
+10. Pay with `4242 4242 4242 4242` → the staff order page shows the same VAT as step 9.
+11. Auto-apply (`#1891`): a new basket worth less than £30.00 of full-price items → checkout shows
+    no "Promotion applied" banner, and the code field is empty. Add full-price items until they
+    pass £30.00 → the code is filled in and accepted.
+12. Stated terms (`#1894`): Discount Codes (`/staff/discounts`) shows the rule under "New
+    code", and a promotion's discount-code picker shows "Excludes items already on offer and
+    bundles." under it.
+
+Afterwards, set the test codes and promotions inactive and refund the test payments.
+
+**Checking it still works (post-ship sanity check, `#1872`, `#1876`, `#1896`).** Last run:
+2026-12-21 on staging after PR #1898 (`01e5771`, Ending Soon): steps 1-3 passed on all three staging
+hosts. Only AFC staging had a live coded deal (`TESTFLASH10`, shown as **Last Chance!**, with the
+More Deals card, the Ending Soon row and All deals present). The two ShopLocal hosts had no live
+promotions, so none of those appeared, as expected. Steps 4-10 have not run. Any other result: stop
+and reopen the issue named in that step.
+
+Quick checks (no sign-in):
+
+1. Health: `curl -s https://<store-host>/api/health` → `commit` is the deployed merge, `db.ok` is
+   `true`.
+2. `curl -s -i https://<store-host>/api/promotions/widget` → `200`, `Cache-Control: private,
+   no-cache, no-store, must-revalidate`, and a body `{"promotions":[…]}` (empty when no Ending
+   Soon deal is live). Each deal has an `urgency` and an `urgencyLabel`, and no `"code"` key.
+3. `curl -s https://<store-host>/ | grep -c "Ending soon deals"` → `0`: the panel is never part of
+   the page the server sends.
+
+In a browser (a staff login, then a new private window as the shopper):
+
+4. Make one store-wide **Website Storefront** promotion live for **All Customers**: a code, a start
+   and an end 20 hours from now, with the code's dates the same. Its **Shows as** line reads
+   **Ending Soon · Last Chance!**. In a new private window on the home page → the cookie banner
+   shows and the panel does not. Answer the banner → the **Ending Soon** panel slides out by
+   itself, and the deal shows a red **Last Chance!** badge and its end time. Close it and open a
+   department, search or product page → no **Ending Soon** tab or panel (home page only, `#1906`).
+5. Open the basket, checkout, account and sign-in pages → no tab and no panel.
+6. With the panel open, open the basket drawer → the drawer covers the panel. On a phone, the
+   basket button stays visible below the panel.
+7. As a guest, put an item in the basket and go to checkout → that promotion's code is filled in.
+8. Open the Shop page (`/categories`) in a new private window → no tab or panel, and after the
+   WhatsApp banner come the **Ending Soon** row (the same deal) and then **All deals** (`#1896`).
+9. Set **Most Ending Soon deals shown** to 1 with two deals live → the panel and the row show the
+   sooner one, and the other is first in **All deals** with its badge. Set it back to 10.
+10. On the home page, go to the last carousel slide → **More Deals**; **See all deals** opens the Shop
+    page at **All deals**. Set the test promotions inactive afterwards.
+
 **What happens after changes are saved:** The banner appears on that department's page as soon as its
 schedule allows.
 
+
+### Ending Soon and UK consumer law
+
+**Why the rules above exist.** Every Ending Soon badge ("Last Chance!", "Flash Deal!", "Hurry, Ends
+Soon!", "Ends Within a Week!", "Don't Miss Out!") is a claim that the saving is real and **will
+end**. If that is not true, the claim is unlawful.
+
+- The [Digital Markets, Competition and Consumers Act 2024, Schedule 20 paragraph 7](https://www.legislation.gov.uk/ukpga/2024/13/schedule/20/paragraph/7)
+  bans outright falsely stating that a product, or particular terms, will only be available for a
+  limited time. This has applied since 6 April 2025, and the CMA can fine a business directly.
+- The CMA's guidance,
+  [Unfair commercial practices (CMA207)](https://www.gov.uk/government/publications/unfair-commercial-practices-cma207)
+  and
+  [Using urgency and price reduction claims online](https://www.gov.uk/government/publications/using-urgency-and-price-reduction-claims-online),
+  names the usual ways a time limit becomes false.
+
+The shop enforces the parts the data can prove: every Ending Soon deal has a real code, a real end
+date, and a code that stops working at that end date. **"Flash Deal!"** only ever appears on a deal
+that runs 72 hours or less in total, because "flash" tells shoppers the whole sale is short; a
+longer deal in its last days says **"Hurry, Ends Soon!"** instead. The rest is up to you.
+
+**Never do these with a deal that has shown an Ending Soon badge:**
+
+1. **Extend it, re-date it or move its end later** once it has shown a badge. The end you stated
+   must be the real end.
+2. **Re-run it, or a deal that is substantially the same, straight after it ends.** Its "Last
+   Chance!" would then have been false. Leave a clear gap, and change the offer.
+3. **Reissue a code**, or create a new code with the same terms, to keep a "limited" offer going.
+4. **Put "flash", "ends soon", "last chance" or "today only" in a carousel promotion's headline,
+   description or badge.** Carousel promotions make no time claim, so their text must not either.
+5. **Quote a "was" price, or "x% off", against a price that was not genuinely charged** for a
+   reasonable time beforehand.
+6. **Hide the code's conditions.** A code never applies to items already on offer, multi-buy
+   prices or bundles (`#1889`), and the shop says so under every code-backed promotion. Don't
+   word a headline or description as if it did ("10% off everything").
+
+**The New badge** is shown automatically for the first 3 days after a carousel promotion starts.
+It only says the promotion is new, which is true, so it makes no time claim.
+
+**If you are unsure,** for example about a deal that repeats every week or one tied to stock
+running out, ask the store owner before running it. This section is guidance on the shop's own
+rules, not legal advice.
 
 ## Bundles — `/staff/bundles`
 
@@ -453,6 +730,32 @@ Check each AI photo before approving it: it is a guess by something that has nev
 
 **What happens after changes are saved:** The bundle appears in the shop's bundle listing
 immediately.
+
+**How shoppers see a bundle (#1897):** a bundle card opens in **Quick View** exactly like a product
+card: a click on the name, the **Quick View** button over the picture on a computer, or the eye button
+in its corner on a phone. The panel shows the bundle's photo, name and tagline, what is in it, its
+price and any saving, the same add-to-basket button as the card, and **View full details** for the
+bundle's page. Its price is the card's, so it is what checkout charges. Ctrl-click (Cmd-click on a
+Mac) or middle-click on the name still opens the bundle's page in a new tab. On the bundle's own page
+the card has no Quick View.
+
+**Checking it still works (post-ship sanity check, `#1897`).** Last run: 2026-12-22 on staging after
+PR #1901 (`0d27844`): steps 1-3 passed (no bundle on sale on aheed-staging); steps 4-7 not yet run.
+Quick checks (no browser) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true` and `commit` is the
+   deployed merge.
+2. `curl -s https://<store-host>/bundles | grep -o 'aria-label="Quick view [^"]*"'` → one line per
+   bundle shown on the page (none if the store has no bundle with stock).
+3. `curl -s https://<store-host>/bundles/<slug> | grep -c 'aria-label="Quick view'` → `0`: the
+   bundle's own page has no Quick View.
+
+Then in a browser, on a store with at least one bundle on sale:
+4. On a computer, point at a bundle's picture on `/bundles` and press **Quick View** → the panel
+   shows the bundle's contents, the same price as the card, and its add-to-basket button.
+5. Press that button → the basket count rises by the bundle's number of items.
+6. On a phone, tap the eye button on a bundle card, and then tap a bundle's name → the same panel
+   opens both times; **View full details** opens the bundle's page.
+7. Remove the test items from the basket → the basket is back to its count before step 5.
 
 
 

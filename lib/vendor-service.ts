@@ -11,6 +11,7 @@ import {
   getVendorConfig as getVendorConfigRepo,
   readLowStockDefault,
   setLowStockDefault as setLowStockDefaultRepo,
+  setVendorEndingSoonMaxDeals as setVendorEndingSoonMaxDealsRepo,
   listThemes as listThemesRepo,
   listVendorThemes as listVendorThemesRepo,
   replaceVendorFooterHours as replaceVendorFooterHoursRepo,
@@ -99,6 +100,11 @@ export async function fetchVendorProfile(vendorId: string): Promise<VendorProfil
 
 export async function getVendorConfig(vendorId: string) {
   return getVendorConfigRepo(getPrisma(), vendorId);
+}
+
+/** #1896 R22 — the store's "Most Ending Soon deals shown"; the action validates 1-20 first. */
+export async function setEndingSoonMaxDeals(vendorId: string, maxDeals: number) {
+  return setVendorEndingSoonMaxDealsRepo(getPrisma(), vendorId, maxDeals);
 }
 
 export async function getVendorBranding(vendorId: string) {

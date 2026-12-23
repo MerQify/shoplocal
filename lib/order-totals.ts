@@ -113,8 +113,31 @@ export interface VatBreakdown {
  * - Standard-rated (20% VAT): confectionery, soft drinks, alcohol, non-food, etc.
  *   VAT fraction = 20 / 120 (1/6) of standard-rated gross.
  */
+/**
+ * #1893 — which lines a discount code actually took money off (`previewCode`'s eligible verdicts,
+ * #1889), so its share of the discount reduces only those lines' VAT.
+ */
+export interface VatCodeSplit {
+  /** The code's discount, in pence; the rest of `appliedDiscountPence` (points) spans the basket. */
+  codeDiscountPence: number;
+  eligibleProductIds: readonly string[];
+}
+
+/** Splits `discount` between the two rate groups in proportion to their gross. */
+function splitProportionally(
+  discount: number,
+  standardGross: number,
+  zeroGross: number,
+): { standard: number; zero: number } {
+  const total = standardGross + zeroGross;
+  if (discount <= 0 || total <= 0) return { standard: 0, zero: 0 };
+  const standard = Math.round((standardGross / total) * discount);
+  return { standard, zero: discount - standard };
+}
+
 export function computeVatBreakdown(
   lines: Array<{
+    productId?: string;
     unitPricePence: number;
     quantity: number;
     available?: boolean;
@@ -122,18 +145,26 @@ export function computeVatBreakdown(
     vatRate?: number | null;
   }>,
   appliedDiscountPence = 0,
+  codeSplit?: VatCodeSplit,
 ): VatBreakdown {
   let rawZeroGross = 0;
   let rawStandardGross = 0;
+  let eligibleZeroGross = 0;
+  let eligibleStandardGross = 0;
+  const eligible = codeSplit ? new Set(codeSplit.eligibleProductIds) : null;
 
   for (const line of lines) {
     if (line.available === false) continue;
     const amount = line.lineTotalPence ?? line.unitPricePence * line.quantity;
     const rate = line.vatRate ?? 0;
+    const isEligible =
+      eligible !== null && line.productId !== undefined && eligible.has(line.productId);
     if (rate === 20) {
       rawStandardGross += amount;
+      if (isEligible) eligibleStandardGross += amount;
     } else {
       rawZeroGross += amount;
+      if (isEligible) eligibleZeroGross += amount;
     }
   }
 
@@ -141,12 +172,24 @@ export function computeVatBreakdown(
   let standardGross = rawStandardGross;
   let zeroGross = rawZeroGross;
 
-  // Allocate discount proportionally between standard-rated and zero-rated lines
   if (appliedDiscountPence > 0 && subtotal > 0) {
     const discount = Math.min(appliedDiscountPence, subtotal);
-    const standardDiscount = Math.round((rawStandardGross / subtotal) * discount);
-    standardGross = Math.max(0, rawStandardGross - standardDiscount);
-    zeroGross = Math.max(0, rawZeroGross - (discount - standardDiscount));
+    if (codeSplit && eligibleStandardGross + eligibleZeroGross > 0) {
+      // #1893 — the code's part reduces only the lines it applied to; the rest (loyalty points,
+      // which span the basket) is spread over what is left, in proportion.
+      const codePart = Math.min(Math.max(0, codeSplit.codeDiscountPence), discount);
+      const code = splitProportionally(codePart, eligibleStandardGross, eligibleZeroGross);
+      standardGross = Math.max(0, rawStandardGross - code.standard);
+      zeroGross = Math.max(0, rawZeroGross - code.zero);
+      const rest = splitProportionally(discount - codePart, standardGross, zeroGross);
+      standardGross = Math.max(0, standardGross - rest.standard);
+      zeroGross = Math.max(0, zeroGross - rest.zero);
+    } else {
+      // Allocate discount proportionally between standard-rated and zero-rated lines
+      const standardDiscount = Math.round((rawStandardGross / subtotal) * discount);
+      standardGross = Math.max(0, rawStandardGross - standardDiscount);
+      zeroGross = Math.max(0, rawZeroGross - (discount - standardDiscount));
+    }
   }
 
   const vatStandardPence = Math.round((standardGross * 20) / 120);

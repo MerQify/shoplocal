@@ -69,12 +69,25 @@ export async function previewCheckoutCode(rawCode: string | null): Promise<CodeP
       deliveryFeePence: preDiscount.deliveryFeePence,
       cartItems: summary.lines.map((l) => ({
         productId: l.productId,
+        quantity: l.quantity,
         lineTotalPence: l.lineTotalPence,
       })),
     });
     if (!preview.ok && preview.reason === "UNKNOWN") await recordCallerUnknownCode();
     return preview.ok
-      ? { code, ok: true, discountPence: preview.discountPence }
+      ? {
+          code,
+          ok: true,
+          discountPence: preview.discountPence,
+          ...(preview.eligibleSubtotalPence < preDiscount.subtotalPence
+            ? {
+                eligibleSubtotalPence: preview.eligibleSubtotalPence,
+                ...(preview.eligibleProductIds
+                  ? { eligibleProductIds: preview.eligibleProductIds }
+                  : {}),
+              }
+            : {}),
+        }
       : { code, ok: false, message: refusalMessage(preview.reason) };
   } catch (error) {
     console.error("Checkout: previewing a discount code failed", error);

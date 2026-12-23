@@ -15,6 +15,7 @@ import { QuickViewProvider } from "@/components/product/quick-view-context";
 import { QuickViewDrawer } from "@/components/product/QuickViewDrawer";
 import { CartFeedbackProvider } from "@/components/cart/CartFeedback";
 import { RewardsLauncher } from "@/components/rewards/RewardsLauncher";
+import { PromotionWidget } from "@/components/promotions/PromotionWidget";
 import { brandStyle } from "@/lib/vendor-theme";
 import type { VendorProfile } from "@/lib/repositories/vendor";
 import { getActiveSlotAssetsForVendor } from "@/lib/category-assets-service";
@@ -82,20 +83,31 @@ export async function StorefrontChrome({
                 assistantAvailable={assistantAvailable}
                 ownDomain={ownDomain}
               />
-              <FloatingContact
-                vendorName={profile.name}
-                facebookUrl={profile.facebookUrl}
-                instagramUrl={profile.instagramUrl}
-                whatsappNumber={profile.whatsappNumber}
-                whatsappCommunityUrl={profile.whatsappCommunityUrl}
-                assistantAvailable={assistantAvailable}
-              />
+              {/* #1872 — hidden while the Ending Soon panel is open (`data-offers-open` on <html>), so
+                  the two never stack on the right edge. `contents` keeps the wrapper out of layout. */}
+              <div className="contents [html[data-offers-open]_&]:hidden">
+                <FloatingContact
+                  vendorName={profile.name}
+                  facebookUrl={profile.facebookUrl}
+                  instagramUrl={profile.instagramUrl}
+                  whatsappNumber={profile.whatsappNumber}
+                  whatsappCommunityUrl={profile.whatsappCommunityUrl}
+                  assistantAvailable={assistantAvailable}
+                />
+              </div>
             </AssistantLauncherProvider>
+            {/* #1872 — shop pages only; it decides that itself from the pathname, because this chrome
+                also serves the basket, checkout and account pages. */}
+            <PromotionWidget />
             <CookieBanner />
             {!isLanding && <QuickViewDrawer />}
-            <Suspense fallback={null}>
-              <StorefrontRewards baseUrl={baseUrl} vendorName={profile.name} />
-            </Suspense>
+            {/* #1872 — below 768 px the open Ending Soon panel spans most of the width, so the
+                bottom-left rewards control steps aside while it is open. */}
+            <div className="contents max-md:[html[data-offers-open]_&]:hidden">
+              <Suspense fallback={null}>
+                <StorefrontRewards baseUrl={baseUrl} vendorName={profile.name} />
+              </Suspense>
+            </div>
           </CartFeedbackProvider>
         </div>
       </QuickViewBoundary>

@@ -199,6 +199,9 @@ model Vendor {
   payments                  Payment[]
   orderEvents               OrderStatusEvent[]
   loyaltyTiers              VendorLoyaltyTier[]
+  // #1908 — festive bonus periods and the worked-examples amounts on /staff/loyalty.
+  loyaltyBonusPeriods       LoyaltyBonusPeriod[]
+  loyaltyExampleAmounts     LoyaltyExampleAmount[]
   loyaltyAccounts           LoyaltyAccount[]
   loyaltyEntries            LoyaltyLedgerEntry[]
   marketingConsents         MarketingConsentEvent[]
@@ -728,6 +731,9 @@ model VendorConfig {
   // #1134 — whether this store asks shoppers for marketing consent (/register, /account/data,
   // /privacy). OFF by default so it ships dark; a store admin turns it on at /staff/storefront.
   marketingConsentEnabled     Boolean            @default(false)
+  // #1896 — how many Ending Soon deals the panel and the Shop page row show, soonest first. Set by
+  // a store admin at /staff/storefront (1-20, validated on write and clamped on read).
+  endingSoonMaxDeals          Int                @default(10)
   // #1572 — the store-wide low-stock default. A new stock record starts at this number and a
   // product still on the old default moves with it when an admin changes it at /staff/products.
   // Each Inventory row keeps its own lowStockThreshold, so a product can still differ.
@@ -744,6 +750,12 @@ model VendorConfig {
   minRedeemPoints             Int                @default(100) // below this, redemption isn't offered
   tierWindowDays              Int                @default(30) // rolling window tier qualification looks back over
   pointsExpiryMonths          Int? // null = points never expire
+  // #1902 — the referral offer, set by a store admin at /staff/loyalty. Saving also rewrites every
+  // referral code of the store (DiscountCode.value / minSubtotalPence), so a link already shared
+  // matches what the panel says. Defaults are the values lib/referrals.ts fixed before.
+  referralDiscountPence       Int                @default(500) // friend's discount, £1-£20
+  referralMinOrderPence       Int                @default(2000) // friend's minimum, >= the discount
+  referralRewardPoints        Int                @default(100) // referrer's bonus; 0 = none
   // #905 — which of Product's six label booleans this vendor's staff product form offers. They
   // gate the STAFF FORM only: the storefront stays data-driven (a badge/facet shows only where a
   // product carries the flag), and switching one off keeps every product's stored value —
@@ -802,6 +814,39 @@ model VendorLoyaltyTier {
 
   @@unique([vendorId, key])
   @@index([vendorId, thresholdPence])
+}
+
+// #1908 — a festive bonus period: orders PLACED on a UK calendar day from `startDate` to `endDate`
+// (both inclusive) earn their order's tier multiplier; every other order earns the standard rate.
+// Both dates are calendar days stored as the UTC midnight of the day (lib/local-datetime.ts), like
+// Inventory.expectedRestockDate. Set by a store admin at /staff/loyalty.
+model LoyaltyBonusPeriod {
+  id               String   @id @default(uuid())
+  vendorId         String
+  vendor           Vendor   @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  name             String
+  startDate        DateTime
+  endDate          DateTime
+  createdAt        DateTime @default(now())
+  // #1913 — an optional picture for the Ending Soon bonus card: a relative storage key (ADR-003),
+  // uploaded or generated with AI. An AI picture stays flagged until a store admin approves,
+  // replaces or removes it (as Promotions banners, #1535).
+  imageKey         String?
+  imageNeedsReview Boolean  @default(false)
+
+  @@index([vendorId, startDate])
+}
+
+// #1908 — one order amount in the shopper-facing "examples of how it works" table. A store with
+// none shows DEFAULT_EXAMPLE_AMOUNTS_PENCE (lib/loyalty.ts).
+model LoyaltyExampleAmount {
+  id          String @id @default(uuid())
+  vendorId    String
+  vendor      Vendor @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  amountPence Int
+  sortOrder   Int    @default(0)
+
+  @@unique([vendorId, amountPence])
 }
 
 model VendorDeliveryArea {

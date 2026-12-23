@@ -214,3 +214,124 @@ export function maxTierMultiplier(tiers: readonly LoyaltyTier[]): number {
   if (tiers.length === 0) return 1;
   return Math.max(DEFAULT_MULTIPLIER_BPS, ...tiers.map((tier) => tier.multiplierBps)) / 10000;
 }
+
+// ---- #1908 — festive bonus periods and per-order tiers -------------------------------------------
+
+/** A festive bonus period as the rules need it: UK calendar days, `YYYY-MM-DD`, both inclusive. */
+export interface BonusPeriod {
+  name: string;
+  startDay: string;
+  endDay: string;
+}
+
+/**
+ * Whether a UK calendar day falls inside any bonus period, both ends inclusive. `YYYY-MM-DD` strings
+ * order correctly as plain strings, so no date arithmetic (and no DST edge) is involved.
+ */
+export function isBonusDay(periods: readonly BonusPeriod[], day: string): boolean {
+  return periods.some((p) => p.startDay <= day && day <= p.endDay);
+}
+
+/** The period running on `day` (the one ending last, if several overlap), or null. */
+export function activeBonusPeriod(
+  periods: readonly BonusPeriod[],
+  day: string,
+): BonusPeriod | null {
+  let best: BonusPeriod | null = null;
+  for (const p of periods) {
+    if (p.startDay <= day && day <= p.endDay && (best === null || p.endDay > best.endDay)) best = p;
+  }
+  return best;
+}
+
+/** The first period starting after `day`, or null. */
+export function nextBonusPeriod(periods: readonly BonusPeriod[], day: string): BonusPeriod | null {
+  let best: BonusPeriod | null = null;
+  for (const p of periods) {
+    if (p.startDay > day && (best === null || p.startDay < best.startDay)) best = p;
+  }
+  return best;
+}
+
+/**
+ * #1908 — the multiplier for ONE order. During a bonus period it is the multiplier of the highest
+ * tier this order's own eligible spend reaches (owner, 22 Dec 2026: "spend £50 or more in a single
+ * order"); on any other day every order earns the standard rate. Replaces the rolling-window tier.
+ */
+export function orderMultiplierBps(
+  tiers: LoyaltyTier[],
+  eligibleSpendPence: number,
+  bonusDay: boolean,
+): number {
+  if (!bonusDay) return DEFAULT_MULTIPLIER_BPS;
+  return resolveTier(tiers, eligibleSpendPence)?.multiplierBps ?? DEFAULT_MULTIPLIER_BPS;
+}
+
+/** The worked-examples amounts a store that has set none shows (the owner's own table). */
+export const DEFAULT_EXAMPLE_AMOUNTS_PENCE: readonly number[] = [
+  2500, 4900, 5000, 7500, 10000, 15000, 20000,
+];
+
+export interface LoyaltyExampleRow {
+  amountPence: number;
+  /** The tier's name, or "Standard". */
+  rateName: string;
+  multiplierBps: number;
+  points: number;
+  valuePence: number;
+}
+
+/**
+ * #1908 R4 — the "examples of how it works" rows, as earned DURING a bonus period, from the store's
+ * own rate, tiers and point value: nothing here is a literal the store cannot change. Ascending.
+ */
+export function loyaltyExamples(
+  amountsPence: readonly number[],
+  config: { pointsPerPoundEarned: number; pencePerPointRedeemed: number },
+  tiers: LoyaltyTier[],
+): LoyaltyExampleRow[] {
+  const amounts = amountsPence.length > 0 ? amountsPence : DEFAULT_EXAMPLE_AMOUNTS_PENCE;
+  return [...new Set(amounts)]
+    .sort((a, b) => a - b)
+    .map((amountPence) => {
+      const tier = resolveTier(tiers, amountPence);
+      const multiplierBps = orderMultiplierBps(tiers, amountPence, true);
+      const points = computePointsEarned(amountPence, config.pointsPerPoundEarned, multiplierBps);
+      return {
+        amountPence,
+        rateName: tier?.name ?? "Standard",
+        multiplierBps,
+        points,
+        valuePence: points * config.pencePerPointRedeemed,
+      };
+    });
+}
+
+/**
+ * #1908 — everything `LoyaltyRatesCard` needs, all the store's own settings: the standard rate, the
+ * tiers, the point value, the bonus periods, today's UK calendar day (decided on the server, so the
+ * card and the earn path agree on "today") and the example amounts.
+ */
+export interface LoyaltyRatesData {
+  pointsPerPoundEarned: number;
+  pencePerPointRedeemed: number;
+  tiers: LoyaltyTier[];
+  periods: BonusPeriod[];
+  today: string;
+  exampleAmountsPence: number[];
+}
+
+/** "Tue 6 Jan" for a `YYYY-MM-DD` UK calendar day. */
+export function formatBonusDay(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+/** A points rate to at most 2 decimals: 1, 1.25, 1.5. */
+export function formatPointsRate(pointsPerPound: number, multiplierBps: number): string {
+  return String(Math.round((pointsPerPound * multiplierBps) / 100) / 100);
+}

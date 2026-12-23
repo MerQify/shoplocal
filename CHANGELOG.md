@@ -6,6 +6,202 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 23 Dec 2026 promotion** (`releases/2026-12-23-036ddd2.md`, release issue #1920).
+
+- **Docs: staging records for #1915 and #1917** (roadmap rows, handoff) before the 23 Dec promotion.
+
+- **Change: the Ending Soon bonus card's picture fills its box (#1917).** Owner request, 23 Dec: no
+  left and right gaps. The bonus period's picture is cropped to fill (`object-cover`) in the home
+  panel and the Shop row; deal pictures stay fitted.
+
+- **Change: See rewards on the Ending Soon bonus card opens `/account/loyalty` (#1915).** Owner
+  request, 23 Dec. In the home page's Ending Soon panel and the Shop page's Ending Soon row, the bonus
+  card's See rewards is now a link to the shopper's Loyalty & Rewards page (signed-out shoppers sign in
+  first) instead of opening the Rewards side panel; the `#1910` open-rewards event is removed. No
+  migration. Store-admin guide 2.37.0, shopper guide 1.24.0.
+
+- **Feature: bonus period pictures, "special occasions" wording, shopper preview on `/staff/loyalty`
+  (#1913).** Owner request, 23 Dec. Each bonus period can have a picture for its Ending Soon card
+  (panel and Shop row; fitted, the rewards coin without one): **Upload picture** or **Generate with
+  AI** on `/staff/loyalty`, as Promotions banners. An AI picture is marked for review until approved,
+  replaced or removed; shoppers see it at once. A picture change shows a hidden card again. Shoppers
+  and staff read "special occasions" instead of "festive" ("Silver and Gold bonus rates return during
+  special occasions."; Ways to earn "Special occasions"; staff "Bonus periods (special occasions)").
+  `/staff/loyalty` opens with **What shoppers see**: the rewards card right now and on a bonus day,
+  and the Ending Soon card, from the saved settings. New `POST /api/admin/loyalty/bonus-image-generate`.
+  Migration `20261223120000_bonus_period_image` adds `LoyaltyBonusPeriod.imageKey` and
+  `imageNeedsReview` (additive). Store-admin guide 2.36.0, shopper guide 1.23.0.
+
+- **Feature: the festive bonus in Ending Soon; Standard-only rewards card off-season (#1910).** Owner
+  request, 22 Dec. While a store's festive bonus period runs (loyalty on, a tier above 1×), a bonus
+  card leads the home page's Ending Soon panel and the Shop page's Ending Soon row: the period name,
+  each tier's rate and order value, "Ends `<day>`", the Ending Soon countdown badge in its last 14
+  days (never Flash Deal), and **See rewards**, which opens the Rewards panel. It is extra to the
+  store's Ending Soon limit, counts in the tab and "Deal X of N", and can be hidden for the session in
+  the panel. Outside a bonus period, the rewards card shows the Standard rate only, with when the bonus
+  rates return. `GET /api/promotions/widget` now answers `{ promotions, bonus }`. No migration.
+  Store-admin guide 2.35.0, shopper guide 1.22.0.
+
+- **Change: rewards earn Silver/Gold per order, only in festive bonus periods (#1908).** Owner request,
+  22 Dec. A tier is chosen by the order's own eligible spend (goods after discounts, excluding
+  delivery) and applies only to orders placed on a UK calendar day inside a store-set festive bonus
+  period; otherwise every order earns the standard rate (whole points, rounded down). Store admins
+  add/remove bonus periods and set the worked-examples order amounts on `/staff/loyalty`; the rolling
+  "Tier qualifying window" field is removed. Shoppers see a rates card (rates, point value, bonus
+  status, worked examples — all from the store's settings, store name from its profile) in the
+  Rewards panel and `/account/loyalty`; the personal tier line and next-tier progress are gone.
+  Migration `20261222140000_festive_rewards` adds `LoyaltyBonusPeriod` and `LoyaltyExampleAmount`
+  (additive). Store-admin guide 2.34.0, shopper guide 1.21.0.
+
+- **Change: the Ending Soon tab and panel show on the home page only (#1906).** Owner decision,
+  22 Dec. `isWidgetRoute` and `isAutoExpandRoute` are true for `/` only. Departments, search, product
+  and bundle pages show no tab and make no `/api/promotions/widget` request. The Shop page keeps its
+  Ending Soon row and All deals. Shopper guide 1.20.0, staff guide 2.38.0, design system 1.33.0.
+
+- **Feature: consistent shopper cards: deals use the product card shell and Quick View (#1904).**
+  - **Card:** `DealCard` (Shop page Ending Soon row and All deals) is rebuilt on
+    `Card variant="product"`, with the product card's 4:3 picture box. Deal pictures are fitted,
+    never cropped. A deal with no picture shows a medallion.
+  - **Essentials only:** badges, a two-line title and summary, the end date, and the button.
+  - **Quick View:** the same three triggers as product and bundle cards, opening `QuickViewDrawer`
+    in a new deal mode (`openDealQuickView`, no fetch). It shows the full summary, "Add £X more" and
+    the terms note.
+  - **Ending Soon panel:** its deal opens Quick View from an eye button and its title. Escape in
+    Quick View leaves the panel open.
+  - **Button:** one deal button style (`DEAL_BUTTON_CLASSES`) with the promotion's own wording.
+  - **Layout:** All deals renders through `ProductGrid` with the store's density, and the Ending
+    Soon row uses the bundle row's item width.
+  - **Shared triggers:** bundles and deals share `QuickViewCardTriggers`.
+  - **Docs:** shopper guide 1.19.0, staff guide 2.37.0, design system 1.32.0 (new "Shopper detail
+    cards" rule).
+
+- **Feature: the referral offer is a per-store setting (#1902).**
+  - **Setting:** store admins set the friend's discount (£1-£20), the friend's minimum order (up to
+    £100, not below the discount) and the referrer's bonus (0-1,000 points; 0 = none) in a new
+    **Referral offer** form on `/staff/loyalty`.
+  - **Saving:** one WebSocket transaction rewrites every referral code of that store
+    (`setReferralOffer`), so links already shared match.
+  - **Migration:** `20261222120000_referral_offer_settings` adds three `VendorConfig` columns
+    (additive, defaults 500 / 2000 / 100, today's offer).
+  - **Readers:** new codes, the bonus at payment time (`awardStoreReferralBonus`), the Rewards
+    panel, `/account/loyalty`, `ReferralCard`, `WaysToEarnAccordion`, share messages and
+    `referralTerms` use the store's figures.
+  - **Fixed:** "Ways to earn" and the share messages always stated £5 / £20 whatever the code
+    gave.
+  - Store-admin guide 2.33.0, client help reference 1.1.0.
+
+- **Feature: Value Bundles open in Quick View like products (#1897).**
+  - **Triggers:** a bundle card has the product card's three (`BundleQuickViewTrigger.tsx`): the
+    hover overlay button, the 44px mobile eye button, and a plain click on the name, which stays a
+    real `/bundles/<slug>` link (modified and middle clicks are not intercepted). None on the
+    bundle's own page (`linkToPage={false}`). `BundleCard` stays a server component.
+  - **Drawer:** `QuickViewDrawer` gains a bundle mode (`openBundleQuickView`, `activeBundle` in the
+    Quick View context), rendered by `BundleQuickViewContent` with no fetch: image, name, tagline,
+    contents, total, regular price and saving from `lib/bundle-pricing.ts`, the card's
+    `addBundleToCart` form and "View full details". New `bundleAddLabel` is shared by card and
+    drawer. Shopper guide 1.18.0, staff guide 2.36.0, design system 1.31.0 (`bundle-quick-view`
+    tap surface).
+
+- **Feature: Ending Soon replaces Flash Deals, with urgency badges, a per-store limit and All deals
+  (#1896).**
+  - **Rule:** a promotion with a code, fixed dates and a code inside them is an Ending Soon deal for
+    its last 14 days (`lib/promotion-placement.ts` `urgencyTier`); #1872's 72-hour length rule is
+    gone. Badges by whole days left: Last Chance! (1), Flash Deal! (2-3, deals of 72 hours or less),
+    Hurry, Ends Soon! (2-3, longer deals), Ends Within a Week! (4-7), Don't Miss Out! (8-14), each
+    with a registry icon (new `flame`, `lightning`) on a new `--color-urgency-*` token, all at
+    4.5:1.
+  - **Order and limit:** soonest end first; a new read of coded deals ending within 14 days
+    (`listEndingSoonCandidates`) replaces the 50-by-priority read. Store admins set **Most Ending
+    Soon deals shown** (1-20, default 10) at `/staff/storefront`; migration
+    `20261221120000_ending_soon_max_deals` adds `VendorConfig.endingSoonMaxDeals` (additive, default
+    10).
+  - **Surfaces:** the right-edge tab and panel read "Ending Soon" and no longer open by themselves
+    on `/categories`. The Shop page gains an Ending Soon row and an "All deals" section after the
+    WhatsApp banner, from one per-visitor read (`getAllDealsForVisitor`); "All deals" lists deals past
+    the limit, then everything else. The home carousel ends with a "More Deals" card linking to
+    `/categories#all-deals`.
+  - **Docs:** staff guide 2.35.0 (rules, badges, "How many deals show, and where", "Ending Soon and
+    UK consumer law", sanity check), store-admin guide 2.32.0, shopper guide 1.17.0, design system
+    1.30.0.
+
+- **Fix: discount follow-ups before production (#1893, #1891, #1894).**
+  - **VAT (#1893):** a discount code's share of an order's discount now reduces the VAT of only the
+    lines it applied to (`computeVatBreakdown`'s optional code split, fed by `previewCode`'s
+    eligible lines through `claimCode`, `placeOrder` and the checkout summary). Points still spread
+    over the basket. Orders without a code, or with a free-delivery code, are unchanged.
+  - **Auto-apply (#1891):** checkout fills in a promotion's code only when the Apply button's own
+    preview accepts it, so a code below its minimum, used up or out of date is never filled in and
+    then refused. The next matching promotion is tried instead.
+  - **Stated terms (#1894):** recovery emails add "Excludes items already on offer and bundles."
+    and state a goods code's minimum as "£X or more of full-price items"; the staff Discount Codes
+    panel and promotion form state the rule.
+
+- **Fix: discount codes no longer stack on items already on offer (#1889).**
+  - **Rule:** a percentage or fixed-amount code skips basket lines with a was-price, lines charged
+    a multi-buy price (which covers every bundle saving) and lines another live coded promotion
+    targets; a code still applies to its own promotion's target. Skipped lines don't count towards
+    the minimum spend. Free-delivery codes are unchanged.
+  - **One rule everywhere:** `lib/discount-eligibility.ts` (pure) decides it for the checkout
+    preview, the charged order, checkout auto-apply (which now skips a code the basket would
+    refuse) and the Flash Deals panel's "Add £X more".
+  - **Shoppers are told:** checkout names the eligible amount ("on £24.50 of eligible items") or
+    refuses with the new `ALREADY_DISCOUNTED` reason; code-backed promotions in the carousel and the
+    panel say "Excludes items already on offer and bundles." No database change.
+  - **Referral codes follow the same rule** (owner decision, 21 Dec 2026), so the referral card,
+    "Ways to earn" and every share message now state the terms: full-price items only; sale items,
+    multi-buys, bundles and items in other promotions are excluded (`referralTerms`, R17).
+
+- **Feature: Flash Deals panel, kept truthful under UK consumer law (#1872).**
+  - **Design:** the corner offers widget becomes a vertical **Flash Deals** tab, fixed in the
+    middle of the right edge on every device. A panel slides out from it, with subtle motion
+    (none under reduced motion) and a slim scrollbar.
+  - **What goes in the panel:** only genuine Flash Deals: a discount code, and start and end
+    dates no more than 72 hours apart, with the code ending when the deal does. A longer deal
+    joins for its final 72 hours with an **Ending soon** badge.
+  - **Shown with each deal:** its end time in UK time, with no countdown. A deal whose code is
+    off, expired or used up is not shown.
+  - **The carousel:** every other promotion goes there, and one that started in the last 3 days
+    has a **New** badge.
+  - **For staff:** the promotions list shows where each promotion goes and why. The staff guide
+    adds "Flash Deals and UK consumer law" (DMCC Act 2024 Sch. 20 para. 7; CMA207).
+  - **Beside the contact menu:** the tab steps aside while the contact menu is open, because the
+    menu's buttons would cover it.
+
+  Spec: `specs/2026-12-19-promotions-corner-widget/` (amended 20 Dec).
+
+- **Docs: staging record for #1872.** A roadmap row for the offers widget, and its post-ship
+  sanity check in the staff guide (Promotions). Also the missing roadmap rows for #1871's staging
+  merge and the 15 Dec promotion PR #1870, which `sdd:audit` reported.
+
+- **Feature: corner offers widget, and customer type now counts (#1872, resolves #1876).**
+  Store-wide and discount-code promotions move from the home-page carousel into an **Offers** panel
+  in the bottom-right corner of the shop pages (a bottom sheet on phones). It opens by itself once
+  per browser session on a home, department or search page (never on a product or bundle page),
+  after the cookie banner is answered, without taking focus, and the basket and cart drawer always
+  stay on top of it; offers can be
+  swiped or stepped through, closed and hidden for the session. A promotion's **Audience Segment**
+  now decides who sees it in the carousel and the widget, and whether checkout fills in its code:
+  a guest or unrecognised visitor gets "All Customers" promotions only, and checkout auto-apply
+  uses Website Storefront promotions only. A code typed by the shopper is unchanged. A new
+  browser-session cookie, `store_promo_widget`, is listed on the privacy page.
+  Spec: `specs/2026-12-19-promotions-corner-widget/`.
+
+- **Feature: enlarge a promotion's picture (#1871).** Each home-page carousel slide with a picture
+  has an **Enlarge picture** button. It opens the whole picture, uncropped, with the promotion's
+  headline, text and button, in an accessible dialog, and the carousel stops while it is open. The
+  storefront now shows only **Website Storefront** promotions; WhatsApp, Facebook and Instagram
+  previews no longer appear on the site, and checkout auto-apply is unchanged.
+  Spec: `specs/2026-12-18-promotion-picture-enlarge/`.
+
+- **Fix: the enlarged promotion picture fits the window (#1871).** In a short window (a laptop
+  screen, or a phone turned sideways) the picture and the text below it were taller than the
+  window, so the dialog scrolled and part of it was cut off. The picture now shrinks to the space
+  the text leaves, so the whole picture, the text and the button always fit without scrolling.
+
+- **Docs: the delivery board is MerQify project #3** (part of #1852). `/orient`, `/propose`,
+  `specs/sdd-workflow.md`, the operator runbook and `CLAUDE.md` still named `sriahead` #2, which is
+  now the client's Aheed board.
+
 - **Docs: release notes for the second 15 Dec 2026 promotion** (`releases/2026-12-15-4ef3bf2.md`,
   release issue #1868). It covers #1836 and the docs merged since the last release.
 

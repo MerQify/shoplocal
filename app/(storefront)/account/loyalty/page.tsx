@@ -4,7 +4,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { getLoyaltyRepository } from "@/lib/loyalty-service";
-import { maxTierMultiplier, resolveTier } from "@/lib/loyalty";
+import { maxTierMultiplier } from "@/lib/loyalty";
+import { getLoyaltyRates } from "@/lib/rewards-service";
+import { getCurrentVendorId } from "@/lib/tenant";
+import { LoyaltyRatesCard } from "@/components/rewards/LoyaltyRatesCard";
 import { formatPrice } from "@/components/product/format-price";
 import { formatOrderDate } from "@/lib/order-status";
 import { WaysToEarnAccordion } from "@/components/rewards/WaysToEarnAccordion";
@@ -38,19 +41,16 @@ export default async function LoyaltyPage() {
   // A vendor that doesn't run a loyalty scheme has no such page.
   if (!config.loyaltyEnabled) notFound();
 
-  const [balance, tiers, windowSpend, ledger, referralStats, profile] = await Promise.all([
+  // #1908 — no rolling-window spend read: tiers are per order and shown in the rates card.
+  const [balance, tiers, ledger, referralStats, profile, vendorId] = await Promise.all([
     loyalty.balance(userId, config),
     loyalty.tiers(),
-    loyalty.windowSpend(userId, config.tierWindowDays),
     loyalty.ledger(userId),
     getReferralStats(userId),
     getCurrentVendorProfile(),
+    getCurrentVendorId(),
   ]);
-
-  const tier = resolveTier(tiers, windowSpend);
-  const nextTier = tiers
-    .filter((t) => t.thresholdPence > windowSpend)
-    .sort((a, b) => a.thresholdPence - b.thresholdPence)[0];
+  const rates = await getLoyaltyRates(vendorId, config, tiers);
 
   // #1077 — was computed inline here; now the one shared helper, because the rewards panel needs
   // the identical number and two copies of a rate calculation drift.
@@ -130,20 +130,11 @@ export default async function LoyaltyPage() {
           </div>
         </div>
 
-        <dl className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-black/10 pt-4 text-sm">
+        {/* #1908 — no "Current tier" or "Tier rate": a tier is per order now (rates card below). */}
+        <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-black/10 pt-4 text-sm">
           <div>
             <dt className="text-primary-muted text-xs">Lifetime points earned</dt>
             <dd className="mt-0.5 font-bold text-primary">{balance.lifetimePoints}</dd>
-          </div>
-          <div>
-            <dt className="text-primary-muted text-xs">Current tier</dt>
-            <dd className="mt-0.5 font-bold text-primary">{tier ? tier.name : "Standard"}</dd>
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <dt className="text-primary-muted text-xs">Tier rate</dt>
-            <dd className="mt-0.5 font-bold text-primary">
-              {tier ? `${(tier.multiplierBps / 10000).toFixed(2)}× points` : "1.0× points"}
-            </dd>
           </div>
         </dl>
 
@@ -153,14 +144,11 @@ export default async function LoyaltyPage() {
             order to start earning again.
           </p>
         )}
+      </section>
 
-        {nextTier && (
-          <div className="mt-4 rounded-xl bg-surface-muted p-3 text-xs text-primary-muted">
-            Spend {formatPrice(nextTier.thresholdPence - windowSpend)} more in the next{" "}
-            {config.tierWindowDays} days to reach <strong>{nextTier.name}</strong> and earn{" "}
-            {(nextTier.multiplierBps / 10000).toFixed(2)}× points.
-          </div>
-        )}
+      {/* #1908 — how this store's rewards work, as in the Rewards panel. */}
+      <section className="mb-6">
+        <LoyaltyRatesCard rates={rates} storeName={profile?.name ?? ""} authenticated />
       </section>
 
       {/* Available Rewards */}
@@ -178,6 +166,8 @@ export default async function LoyaltyPage() {
         <WaysToEarnAccordion
           pointsPerPoundEarned={config.pointsPerPoundEarned}
           rewardPoints={referralStats.rewardPoints}
+          discountOffPence={referralStats.discountOffPence}
+          minOrderPence={referralStats.minOrderPence}
           maxMultiplier={maxMultiplier}
           variant="light"
         />
@@ -197,6 +187,7 @@ export default async function LoyaltyPage() {
           completedCount={referralStats.completedCount}
           discountOffPence={referralStats.discountOffPence}
           rewardPoints={referralStats.rewardPoints}
+          minOrderPence={referralStats.minOrderPence}
           variant="light"
           authenticated={true}
           storeName={profile?.name ?? "Aheed Food Centre"}

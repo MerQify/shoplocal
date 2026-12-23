@@ -1,4 +1,6 @@
 import type { getPrisma } from "@/lib/db";
+import { isPromotionEligible, type CustomerStatus } from "@/lib/promotion-eligibility";
+import type { CartItemForDiscount } from "@/lib/repositories/discounts";
 import { listLivePromotions } from "@/lib/repositories/promotions";
 
 /**
@@ -19,19 +21,32 @@ export interface AutoAppliedPromotion {
  * 1. Store-wide promotions (categoryId === null && productId === null).
  * 2. Product-specific promotions (productId in cart).
  * 3. Department-scoped promotions (categoryId matches any cart line product's category or parent category).
+ *
+ * #1876 / #1872 — only Website Storefront promotions the customer qualifies for are considered:
+ * the same rule as the carousel and the Ending Soon panel (`lib/promotion-eligibility.ts`). An unknown
+ * visitor (a guest, or status unreadable) qualifies for "All customers" promotions only. A code the
+ * shopper types in is not affected: that path never calls this function.
+ *
+ * #1891 — a candidate is returned only when `accepts(code)` says checkout would take that code for
+ * this shopper and basket (the service passes the Apply button's own preview). So a code below its
+ * minimum, used up by this customer, out of date or restricted to someone else is never filled in
+ * and then refused. A candidate whose check throws is skipped.
  */
 export async function resolveAutoPromotionAtCheckout(
   prisma: ReturnType<typeof getPrisma>,
   vendorId: string,
-  cartProductIds: string[],
+  cartLines: readonly CartItemForDiscount[],
+  status: CustomerStatus,
+  accepts: (code: string) => Promise<boolean>,
   now = new Date(),
 ): Promise<AutoAppliedPromotion | null> {
-  if (cartProductIds.length === 0) return null;
+  if (cartLines.length === 0) return null;
+  const cartProductIds = cartLines.map((l) => l.productId);
 
   // 1. Get live promotions for this vendor
-  const livePromos = await listLivePromotions(prisma, vendorId, now, 10);
+  const livePromos = await listLivePromotions(prisma, vendorId, now, 10, "WEBSITE");
   const eligibleWithCodes = livePromos.filter(
-    (p) => p.discountCode && p.discountCode.code.trim() !== "",
+    (p) => p.discountCode && p.discountCode.code.trim() !== "" && isPromotionEligible(p, status),
   );
   if (eligibleWithCodes.length === 0) return null;
 
@@ -52,40 +67,33 @@ export async function resolveAutoPromotionAtCheckout(
   }
   const cartProductIdSet = new Set(cartProductIds);
 
+  const codeAccepted = async (code: string) => {
+    try {
+      return await accepts(code);
+    } catch {
+      return false;
+    }
+  };
+  const asApplied = (promo: (typeof eligibleWithCodes)[number]): AutoAppliedPromotion => ({
+    promotionId: promo.id,
+    headline: promo.headline,
+    discountCode: promo.discountCode!.code,
+  });
+
   // 3. Find first matching promotion by priority
   for (const promo of eligibleWithCodes) {
     if (!promo.discountCode) continue;
 
     // A. Product-specific
     if (promo.productId) {
-      if (cartProductIdSet.has(promo.productId)) {
-        return {
-          promotionId: promo.id,
-          headline: promo.headline,
-          discountCode: promo.discountCode.code,
-        };
-      }
-      continue;
+      if (!cartProductIdSet.has(promo.productId)) continue;
+    } else if (promo.categoryId) {
+      // B. Department-scoped
+      if (!cartCategoryIds.has(promo.categoryId)) continue;
     }
+    // C. Store-wide (no categoryId and no productId) matches any basket.
 
-    // B. Department-scoped
-    if (promo.categoryId) {
-      if (cartCategoryIds.has(promo.categoryId)) {
-        return {
-          promotionId: promo.id,
-          headline: promo.headline,
-          discountCode: promo.discountCode.code,
-        };
-      }
-      continue;
-    }
-
-    // C. Store-wide (no categoryId and no productId)
-    return {
-      promotionId: promo.id,
-      headline: promo.headline,
-      discountCode: promo.discountCode.code,
-    };
+    if (await codeAccepted(promo.discountCode.code)) return asApplied(promo);
   }
 
   return null;

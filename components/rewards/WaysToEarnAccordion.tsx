@@ -2,20 +2,22 @@
 
 import { useState } from "react";
 import { formatPrice } from "@/components/product/format-price";
-import { MIN_REFERRAL_ORDER_PENCE, REFERRAL_DISCOUNT_PENCE } from "@/lib/referrals";
+import { referralTerms } from "@/lib/referrals";
 import { Icon } from "@/components/icons/Icon";
 
 export function WaysToEarnAccordion({
   pointsPerPoundEarned = 1,
-  rewardPoints = 100,
-  discountOffPence = REFERRAL_DISCOUNT_PENCE,
+  rewardPoints,
+  discountOffPence,
+  minOrderPence,
   maxMultiplier = 1,
   variant = "light",
 }: {
   pointsPerPoundEarned?: number;
-  rewardPoints?: number;
-  /** #1079 — the friend's discount, from the same constant `ReferralCard` and the code use. */
-  discountOffPence?: number;
+  /** #1902 — the store's referral offer, as `ReferralCard` gets it; 0 points leaves out the bonus. */
+  rewardPoints: number;
+  discountOffPence: number;
+  minOrderPence: number;
   maxMultiplier?: number;
   variant?: "light" | "dark";
 }) {
@@ -87,11 +89,11 @@ export function WaysToEarnAccordion({
               />
               <div>
                 <p className={`font-semibold ${isDark ? "text-white" : "text-primary"}`}>
-                  Loyalty tier boosts
+                  Special occasions
                 </p>
-                <p>
-                  Unlock higher tiers to earn up to {maxMultiplier}× points multipliers on orders.
-                </p>
+                {/* #1908 — tiers are per order and only during bonus periods; #1913 — shoppers read
+                    "special occasions", not "festive". */}
+                <p>Special occasions: up to {maxMultiplier}× points on bigger orders.</p>
               </div>
             </div>
           )}
@@ -108,12 +110,18 @@ export function WaysToEarnAccordion({
               </p>
               {/* #1079 — the same facts ReferralCard states since #1077. This used to promise a
                   friend's "qualifying first order": "qualifying" was never defined (the rule is a
-                  minimum spend, MIN_REFERRAL_ORDER_PENCE), and nothing restricts the code to a
+                  minimum spend, the store's `minOrderPence`), and nothing restricts the code to a
                   FIRST order (it is one use per friend, on any order). */}
               <p>
                 Give a friend {formatPrice(discountOffPence)} off an order of{" "}
-                {formatPrice(MIN_REFERRAL_ORDER_PENCE)} or more. Each friend can use it once, and
-                you earn {rewardPoints} bonus points when their order is confirmed.
+                {formatPrice(minOrderPence)} or more. Each friend can use it once
+                {rewardPoints > 0
+                  ? `, and you earn ${rewardPoints} bonus points when their order is confirmed.`
+                  : "."}
+              </p>
+              {/* #1889 R17 */}
+              <p data-referral-terms className="mt-1">
+                {referralTerms(minOrderPence)}
               </p>
             </div>
           </div>
