@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-23T14:40:37.747Z` · commit `036ddd29` · `454` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-25T12:36:22.658Z` · commit `2defae50` · `455` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -437,6 +437,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Referral offer editable by store admins (plan)](specs/2026-12-22-referral-offer-settings/plan.md) | spec | 1.0.0 | 2026-12-22 | approved | internal | #1902: a store admin sets the referral discount, the friend's minimum order and the referrer's bonus points on /staff/loyalty; saving also updates every referral code the store's customers already hold. |
 | [Bonus period pictures, 'special occasions' wording, and a shopper preview on /staff/loyalty (plan)](specs/2026-12-23-bonus-image-preview/plan.md) | spec | 1.0.0 | 2026-12-23 | approved | internal | #1913: each bonus period gets an optional picture (upload or Generate with AI, flagged for review like Promotions banners) shown on the Ending Soon bonus card; shopper copy says 'special occasions' instead of 'festive'; /staff/loyalty previews the rewards card and the bonus card from saved settings. |
 | [Ending Soon bonus card: See rewards opens /account/loyalty (plan)](specs/2026-12-23-see-rewards-link/plan.md) | spec | 1.0.0 | 2026-12-23 | approved | internal | #1915: the festive bonus card's See rewards, in the home Ending Soon panel and the Shop page's Ending Soon row, links to /account/loyalty instead of opening the Rewards side panel; the #1910 open-rewards event is removed. |
+| [Multi-theme storefronts — registry, /staff/themes, modern-grocery and restaurant (plan)](specs/2026-12-25-multi-theme-storefronts/plan.md) | spec | 1.0.0 | 2026-12-25 | draft | internal | Lets a store switch between three storefront themes (classic-grocery, modern-grocery, restaurant) from /staff/themes, with a real preview, font presets and per-theme homepage settings, without touching catalogue or checkout (#1925). |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
