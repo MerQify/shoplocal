@@ -1,6 +1,13 @@
 import type { getPrisma, getPrismaWs } from "@/lib/db";
 import { STORE_TIMEZONE } from "@/lib/local-datetime";
 import { DEFAULT_PRODUCT_GRID_DENSITY, type ProductGridDensity } from "@/lib/product-grid-density";
+import {
+  DEFAULT_FONT_PRESET,
+  DEFAULT_HERO_STYLE,
+  DEFAULT_THEME_KEY,
+  type FontPreset,
+  type HeroStyle,
+} from "@/lib/themes/types";
 import { orderPaymentBadges, type PaymentBadgeMethodName } from "@/lib/payment-badges";
 import type { HoursOverrideRow, WeeklyHoursRow } from "@/lib/footer-hours";
 import { calendarDayToUtcMidnight } from "@/lib/local-datetime";
@@ -109,6 +116,12 @@ export interface VendorProfile {
    * `STANDARD` for a vendor with no config row, which is also the column default.
    */
   productGridDensity: ProductGridDensity;
+  activeThemeKey: string;
+  fontPreset: FontPreset;
+  heroStyle: HeroStyle;
+  showPromoStrip: boolean;
+  showDietaryBadges: boolean;
+  showTrustStrip: boolean;
   /** Always `deliveryAreas.map(a => a.prefix)` — kept for the eligibility check's callers. */
   deliveryPrefixes: string[];
   /**
@@ -258,6 +271,12 @@ export async function fetchVendorProfile(
           showAllergenNotice: true,
           storeDescription: true,
           productGridDensity: true,
+          activeThemeKey: true,
+          fontPreset: true,
+          heroStyle: true,
+          showPromoStrip: true,
+          showDietaryBadges: true,
+          showTrustStrip: true,
           deliveryFeePence: true,
           freeDeliveryThresholdPence: true,
           minimumOrderPence: true,
@@ -369,6 +388,12 @@ export async function fetchVendorProfile(
     showAllergenNotice: vendor?.config?.showAllergenNotice ?? false,
     storeDescription: vendor?.config?.storeDescription ?? null,
     productGridDensity: vendor?.config?.productGridDensity ?? DEFAULT_PRODUCT_GRID_DENSITY,
+    activeThemeKey: vendor?.config?.activeThemeKey ?? DEFAULT_THEME_KEY,
+    fontPreset: vendor?.config?.fontPreset ?? DEFAULT_FONT_PRESET,
+    heroStyle: vendor?.config?.heroStyle ?? DEFAULT_HERO_STYLE,
+    showPromoStrip: vendor?.config?.showPromoStrip ?? true,
+    showDietaryBadges: vendor?.config?.showDietaryBadges ?? true,
+    showTrustStrip: vendor?.config?.showTrustStrip ?? true,
     deliveryPrefixes: (vendor?.deliveryAreas ?? []).map((a) => a.prefix),
     deliveryAreas: vendor?.deliveryAreas ?? [],
     // Fall back to the schema defaults when the config satellite is unseeded,
@@ -547,6 +572,12 @@ export interface VendorStorefrontConfigInput {
    * so saving any of them leaves the vendor's chosen density alone.
    */
   productGridDensity?: ProductGridDensity;
+  activeThemeKey?: string;
+  fontPreset?: FontPreset;
+  heroStyle?: HeroStyle;
+  showPromoStrip?: boolean;
+  showDietaryBadges?: boolean;
+  showTrustStrip?: boolean;
   /**
    * #1055 — the footer contact & legal fields, owned by that form alone. Same optionality rule:
    * every other form omits them, so saving any of them leaves the footer alone. `null` clears
@@ -636,6 +667,12 @@ export async function updateVendorStorefrontConfig(
         storeDescription: data.storeDescription,
         // #962 — same direct assignment: only the product-grid form supplies it.
         productGridDensity: data.productGridDensity,
+        activeThemeKey: data.activeThemeKey,
+        fontPreset: data.fontPreset,
+        heroStyle: data.heroStyle,
+        showPromoStrip: data.showPromoStrip,
+        showDietaryBadges: data.showDietaryBadges,
+        showTrustStrip: data.showTrustStrip,
         // #1055 — same direct assignment: only the footer contact form supplies these.
         contactPhone: data.contactPhone,
         contactEmail: data.contactEmail,

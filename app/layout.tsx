@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Poppins } from "next/font/google";
+import { DM_Sans, Inter, Playfair_Display, Plus_Jakarta_Sans, Poppins } from "next/font/google";
 import { getCurrentVendorProfile } from "@/lib/vendor-service";
 import { getEnv } from "@/lib/config";
 import { buildVendorIconMetadata } from "@/lib/vendor-icons";
@@ -10,6 +10,46 @@ const poppins = Poppins({
   weight: ["400", "600"],
   variable: "--font-poppins",
 });
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-plus-jakarta",
+  // #1925 — only the default face is preloaded; a store on this preset fetches it on first use.
+  preload: false,
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-inter",
+  // #1925 — only the default face is preloaded; a store on this preset fetches it on first use.
+  preload: false,
+});
+
+const dmSans = DM_Sans({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-dm-sans",
+  // #1925 — only the default face is preloaded; a store on this preset fetches it on first use.
+  preload: false,
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-playfair-display",
+  // #1925 — only the default face is preloaded; a store on this preset fetches it on first use.
+  preload: false,
+});
+
+const FONT_VARIABLES = [
+  poppins.variable,
+  plusJakartaSans.variable,
+  inter.variable,
+  dmSans.variable,
+  playfairDisplay.variable,
+].join(" ");
 
 // Vendor-aware metadata (ADR-004 slice 4). This layout also wraps /coming-soon,
 // where no vendor resolves — fall back to a neutral platform default. Guarded so
@@ -50,7 +90,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   // each page owns its own width container. (This body used to force max-w-2xl,
   // which silently constrained every page since P2a.)
   return (
-    <html lang="en" className={poppins.variable} suppressHydrationWarning>
+    <html lang="en" className={FONT_VARIABLES} suppressHydrationWarning>
       <body className="leading-relaxed" suppressHydrationWarning>
         {children}
       </body>

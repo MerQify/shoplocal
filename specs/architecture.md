@@ -831,6 +831,28 @@ The slice spec is `specs/2026-10-22-catalogue-restrictions-stock-states/`.
 
 ---
 
+### Storefront themes (`#1925`)
+
+The slice spec is `specs/2026-12-25-multi-theme-storefronts/`.
+
+- **Themes are code; the choice is data.** A theme is a folder under `components/themes/<key>/`
+  exporting `HomePage`, `Header` and `Footer`, plus a manifest in `lib/themes/registry.ts`. The
+  database stores only which theme a vendor uses and the settings its components read
+  (`VendorConfig.activeThemeKey`, `fontPreset`, `heroStyle` and three section toggles), as enum and
+  boolean columns. No `Json`, no per-theme tables.
+- **Themes never write.** They read the same data (`components/themes/home-data.ts`) and call the
+  existing services. Basket, checkout, accounts, payments, category, product and search pages are
+  shared by every theme, so switching theme cannot change commerce behaviour.
+- **One resolver.** `components/themes/resolve.ts` maps the stored key to the three surfaces and
+  falls back to `classic-grocery` for any unknown key. The landing page and
+  `components/layout/StorefrontChrome.tsx` render through it; nothing compares theme-key strings.
+- **A manifest promises only what renders.** Its `settings` list drives which controls
+  `/staff/themes` shows and which columns `updateThemeSettings` writes. Its copy names only what
+  the theme's components draw, and `capabilities.supportsModifiers` stays `false` until item
+  options exist.
+- **Fonts are build-time.** The five presets are bundled by `next/font/google` in `app/layout.tsx`;
+  only Poppins is preloaded. `data-font` is set on the storefront wrapper only.
+
 ## 4. Migration Strategy (zero lock-in, proven by construction)
 
 ### 4.1 Database: Neon → AWS RDS / GCP Cloud SQL / Azure / self-hosted

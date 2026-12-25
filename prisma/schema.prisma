@@ -780,6 +780,15 @@ model VendorConfig {
   // Tailwind cannot build grid-cols-* from runtime values, and a free number allows layouts that
   // break the card. Each preset maps to one static class string in lib/product-grid-density.ts.
   productGridDensity          ProductGridDensity @default(STANDARD)
+  // #1925 — storefront theme. The theme itself is code (lib/themes/registry.ts); the row stores only
+  // which one and the settings its components read. An unknown key renders classic-grocery.
+  // Defaults keep every existing vendor unchanged on classic-grocery + POPPINS.
+  activeThemeKey              String             @default("classic-grocery")
+  fontPreset                  FontPreset         @default(POPPINS)
+  heroStyle                   HeroStyle          @default(SPLIT_PROMO)
+  showPromoStrip              Boolean            @default(true)
+  showDietaryBadges           Boolean            @default(true)
+  showTrustStrip              Boolean            @default(true)
   // #1017 — this vendor's share of the platform's one Workers AI account, in neurons per UTC day
   // (Cloudflare's allowance resets at 00:00 UTC). Every AI call is checked against it and recorded
   // in AiUsageEvent; 0 turns AI off for this vendor. A row value, not a constant, so the owner can
@@ -794,6 +803,22 @@ enum ProductGridDensity {
   COMPACT
   STANDARD
   SPACIOUS
+}
+
+// #1925 — storefront font presets, bundled at build time by next/font (app/layout.tsx).
+enum FontPreset {
+  POPPINS
+  PLUS_JAKARTA
+  INTER
+  DM_SANS
+  PLAYFAIR_DISPLAY
+}
+
+// #1925 — homepage hero shape; read by the modern-grocery theme only.
+enum HeroStyle {
+  SPLIT_PROMO
+  FULL_BLEED
+  COMPACT_BANNER
 }
 
 // P5a — per-vendor loyalty tiers (#135). A shopper's tier is resolved from their

@@ -311,6 +311,15 @@ export const STAFF_NAV_GROUPS: readonly StaffNavGroup[] = [
         tone: "accent",
       },
       {
+        href: "/staff/themes",
+        label: "Themes",
+        description:
+          "Browse storefront layouts, preview designs, and adjust typography and sections.",
+        icon: "sparkles",
+        tier: "admin",
+        tone: "accent",
+      },
+      {
         href: "/staff/delivery-areas",
         label: "Delivery areas",
         description:

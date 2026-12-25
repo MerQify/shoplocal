@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 describe("Landing Hero LCP and Accessibility optimizations", () => {
   const promoHeroSource = readFileSync("components/layout/PromotionHero.tsx", "utf8");
   const headerSource = readFileSync("components/layout/Header.tsx", "utf8");
-  const landingPageSource = readFileSync("app/(landing)/page.tsx", "utf8");
+  // #1925 — the classic homepage body moved out of app/(landing)/page.tsx.
+  const landingPageSource = readFileSync(
+    "components/themes/classic-grocery/ClassicHomePage.tsx",
+    "utf8",
+  );
   const landingLayoutSource = readFileSync("app/(landing)/layout.tsx", "utf8");
 
   describe("PromotionHero", () => {
