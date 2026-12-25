@@ -134,8 +134,17 @@ describe("a hidden department's promotion stays out of the landing carousel (R6a
   });
 
   it("the landing page asks for live promotions independently (#1412)", () => {
-    const source = readFileSync(join(__dirname, "..", "app", "(landing)", "page.tsx"), "utf8");
-    expect(source).toContain("getLivePromotionsForStorefront()");
-    expect(source).toContain("<PromotionHero");
+    // #1925 — the landing page's data load moved to components/themes/home-data.ts and the
+    // classic body (with the carousel) to the classic-grocery theme.
+    const data = readFileSync(
+      join(__dirname, "..", "components", "themes", "home-data.ts"),
+      "utf8",
+    );
+    const classic = readFileSync(
+      join(__dirname, "..", "components", "themes", "classic-grocery", "ClassicHomePage.tsx"),
+      "utf8",
+    );
+    expect(data).toContain("getLivePromotionsForStorefront()");
+    expect(classic).toContain("<PromotionHero");
   });
 });

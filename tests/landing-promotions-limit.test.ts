@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
  */
 describe("landing-page promotions limit", () => {
   const service = readFileSync("lib/promotions-service.ts", "utf8");
-  const landing = readFileSync("app/(landing)/page.tsx", "utf8");
+  // #1925 — the landing page's data load moved to components/themes/home-data.ts.
+  const landing = readFileSync("components/themes/home-data.ts", "utf8");
 
   it("defaults the storefront read to HERO_PROMOTION_LIMIT, which is well above 3", () => {
     const limit = Number(/export const HERO_PROMOTION_LIMIT = (\d+);/.exec(service)?.[1]);

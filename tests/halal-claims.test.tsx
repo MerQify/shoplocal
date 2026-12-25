@@ -38,6 +38,9 @@ vi.mock("@/lib/vendor-review-links-service", () => ({
   getVendorReviewLinkRepository: () => ({ listActive: async () => [] }),
 }));
 vi.mock("@/lib/config", () => ({ getEnv: () => ({ CDN_BASE_URL: "" }) }));
+// #1925 — the landing page imports the theme resolver, whose header modules reach the reference
+// database client; this render never calls it.
+vi.mock("@/lib/reference-db", () => ({ getReferencePrisma: vi.fn() }));
 vi.mock("@/lib/delivery-pricing-service", () => ({
   getShopperDeliveryRules: async () => ({
     deliveryFeePence: 0,

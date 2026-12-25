@@ -160,7 +160,7 @@ export async function ModernHomePage({
                   <ImageWithFallback
                     src={category.imageUrl ?? `/images/categories/${category.slug}.jpg`}
                     alt=""
-                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                    className="h-full w-full object-cover transition-transform group-hover:scale-105 motion-reduce:group-hover:scale-100"
                     fallback={
                       <div className="flex h-full w-full items-center justify-center text-primary">
                         <Icon name="tag" size="lg" />

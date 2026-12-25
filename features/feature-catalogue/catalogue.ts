@@ -458,6 +458,15 @@ export const ADMIN: RoleCatalogue = {
           status: "live",
         },
         {
+          name: "Storefront themes",
+          what: "Chooses the storefront's header and homepage design (Classic Grocery, Modern Grocery or Restaurant & Takeaway), its font and the homepage sections the theme uses, with a preview of the store's real homepage first.",
+          value:
+            "A store can look like its trade without a developer, and switch back at any time.",
+          demo: "Preview Modern Grocery, apply it, and show the bar of category links on the homepage.",
+          route: "/staff/themes",
+          status: "live",
+        },
+        {
           name: "Delivery areas",
           what: "Defines the postcode areas the store delivers to, and shows recent refusals.",
           value: "Delivery promises match what the store can serve.",
