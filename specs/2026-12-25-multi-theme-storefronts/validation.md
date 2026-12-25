@@ -40,3 +40,56 @@ Before any Prisma CLI command, check `DIRECT_URL` and `DATABASE_URL` **one at a 
 | R24 | `gh issue view 1925 --comments` shows a comment linking four issues. For each, a GraphQL `node` query on its project item shows project #3 (not `gh project item-list`, which lags writes). |
 | R25 | `git diff origin/staging...HEAD -- CHANGELOG.md` adds an entry under `## [Unreleased]` containing `#1925`. |
 | R26 | `npm run lint`, `npm run typecheck` and `npm run format:check` exit 0. Then, with nothing else running, `npx vitest run --maxWorkers=4` exits 0 with the full file count. CI's quality checks are green on the PR. |
+
+## Staging checks
+
+### SC-1: Default storefront unchanged
+
+- **Covers:** #1925
+- **Prerequisites:** Aheed staging and SriMart staging, signed out. No theme changed yet.
+- **Automated tests:** `lib/themes/registry.test.ts`
+
+1. Open each store's home page.
+   *Expected:* exactly as before the release: the hero with promotions, the "Shop by department"
+   strip and the three trust cards. **Fail** if a bar of category links appears under the header.
+
+### SC-2: Apply and preview Modern Grocery
+
+- **Covers:** #1925
+- **Prerequisites:** the demo store admin account for Aheed staging (password from the owner).
+- **Automated tests:** `tests/theme-actions.test.ts`
+
+1. Signed in as the store admin, open `/staff/themes`.
+   *Expected:* three theme cards. Classic Grocery shows "Active" and no Apply button. The other two
+   show Preview and Apply theme. The settings section shows only Font preset.
+2. Click Preview on Modern Grocery.
+   *Expected:* a "Preview: Modern Grocery" bar with Back and Apply theme, a note that the header and
+   footer are not shown, and below it the store's own categories in a "Shop by category" grid in the
+   store's colours. **Fail** if it shows placeholder names such as "Category 1".
+3. Click Apply theme, then open the home page in a private window.
+   *Expected:* a bar of category links under the header, and the Modern Grocery homepage.
+4. Back on `/staff/themes`, set Hero style to Compact and save.
+   *Expected:* "Theme settings saved." and a shorter hero on the home page.
+
+### SC-3: Restaurant theme keeps the basket and checkout working
+
+- **Covers:** #1925
+- **Prerequisites:** as SC-2, plus the demo customer account.
+- **Automated tests:** `tests/theme-actions.test.ts`
+
+1. Apply Restaurant & Takeaway on `/staff/themes`, then as the customer open the home page.
+   *Expected:* a bar of menu-section links under the header, and "Explore the menu" cards for the
+   store's categories.
+2. Open a category, add a product, open the basket, then go to checkout.
+   *Expected:* the product is in the basket and checkout loads as normal.
+3. On a phone, open the home page.
+   *Expected:* no sideways scrolling, and the menu-section links are easy to tap.
+
+### SC-4: Put it back
+
+- **Covers:** #1925
+- **Prerequisites:** as SC-2.
+
+1. Apply Classic Grocery on `/staff/themes`, and set Font preset back to Poppins.
+   *Expected:* the home page is the classic storefront again, and the products, prices and
+   promotions are the same as before SC-2.
