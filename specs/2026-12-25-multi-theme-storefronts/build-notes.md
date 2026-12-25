@@ -12,8 +12,16 @@ were applied as a 3-way patch; only the admin guide conflicted, and it was rewri
   from `20261223165000_multi_theme_foundation`) adds two enums and six `VendorConfig` columns.
   Before reshaping it, a read-only query on dev (`ep-withered-wildflower`) showed the old migration
   was never applied: the latest applied is `20261223120000_bonus_period_image`, and there were no
-  theme columns or enum types. **It has not been applied to dev yet.** Auto mode blocks
-  `migrate deploy`, so R5 is an owner step.
+  theme columns or enum types. **Applied to dev on 25 Dec 2026 by the owner** (auto mode blocks
+  `migrate deploy`). A first attempt ran in the main checkout by mistake (a Windows path in a bash
+  `!` command made `cd` fail) and applied the superseded `20261223165000_multi_theme_foundation`.
+  A guarded one-off script undid it on dev only. It refused to run unless the host was
+  `ep-withered-wildflower` and every row held the defaults, and in one transaction it dropped the 9
+  columns and 4 types and deleted that `_prisma_migrations` row. The slice's migration then applied
+  from the worktree. A read-only check afterwards: the migration table ends at
+  `20261225120000_multi_theme_storefronts`, exactly the 6 columns and 2 types exist, and all 133
+  `VendorConfig` rows are `classic-grocery` / `POPPINS`. The superseded migration still exists on
+  `feature/multi-theme-foundation` in the main checkout, so do not run `migrate deploy` there.
 - **`lib/themes/`.** `types.ts` lost `CardStyle`/`HeaderStyle` and gained `ThemeSettingKey` and
   the manifest's `settings`. `registry.ts` has rewritten copy. `form.ts` holds the option metadata:
   the hero style labels now describe three real shapes, and the toggle descriptions say where each
@@ -87,7 +95,7 @@ were applied as a 3-way patch; only the admin guide conflicted, and it was rewri
   first.
 - **Fonts with `preload: false`**: confirm that Inter actually loads on first use under preview
   (R11), and that the non-Poppins `@font-face` CSS is still emitted.
-- **Nothing has run against a database yet**: not the migration (R5), and no preview checks (R7,
+- **Nothing has run against the app yet** (the migration is on dev, R5): no preview checks (R7,
   R9, R10, R11, R16, R19-R21). The full `vitest` suite (R26) has not run either. So far only
   targeted tests ran: 11 files / 315 tests, plus lint on the changed files, `typecheck`,
   `format:check` and `build`, all green.
