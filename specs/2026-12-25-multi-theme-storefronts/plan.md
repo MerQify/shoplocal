@@ -58,10 +58,11 @@ through the resolver, so adding a theme means one folder plus one registry entry
   four aliases that every theme maps to the same component.
 - **Themes**:
   - `classic-grocery` is today's storefront, unchanged.
-  - `modern-grocery` (inspired by skvp.co.uk) has the canonical header plus a sticky category pill
-    bar, and a homepage with a full-width hero (`heroStyle`), vendor-gated dietary badges, a deals
+  - `modern-grocery` (inspired by skvp.co.uk) has the canonical header plus a bar of category
+    links, and a homepage with a hero in three shapes (`heroStyle`: split beside the live-promotion
+    carousel, full width, or compact), vendor-gated dietary badges, a deals
     strip built from live promotions, a shop-by-category grid, a trust strip and feedback cards.
-  - `restaurant` has the canonical header plus sticky menu-section tabs, and a homepage with a
+  - `restaurant` has the canonical header plus a bar of menu-section links, and a homepage with a
     compact ordering hero, dietary badges, a meal-deal strip, large category ("menu section") cards,
     a service strip and feedback.
 - **Schema**: one migration that only adds things to `VendorConfig`: `activeThemeKey`,
@@ -103,6 +104,16 @@ through the resolver, so adding a theme means one folder plus one registry entry
 - **Removing the dead settings beats wiring them.** Card and header style variants would need
   design work on every card in the app. Shipping controls that do nothing is the "documented
   capability that does not exist" failure that `CLAUDE.md` warns about.
+
+## Corrections made at Build
+
+- **The category and menu bars scroll with the page; they are not sticky.** The header already
+  pins its logo row and phone search row at `top-0` (`#960` deliberately cut that pinned height on
+  phones), so a second `top-0` sticky bar slid under it and was never seen once the page scrolled.
+- **`heroStyle` now has three distinct shapes.** In `a67a131f`, `SPLIT_PROMO` and `FULL_BLEED`
+  rendered identically, which is R4's dead-setting problem inside one setting. `SPLIT_PROMO` now
+  puts the live-promotion carousel (`PromotionHero`) beside the headline, as the classic hero does,
+  and hides the deals strip so the same promotions are not shown twice.
 
 ## Open items carried forward
 

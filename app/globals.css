@@ -439,3 +439,40 @@ body {
     transform: none !important;
   }
 }
+
+/*
+ * #1925 — storefront font presets. `data-font` sits on the storefront wrapper only
+ * (StorefrontChrome), so the staff panel keeps Poppins. The faces are bundled by `next/font/google`
+ * at build time (no runtime request to Google Fonts); only Poppins is preloaded (app/layout.tsx).
+ */
+[data-font="POPPINS"] {
+  --font-sans: var(--font-poppins), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+[data-font="PLUS_JAKARTA"] {
+  --font-sans: var(--font-plus-jakarta), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+[data-font="INTER"] {
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+[data-font="DM_SANS"] {
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+}
+
+[data-font="PLAYFAIR_DISPLAY"] {
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-playfair-display), Georgia, serif;
+  font-family: var(--font-sans);
+}
+
+[data-font="PLAYFAIR_DISPLAY"] h1,
+[data-font="PLAYFAIR_DISPLAY"] h2,
+[data-font="PLAYFAIR_DISPLAY"] h3 {
+  font-family: var(--font-display);
+}

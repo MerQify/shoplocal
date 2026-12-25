@@ -6,6 +6,21 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Feature: storefront themes (#1925).** A store admin can now choose one of three storefront
+  themes on the new **Themes** page (`/staff/themes`): **Classic Grocery** (today's storefront and
+  the default), **Modern Grocery** (a bar of category links under the header and a browse-first
+  homepage with a hero in three shapes, deals strip and category grid) and **Restaurant &
+  Takeaway** (a bar of menu-section links and a menu-first homepage). Each theme can be previewed
+  with the store's real homepage data before it is applied, and switched back at any time. There
+  is also a choice of five fonts, and on/off switches for the homepage sections a theme uses.
+  Switching theme changes only the header and homepage; products, categories, prices, promotions,
+  delivery, accounts, basket and checkout are untouched, and so are category, product and search
+  pages. One additive migration (`20261225120000_multi_theme_storefronts`) adds six `VendorConfig`
+  columns that default every store to Classic Grocery + Poppins, so nothing changes until a store
+  chooses. Only Poppins is preloaded. The restaurant theme is a layout on today's commerce:
+  item options, ASAP ordering and a pause switch are follow-ons. Spec:
+  `specs/2026-12-25-multi-theme-storefronts/`.
+
 - **Docs: release notes for the 23 Dec 2026 promotion** (`releases/2026-12-23-036ddd2.md`, release issue #1920).
 
 - **Docs: staging records for #1915 and #1917** (roadmap rows, handoff) before the 23 Dec promotion.

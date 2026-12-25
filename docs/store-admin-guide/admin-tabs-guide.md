@@ -266,6 +266,50 @@ Then signed in, on a store with loyalty on:
 7. Put it back to £5.00, £20.00 and 100 → "Saved." again, and the card shows £5.00 / £20.00 / 100
    after a reload.
 
+## Themes — `/staff/themes`
+
+**Purpose:** Choose how your storefront looks: its header bar, its homepage design and its font.
+Your products, categories, prices, promotions, delivery rules, customer accounts and checkout stay
+exactly the same whichever theme you pick.
+
+**Who can access:** Store admins only
+
+**What you can do:** See every available theme, preview a theme's homepage with your own store's
+data and colours, apply a theme in one click, switch back at any time, choose a font, and change the
+settings the active theme uses. The three themes are:
+
+- **Classic Grocery**: the storefront every store starts with.
+- **Modern Grocery**: a bar of category links under the header. The homepage has a large
+  hero, your dietary badges, a deals strip built from your live promotions, a shop-by-category
+  grid and a trust strip.
+- **Restaurant & Takeaway**: a bar of menu-section links under the header. The homepage has a compact
+  ordering hero, your dietary badges, a meal-deal strip from your live promotions, your categories
+  as large menu-section cards, and a service strip.
+
+**Typical workflow:** Click **Preview** on a theme to see its homepage with your store's own
+categories, promotions and colours, then click **Apply theme**. Then choose the font and any
+settings below the gallery and click **Save theme settings**. To go back, apply the previous theme.
+
+**Important fields and filters:** **Industry filter** (`All themes`, `Grocery`, `Restaurant`)
+narrows the gallery. **Font preset** chooses the storefront typeface (`Poppins`, `Plus Jakarta
+Sans`, `Inter`, `DM Sans`, or `Playfair Display` headings with `DM Sans`). **Hero style**
+(Modern Grocery only) chooses the homepage banner: your headline beside a carousel of your live
+promotions, one full-width banner, or a compact one. With the split hero the separate deals strip
+is not shown, because the carousel already carries those promotions. **Homepage sections** (Modern Grocery and
+Restaurant only) show or hide the deals strip, the dietary badges and the trust or service strip.
+The form shows only the settings your active theme uses.
+
+**Common mistakes and limitations:** The preview shows the homepage only, not the header and footer.
+To see the phone layout, open the preview link on your phone while signed in. Product cards,
+category pages and product pages look the same in every theme. The Restaurant theme is a layout:
+it does not add item options (such as size or extras), "as soon as possible" ordering or a pause
+button. Brand colours, logo and square mark are edited on `/staff/storefront`, and applying a theme
+keeps them.
+
+**What happens after changes are saved:** Shoppers see the new theme or settings straight away.
+Switching theme keeps your font and settings: the font applies to whichever theme is active, and
+a setting the new theme does not use is kept for when you switch back.
+
 ## Storefront — `/staff/storefront`
 
 **Purpose:** Your shop's own identity — its branding colours, logo and homepage copy — the delivery
