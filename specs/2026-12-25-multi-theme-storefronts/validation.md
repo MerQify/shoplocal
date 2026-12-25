@@ -93,3 +93,65 @@ Before any Prisma CLI command, check `DIRECT_URL` and `DATABASE_URL` **one at a 
 1. Apply Classic Grocery on `/staff/themes`, and set Font preset back to Poppins.
    *Expected:* the home page is the classic storefront again, and the products, prices and
    promotions are the same as before SC-2.
+
+## Results
+
+### Run 1 — 25 Dec 2026 — FAIL (not independent), branch at `78a5a5bf`
+
+Same session and model as the build (Opus 5.5), on the owner's instruction. It is **not
+independent**. Full `vitest --maxWorkers=4`: 10 files / 13 tests failed. Three of them (slot
+booking, express SLA, slot capacity) were a stale generated Prisma client in the worktree: it was
+generated before the three dead columns were removed. After `npm run db:generate`, 7 files / 10
+tests failed for real, on three defects, all fixed in `10d36282`:
+
+- Five tests read `app/(landing)/page.tsx` for properties that moved to
+  `components/themes/home-data.ts` and `classic-grocery/ClassicHomePage.tsx`. They were repointed
+  with the same assertions. `halal-claims` now mocks `@/lib/reference-db`, as other render tests
+  do, because the resolver's header modules import it.
+- `/staff/themes` was missing from the feature catalogue.
+- The two new category-image hover scales had no `motion-reduce` variant.
+
+### Run 2 — 25 Dec 2026 — PASS (not independent), branch at `10d36282`
+
+Re-run from the top after the fix, in the same session (Opus 5.5), so it is **not independent**.
+Dev database `ep-withered-wildflower`. Preview on `127.0.0.1:8787`: Aheed as `Host: localhost:8787`,
+SriMart as `srimart.localhost:8787`. The baseline was a throwaway worktree of `origin/staging`
+(`2defae50`) with its own `npm ci` (OpenNext cannot build through a `node_modules` junction:
+EPERM). Theme values were set with a dev-only, uncommitted `npx tsx` helper that writes through
+`updateVendorStorefrontConfig`. Both vendors were reset to `classic-grocery` / `POPPINS` afterwards.
+
+**Gates:** `lint`, `format:check`, `typecheck`, `kms:validate` and `kms:check-generated` all 0.
+`vitest --maxWorkers=4`, run alone: 574 files / 8,180 tests passed, 3 skipped. OpenNext build
+(`next build` plus postbuild): 0, with 199 client files parsing on Safari / iOS 15.4.
+
+| Req | Result | Evidence |
+| --- | --- | --- |
+| R1, R2 | PASS | `registry.test.ts`: three themes, all `AVAILABLE`; the 7 fallback inputs and 3 pass-throughs; `supportsModifiers` false for all three. The comment in `types.ts` names `#1925`. |
+| R3 | PASS | One added migration, `20261225120000_…`, later than staging's latest `20261223120000_bonus_period_image`. The anchored statement grep printed nothing. File read: 2 enums with the right values, 6 `NOT NULL` columns with defaults. |
+| R4 | PASS (spec note) | No match in `prisma/schema.prisma`, `components/`, `features/`, `lib/` or `docs/store-admin-guide/`. The one match under `app/` is `app/(admin)/staff/runbook/docs.ts`, the generated KMS index, which embeds this spec's own text naming the removed fields (the `#539` trap). The row's scope should exclude that generated file. |
+| R5 | PASS | Owner-run `migrate deploy`, after the recovery recorded in `build-notes.md`. Read-only check: the migration table ends at `20261225120000_multi_theme_storefronts`, 6 columns and 2 types exist, and all 133 rows are `classic-grocery` / `POPPINS`. |
+| R6 | PASS | `repository-purity` and `repository-client-injection` pass in the full suite; `typecheck` 0. |
+| R7 | PASS | The stripped visible text of `/` and `/categories` is **identical** to the baseline for Aheed **and** SriMart. A second baseline capture was identical, so the comparison has no noise. |
+| R8 | PASS | Each theme's `index.ts` exports `HomePage`, `Header` and `Footer`. `resolve.ts` returns `{ key, HomePage, Header, Footer }`. The landing page has no theme-key string. `ClassicHomePage.tsx` exists. |
+| R9 | PASS | Aheed on `modern-grocery`: one `data-theme-nav="category-bar"` with 22 links, which is "All categories" plus the 21 top-level categories `listTopLevelCategories` returns. On `restaurant`: `menu-sections` with 22 links, and no category bar. Search, account and basket controls are present under both. |
+| R10 | PASS | `preload: false` on the four non-Poppins families. Font preloads in `/`: 0 tags and 0 in the `Link` header, for both baseline and slice (the baseline preloads no font either). |
+| R11 | PASS | `/` carries `data-theme` / `data-font` with the stored values. Chrome, `fontPreset` = `INTER`: the `<h1>`'s computed `font-family` is `Inter, "Inter Fallback", …`, and 4 Inter faces are `loaded`, so first-use loading works without preload. No `data-font` under `app/(admin)`. |
+| R12 | PASS | Signed out: `307`, `Location: /login`, on both pages. `demo-staff`: "Store admins only" on both. Guard tests pass. |
+| R13 | PASS | As `demo-store-admin`: three cards, one "Active" (classic), two "Apply theme", three "Preview". |
+| R14 | PASS | `theme-actions.test.ts` (refusals 401/403, unknown key/enum, exact `{ activeThemeKey }`, settings payload a subset of the theme columns). No `getPrisma` or `Repository()` in `features/admin/themes.ts`. |
+| R15 | PASS | The registry test asserts the lists. The form's inputs per active theme: classic = `fontPreset`; modern = `fontPreset`, `heroStyle` and 3 toggles; restaurant = `fontPreset` and 3 toggles (plus the hidden `activeThemeKey`). |
+| R16 | PASS | All three previews return `200`, each with its own homepage: classic's "Shop by department", modern's `category-grid`, restaurant's `menu-cards`. Each has a wrapper with the store's `--color-*` values, `data-theme` and `data-font`. No `data-theme-nav`, `<iframe>` or Mobile button. Both notes are present, and exactly one `<main>`. The active theme (restaurant) shows "Active" in place of Apply. `/staff/themes/preview/nope` returns `404`. |
+| R17 | PASS (spec note) | The registry test asserts the copy has none of the forbidden phrases. The row's grep matches only the registry's explanatory comment and the field name `supportsModifiers` (the P4a trap), not any description or highlight. |
+| R18 | PASS (spec note) | No vendor name in rendered copy. The grep matches three historical comments carried verbatim from the old landing page. Claims come from `copy.ts` and profile fields, and hide when unset. `vendor-neutral-copy` passes. SriMart rendered in both themes shows no halal, grocery or "fresh" text. |
+| R19 | PASS | SriMart on `modern-grocery` and on `restaurant`: `200`, the right `data-theme` and `data-theme-nav`, no error state, and `--color-brand-green:#1e88e5` (SriMart's) rather than Aheed's `#3ea5e6`. |
+| R20 | PASS | `verify-mobile-layout --widths 360`, Aheed, for each theme: `documentScrollWidth` 360 = viewport. On modern and restaurant all 22 bar links are at least 44px, and no displayed tap target is under 44px on any of the three. |
+| R21 | PASS (method note) | `--add-first` found no Add button under **classic too**: every first card is out of stock in the dev data, which is a data fact, not this slice. In Chrome with `restaurant` active, MORINGA was added from its product page: the header said "Cart, 1 items", `/cart` listed it inside `data-theme="restaurant"`, and `/checkout` returned `200`. |
+| R22 | PASS | Build 0, with the `check-client-syntax` pass line (199 files). |
+| R23 | PASS | The admin guide matches the controls (R13, R15, R16). The "Storefront themes" section and "Font presets" are present. `kms:validate` and `kms:check-generated` pass, and so do `kms:assemble:internal` and the `kms/site-internal` build, run after this edit. |
+| R24 | PASS | `#1926`–`#1929`, linked from a `#1925` comment. Each is on project #3 (P10, Backlog), confirmed by a GraphQL `node` query at filing. |
+| R25 | PASS | `CHANGELOG.md` `[Unreleased]` entry naming `#1925`. |
+| R26 | PASS | See Gates. CI is the authority at `/ship`. |
+
+**Spec-wording notes, for `/document` rather than `/fix`:** the greps in R4, R17 and R18 match the
+generated KMS index, an explanatory comment and verbatim historical comments. Each should be
+scoped to the surface that would hold the defect, as `sdd-workflow` asks.
