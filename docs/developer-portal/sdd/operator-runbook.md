@@ -201,6 +201,65 @@ the check prints a `::notice` for each statement it let through. CI checks only 
 not who approved it. It needs no base ref, so it gives the same answer on a PR, on a push to `main`
 and locally. Rules and exclusions: `specs/2026-12-26-add-only-migrations/plan.md`.
 
+**Checking it still works (post-ship sanity check, `#1932`).** Last run: 2026-12-26, on `staging`
+after PR #1933 (`eab4d1c8`). Steps 1-3 passed. Steps 4-12 passed on the feature branch before the
+merge (same code). Step 13 has not been run.
+
+Run steps 4-12 from a clean checkout in Git Bash. Each one writes a throwaway migration
+`prisma/migrations/29991231000000_sanity/migration.sql` with `printf -- '<sql>\n' > …`, then runs
+`npm run migrations:check; echo rc=$?`, then deletes the folder with `rm -r` before the next step.
+Use `printf --`, because a body that starts with `--` is otherwise read as an option and writes an
+empty file, which passes for the wrong reason.
+
+1. **Clean tree:** `npm run migrations:check; echo rc=$?`.
+   *Expected:* `109 of 109 applied migration(s) verified unchanged, 0 newer migration(s) checked, 0 problem(s)` and `rc=0`.
+2. **The step ran in CI:** open the latest `deploy-staging` run, job `quality / quality`.
+   *Expected:* a green `npm run migrations:check` step with the same summary line. This proves the
+   CRLF-normalised hashes match on Linux.
+3. **Deploy healthy:** read `/api/health` on `aheed-staging.merqify.com`,
+   `srimart-staging.merqify.com` and `staging.aheedfoodcentre.co.uk`.
+   *Expected:* `commit` is the merge, `db.ok` is `true` and `reference.reachable` is `true`.
+4. **Additive change passes:** `ALTER TABLE "Vendor" ADD COLUMN "sanityNote" TEXT;`.
+   *Expected:* no annotation; `rc=0`; the summary says `1 newer migration(s) checked`.
+5. **Column drop fails:** `ALTER TABLE "Vendor" DROP COLUMN "sanityNote";`.
+   *Expected:* `::error file=prisma/migrations/29991231000000_sanity/migration.sql,line=1::drop-column: …`
+   with the expand-and-contract advice; `rc=1`.
+6. **Required column:**
+   - `ALTER TABLE "Vendor" ADD COLUMN "sanityFlag" BOOLEAN NOT NULL;` fails with `add-required-column`.
+   - The same with `DEFAULT false` passes.
+7. **Renames, and a look-alike:**
+   - `ALTER TABLE "Vendor" RENAME COLUMN "name" TO "displayName";` fails with `rename`.
+   - `ALTER TYPE "VendorRole" RENAME VALUE 'STAFF' TO 'MEMBER';` fails with `rename`.
+   - `ALTER TABLE "Vendor" ADD COLUMN "renameCount" INTEGER NOT NULL DEFAULT 0;` passes. The word
+     inside a column name must not trigger.
+8. **Trigram indexes:**
+   - `DROP INDEX "Order_orderNumber_trgm_idx";` fails with `drop-trigram-index`. This is the
+     statement Prisma keeps generating, `#508`.
+   - `DROP INDEX "Product_slug_idx";` passes.
+9. **Comments, strings and DO blocks:**
+   - A file with `-- we do NOT DROP TABLE "Vendor" here`, then
+     `UPDATE "Vendor" SET "name" = 'DROP TABLE x' WHERE false;`, passes.
+   - `DO $$ BEGIN DROP TABLE "Sanity"; END $$;` fails with `drop-object`.
+10. **Approval header:**
+    - `-- approved-destructive: #1932 sanity check of the header`, then `DROP TABLE "Sanity";`,
+      passes with one `::notice … drop-object allowed by approved-destructive #1932 …`.
+    - The same with the reason `short` fails. A reason needs at least 10 characters.
+11. **Row deletion:** `DELETE FROM "Vendor" WHERE false;` fails with `delete-rows`.
+12. **Applied migrations:**
+    - Append `-- edited` to `prisma/migrations/20261225120000_multi_theme_storefronts/migration.sql`.
+      *Expected:* `has been edited. Applied migrations must not be edited`, `108 of 109`, `rc=1`.
+      Restore it with `git checkout -- <file>`.
+    - Convert the same file to CRLF line endings (`sed -i 's/$/\r/' <file>`).
+      *Expected:* still `109 of 109`, `rc=0`. Restore it.
+    - Move the folder away.
+      *Expected:* `is missing … must not be deleted`, `rc=1`. Move it back.
+13. **A real pull request (optional, not yet run):** open a draft PR into `staging` that adds a
+    `DROP COLUMN` migration.
+    *Expected:* `gates`' `quality / quality` job is red at the `migrations:check` step, with the
+    annotation on the file. Close the PR without merging.
+
+Finish with `git status --short`. *Expected:* nothing.
+
 **Gate 2 has no CI check at all — `hooks/pre-commit` is its only enforcement** (verified
 2026-10-05, `#994`). No workflow in `.github/workflows/` references `requirements.md`. Until that
 date `hooks/pre-commit`'s own header claimed "local fast feedback; gates.yml is the real
