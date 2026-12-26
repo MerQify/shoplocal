@@ -1663,6 +1663,24 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
+- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026, slice 1 BUILT,
+  NOT VALIDATED, NOT PUSHED.**
+  - **The plan:** the architecture is a Claude Docs doc
+    (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
+    Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
+    that changes what live stores run on (module registry, profiles, labels, hosts) starts until
+    Phase 0's gate passes.
+  - **The slices, in order:**
+    1. `#1932` add-only migration check
+    2. `#437` email alerts, after `#246`; they run on the scheduler Worker, not the app Worker
+    3. `#440` Playwright suite on the three staging hosts, with a full Stripe test payment, gating
+       promotion
+    4. `#438` rollback and Neon restore rehearsal
+  - **Slice 1 (`#1932`):** worktree `E:\GitRepositories\shoplocal-wt-1932`, branch
+    `feature/1932-add-only-migrations` (spec `6e715ff4`, build `cf0665d6`). It carries `#1925`'s
+    two Document commits. Spec `specs/2026-12-26-add-only-migrations/`; read its `build-notes.md`
+    first. No schema change.
+
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
     `feature/slot-booking-cutoff` (spec `4dd50e66`, implementation `7dd161ea`). Spec
