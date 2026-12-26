@@ -6,6 +6,19 @@ every branch merges.
 
 ## [Unreleased]
 
+- **CI: migrations must only add (#1932).** Phase 0 of the Target Architecture (#1931). A new
+  `npm run migrations:check` step in `quality.yml` fails on a migration that would break the
+  still-running Worker during a deploy or lose data: dropping a table, type or column, changing a
+  column type, `SET NOT NULL`, a required column without a default, a rename, deleting rows, or
+  dropping a hand-authored `pg_trgm` index. A migration the owner has approved passes with a line
+  `-- approved-destructive: #NNN <reason>`. Editing or deleting one of the 109 applied migrations
+  also fails, against the hashes in `scripts/migration-baseline.json`. No store, page or database
+  changes. Spec: `specs/2026-12-26-add-only-migrations/`.
+
+- **Docs: #1925 Document pass and the 23 Dec promotion close-out** (sanity-check guide in the admin
+  guide, roadmap rows, release `promotion` fields, handoff Last Verified), carried from the
+  post-merge Document stage.
+
 - **Feature: storefront themes (#1925).** A store admin can now choose one of three storefront
   themes on the new **Themes** page (`/staff/themes`): **Classic Grocery** (today's storefront and
   the default), **Modern Grocery** (a bar of category links under the header and a browse-first

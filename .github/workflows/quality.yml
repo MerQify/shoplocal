@@ -32,6 +32,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      # #1932: every migration only adds, because the old Worker serves stores against the new
+      # schema between `migrate deploy` and the Worker deploy. Fails on a destructive statement
+      # without an owner-approved `-- approved-destructive: #NNN <reason>` header, and on any
+      # edit to an applied migration (scripts/migration-baseline.json). Offline, needs no base ref.
+      - run: npm run migrations:check
       - run: npm run db:generate # generate Prisma client (no DB connection)
       - run: npm run lint
       - run: npm run format:check

@@ -1,0 +1,441 @@
+{
+  "note": "Migrations applied before the add-only check (#1932). Never re-judged; editing or deleting one fails. Do not add new migrations here: use an approved-destructive header instead.",
+  "migrations": [
+    {
+      "name": "20260805135748_init",
+      "sha256": "f16e7c2fdcbf69d53086140f93970073247ac5193db0ca17ec310753ecf162b4"
+    },
+    {
+      "name": "20260806163137_add_better_auth_models",
+      "sha256": "10b4f13f15968ccd470a5988ab1c4b46df9e289e6ca7726bef75b0575513be9a"
+    },
+    {
+      "name": "20260807095953_add_catalogue_models",
+      "sha256": "7f134585a80e6b2d2b68786acd1a3a99bd42fa59bd755933726dbe7d8f8602ea"
+    },
+    {
+      "name": "20260807152508_add_reviews",
+      "sha256": "5b2b375f7e4474a56fdc701708a4f087ae1e09042f43270c81bf9701ecc35556"
+    },
+    {
+      "name": "20260807180734_add_product_visual_fields",
+      "sha256": "0e07cc705d7d57e3583d2f309d8f86b5dd53fd653db13a54c039bee2b5e94819"
+    },
+    {
+      "name": "20260808130000_multitenancy_vendor_scope",
+      "sha256": "7e23015ea15c362ad9ee4d8970cf133ac808bec7a0427cd6478e9667b1bce368"
+    },
+    {
+      "name": "20260808170000_vendor_membership",
+      "sha256": "240fe544e81c54c31905a37e20c94f5674ef5483ed641ed698f0e90d3ed7054b"
+    },
+    {
+      "name": "20260808190000_vendor_domain",
+      "sha256": "5acd6fd0815f6946462be77ac5ed3d06122c83b66095182b3e1742098338a388"
+    },
+    {
+      "name": "20260808230000_vendor_search_placeholder",
+      "sha256": "e1f4af4a42eaf5da0b6fe09298fcaf095260481ab51e2f5a1eacdee7e201e94c"
+    },
+    {
+      "name": "20260809210000_p3a_cart_foundation",
+      "sha256": "06cefa4ddebb840be73c0e820348018564de7294c5df6ca41a9a69c4ca2c92c3"
+    },
+    {
+      "name": "20260810120000_p3b_checkout_order_core",
+      "sha256": "190d1c409ff758dff7c2de34d4234267998b9c4c39900c822bb7fae538f70627"
+    },
+    {
+      "name": "20260811020000_p4b_order_status_actor",
+      "sha256": "348b72e88bbaed319971bfb65baadd0245d248bcf433e837eae4f37c796b8c63"
+    },
+    {
+      "name": "20260811120000_p5a_loyalty_points",
+      "sha256": "0dfdbd9b2ce04ac23fb12a4fdf520c85f4f54a7ee1e49fed68481a44ebaed093"
+    },
+    {
+      "name": "20260811175844_p5b_discount_codes",
+      "sha256": "9ede4e2877474c5bb57597aea5572b5e896e308ab7959657b5ba8a09ec963cbf"
+    },
+    {
+      "name": "20260813202736_p6_7_team_role_management",
+      "sha256": "61e69d5a25eb6fa71d06e3129f50cec665e4be01f3ab596c98f76c3ba5820c71"
+    },
+    {
+      "name": "20260817120702_p7a_order_lookup_rate_limit",
+      "sha256": "d15160fcb859aee926796eecdc9ceface979815b307fa38e1fdb9ee780a0d451"
+    },
+    {
+      "name": "20260817155623_catalogue_debt_bucket_is_featured",
+      "sha256": "1b42352fcb1242880687f5c294829422a55f876cb1804d6b7d8620bea26a7682"
+    },
+    {
+      "name": "20260818021500_p7b_loyalty_ledger_user_nullable",
+      "sha256": "63f36de0c97e0872f37ef6976b062e722e52cd227fb21585da548b8908f4900b"
+    },
+    {
+      "name": "20260818233907_p7d_order_user_history_index",
+      "sha256": "6e5c59001dffad4d79ff865a278a2128a2cd1c9472e28b9aedfe80ec7716dee2"
+    },
+    {
+      "name": "20260820102210_p7_5cf_vendor_storefront_identity",
+      "sha256": "306977397b276684dfafb989d46f8545a0bd14a3f7aaf827524e9d8f9bbb9538"
+    },
+    {
+      "name": "20260820143949_p7_5de_order_search_trigram",
+      "sha256": "793ce0c5e25b9ab2a3e14ec1d064980223883344950eb8f01427e711b3fdcf00"
+    },
+    {
+      "name": "20260820200500_p8_image_needs_review",
+      "sha256": "030620211feeed994eeb2614929c47b6cd377c5347542a71db2ebfab65ceebdd"
+    },
+    {
+      "name": "20260824190000_p8_5b_drop_vendor_promotion",
+      "sha256": "f7685205eb928ab23d802ee336ea744ceccbba091e0b543dec34a6001f23eab3"
+    },
+    {
+      "name": "20260825120000_p8_5e_department_campaign",
+      "sha256": "337373b68c948b0ae312f4cd5c271fc1b73011797e8a49be10d6d4a51856adef"
+    },
+    {
+      "name": "20260825140000_p8_5c_bundles",
+      "sha256": "37b9d9f19a5517c70400accb6919ca00e5d6b622259d4aa50172f3113d4aa041"
+    },
+    {
+      "name": "20260825190000_p8_5d_product_price_tier",
+      "sha256": "9917fcd5292e82f6742a398fcd5b7f8fa212d752b5633f98ddf545260f5bb43a"
+    },
+    {
+      "name": "20260829120000_p9_1_order_confirmation_token",
+      "sha256": "7bc76ff4d087863babd0bb930dd831b5601a758f69e0639e99a4753e14a38390"
+    },
+    {
+      "name": "20260829232000_p9_1_data_integrity_hardening",
+      "sha256": "91fe99b163b3e5a1258758244e42eda2e7d2dd91fd55c1d4c6871bb27a2ef382"
+    },
+    {
+      "name": "20260831025536_p9_1_auth_rate_limit_missing_table",
+      "sha256": "758053659bcbdb496b5927b1b76f82aac93605f5dcdb87d733ab02ee4ed3e392"
+    },
+    {
+      "name": "20260901040953_error_event_log",
+      "sha256": "6f2d9796db8544b06f13e09b57600452fd0568b38dd59a716ff9c72a577be8bc"
+    },
+    {
+      "name": "20260901151518_p9_image_attempt_failures",
+      "sha256": "04a0364fc42e97aa31016ebbb90936410032b42d3a927847744c2ef77c19d668"
+    },
+    {
+      "name": "20260902222349_p9_2_payment_binding_refusal",
+      "sha256": "a4e31f8db5289e4588acf5819e933a7152f8bd6a4711c7879b7e84c03f313906"
+    },
+    {
+      "name": "20260903141320_p2_6_search_query_log",
+      "sha256": "254bf169a0cef1451654e24086dd80c0b5d7d2a3653d1ce005514f609e2ca414"
+    },
+    {
+      "name": "20260903231134_p2_6_search_synonyms",
+      "sha256": "3a9dbac8edb1f78e591f71ec87aacbb21bad5f61423085bf9271b4b2a24b6520"
+    },
+    {
+      "name": "20260904164054_p2_6_list_normalisation_attempt",
+      "sha256": "c5cb1e205a5ea04c9302c68958d912044f6c62a92e61849e7d3a1be06d501ec8"
+    },
+    {
+      "name": "20260905130349_p2_6_catalogue_filter_facets",
+      "sha256": "9a0d61659e7b7f96571ea5b7a2031525fa75dcad3f2630e501eb148f460dfe15"
+    },
+    {
+      "name": "20260907182034_p9_3_theme_catalogue",
+      "sha256": "716a8c3d20d8558f2dc941cd8ac947f4b0846baf78313e16aae6f2bf7866bc73"
+    },
+    {
+      "name": "20260907184752_p9_3_unit_pricing",
+      "sha256": "f5560ebd5440ddc7f3707b82b16ea178fde5a8afb6d871e672fab093405c55c8"
+    },
+    {
+      "name": "20260909140355_p9_3_product_created_at_index",
+      "sha256": "9847de8ffb7ececa252e141a8f9a19ff266ab3ab21952630d88db3d9d563d855"
+    },
+    {
+      "name": "20260910104002_p9_2_vendor_social_contact",
+      "sha256": "ebe79102a3643e99b2d1dd0cc582b326fd7f037775b25e9b884bdf825ba870e0"
+    },
+    {
+      "name": "20260911230752_vendor_scoped_themes",
+      "sha256": "833563314d97ca20db6118afb04f04756f578d65f62e600789ba0c5f1b10e557"
+    },
+    {
+      "name": "20260911230835_vendor_relation",
+      "sha256": "43540e81169e9b1d6e32a6b905d1f006617a49e2a1bd62c5d3706f9aefb9442b"
+    },
+    {
+      "name": "20260912142223_p402_fulfilment_foundation",
+      "sha256": "b2abdcb26fd5c8479c1bb626e8fce485397ee0468bce6fb7fb4ad814293a1cd0"
+    },
+    {
+      "name": "20260913055132_add_county_to_address",
+      "sha256": "80319755a495fff161bd0665f18bd1a87ae169ac7fef96981be79e7d2b4b3f6b"
+    },
+    {
+      "name": "20260913060434_add_shared_fulfilment_slots",
+      "sha256": "d3a9a683d0d8687cdc3f8235511a4bc19d1276d926407d31b77f4b5f13332dd8"
+    },
+    {
+      "name": "20260913063800_add_express_sla",
+      "sha256": "185674dc3798a9cbcf5806b9d96452d5030074eac90c9e87d3c73f9ee6288a0e"
+    },
+    {
+      "name": "20260913065229_express_sla_part_2",
+      "sha256": "f98e630a6656724880a8b80f9e5af81347556bfe5894f5b95e342895ffd76220"
+    },
+    {
+      "name": "20260913065415_express_part_3",
+      "sha256": "c306a022a7532fdc3f62deefdb581a09c19095baf7d9ce0000fb66ddf3893d65"
+    },
+    {
+      "name": "20260915160937_p10_address_lookup_reference_data",
+      "sha256": "0080ab7f86b1f9ee9ea6f62f89f9ef9fa017e9ac1268926868dc9375a610e367"
+    },
+    {
+      "name": "20260915221254_p10_drop_superseded_reference_tables",
+      "sha256": "165edbca44b6fdc506c05b7035f36905dc1fa426505e7fb4a4511355039f5830"
+    },
+    {
+      "name": "20260917140514_p696_staff_cancel_confirmed_order",
+      "sha256": "78e7ddd56b42413805f9f7c0b9a8d9b8366ed64694abeed0b93df8324ae1940d"
+    },
+    {
+      "name": "20260918053538_p116_saved_shopping_lists",
+      "sha256": "d092c39127522d859ebca6a4790e7ed82936fd918b064f488e45d9b0bc54e15d"
+    },
+    {
+      "name": "20260919113731_p363_vendor_timezone",
+      "sha256": "2e1d0ec51b9f655c761844dc209205bc62097548cf44b3671fdd6baaba4985d1"
+    },
+    {
+      "name": "20260919155910_p818_customer_feedback_reviews",
+      "sha256": "261cf9e5329c2ccb36984d24810a550f1231957964f88c85518d3ca71dcce620"
+    },
+    {
+      "name": "20260923103000_p876_inventory_expected_restock_date",
+      "sha256": "65f6352f712b39366521db9fdcb9dfbb1e982ccf74e3f3c0a91680b72d2a507e"
+    },
+    {
+      "name": "20260924120000_p613_delivery_area_overrides_refusal_counts",
+      "sha256": "e05ad95e440ceea41ed62e55c3261b87b3ff0fd9646663ec6eba5ce6858c9f02"
+    },
+    {
+      "name": "20260925150000_p900_net_content_suggestions",
+      "sha256": "60ec71c14cb96951ffc3d09486709ee46d9942d933edd85d7ea2bd5a581eeb74"
+    },
+    {
+      "name": "20260926180000_p905_vendor_product_label_settings",
+      "sha256": "1475d1c9dc716a9c056666a9372f0e809df7b541619f33c232835a7bcc7a21a7"
+    },
+    {
+      "name": "20260927000000_p912_vendor_attributes",
+      "sha256": "b0148e325be3cd1b60d75750851834b6d95f5227e6fb2e7fca5e8c2d42cf5c47"
+    },
+    {
+      "name": "20260927140000_p918_attribute_kinds_numbers",
+      "sha256": "e065bb8ef2d830bf90e98ab08dcda5f88ee5e995563c388e66109150408c66d3"
+    },
+    {
+      "name": "20260928160000_p928_net_content_description_evidence",
+      "sha256": "1089e6477d29795bfc7f7e11ecc52dd3181cb683f42b0a563fc2716d762cf65c"
+    },
+    {
+      "name": "20260929190000_p945_payment_reconciliation",
+      "sha256": "22a0f0b4e206b34ad03a84649c934f78bd4b614e94469f2c504efe27fc3d59b8"
+    },
+    {
+      "name": "20261002120000_p962_product_grid_density",
+      "sha256": "076efe0460598f4a35034a4c0ec8b50f9d0b4b5c7e378836690b808a9de41ffa"
+    },
+    {
+      "name": "20261006120000_p987_988_referral_owner_code_throttle",
+      "sha256": "5186ebd672df19e31b03bf5b652917035316da4cda5322a8b8c95e47a65e9a50"
+    },
+    {
+      "name": "20261010120000_p1012_vendor_faq",
+      "sha256": "14f2c63e3e0713a6e709903f7e61bcc5c3cfdb457058cc1d50eea2b8ad26d462"
+    },
+    {
+      "name": "20261010150000_p1016_1017_ai_usage_metering",
+      "sha256": "e793c7a223b5e527cefa0e9b66d55fb9cc8b965b6578890299e8ff1696ac6c1f"
+    },
+    {
+      "name": "20261011120000_p1015_1014_help_assistant",
+      "sha256": "e427a3eff93b87b015b9d36f9a5a7467069c4add7b2cab7ded1e3e52c40395a1"
+    },
+    {
+      "name": "20261012120000_p1055_storefront_footer",
+      "sha256": "2df57cb330eb0f2233cc10870ffe3b84de0944c6f6843c1d353d3ebf2c69c681"
+    },
+    {
+      "name": "20261012180000_p1060_footer_weekly_hours",
+      "sha256": "7317a995abd677954435c8fe989c89c82b443f2119cc5777f44c5b767c223f25"
+    },
+    {
+      "name": "20261012210000_p1069_vendor_mark",
+      "sha256": "25f1fa2f58a9f55c6cc81efcc5a9e664db323335d65126d4d3f2ad4aa1795264"
+    },
+    {
+      "name": "20261013180000_p1083_1078_collection_minimum_banner_headline",
+      "sha256": "ce266fb69e2100d845aef3f924424dce52666910f628d6b8a54e649e2f02af6c"
+    },
+    {
+      "name": "20261018200000_p1134_marketing_consent",
+      "sha256": "5e7644817a5be64809224424c9724db87d16fea0b00dfce9cd0b62765a5e43a9"
+    },
+    {
+      "name": "20261019120000_p1135_custom_item_notes",
+      "sha256": "aff9c6a068f610d46bbc2911dc1fecb197c15445c7b962764c20d366d5a17b74"
+    },
+    {
+      "name": "20261020150000_p232_favourite",
+      "sha256": "2717a420b90c8c6c9708580756865da0cdbbc63d4e1d2f8098aa35824ba9d550"
+    },
+    {
+      "name": "20261022120000_p1211_restrictions_stock_states",
+      "sha256": "e60c853263dca7683d70f6b8e9d3363d6fb6183f078f7e461b4bfb57468af048"
+    },
+    {
+      "name": "20261024040000_vendor_whatsapp_community",
+      "sha256": "509cf8b9ed6c167ed628b5776a3de06516aeba5ea30e0f3a7066a5e4a8c6fae6"
+    },
+    {
+      "name": "20261026150000_category_image_key",
+      "sha256": "d3113ee5fb98d2e49dc1c0d0e76122bac37ffda012645ce162335ef0032edafa"
+    },
+    {
+      "name": "20261027080000_category_and_system_assets",
+      "sha256": "358fc6cb31a94b82b4528600cc38c2c1bf2dcfb065224be498df5843e2f3c928"
+    },
+    {
+      "name": "20261027120000_ai_feature_pricing_review",
+      "sha256": "473796fa18c524b629bd945c387d5e32a40ef7173bed63bd2a361b1edd2f70a8"
+    },
+    {
+      "name": "20261101120000_vendor_inbound_address",
+      "sha256": "21e8ce9de4e18db36c7d62041209e5140fd55b5125c8f3d29771509dd6d7597b"
+    },
+    {
+      "name": "20261103120000_contact_form",
+      "sha256": "6724be4db60c5e9114fe1af09b660b58bee558bd9d87792f00aff71e04a00068"
+    },
+    {
+      "name": "20261104120000_promotions_overhaul",
+      "sha256": "e56beea985d7f78a32158be00178bb0cd36d0459f39bae2b35c9cf7c79f3db2c"
+    },
+    {
+      "name": "20261104140000_promotions_campaign_marketing",
+      "sha256": "eb0431d0033eec6e66f33c2679767f6ee405d7caa7c629d11a95f0f8cdb9a703"
+    },
+    {
+      "name": "20261104160000_order_alert_recipient",
+      "sha256": "eadebea76934ac9130255872d26ca8bbe202c3621a1719e3c640b87758309b3e"
+    },
+    {
+      "name": "20261105120000_notification_outbox",
+      "sha256": "6d8904dace4e44e72b8f8df689180f4e26f5a6a05dc052c4f88051c56767938f"
+    },
+    {
+      "name": "20261106120000_slot_booking_cutoff",
+      "sha256": "fa9a75917ba4f18fe73f1a15f7742b2db0e2118925a8832c25c8423ee688a5dd"
+    },
+    {
+      "name": "20261106140000_aheed_stock_import_safeguards",
+      "sha256": "1c2dac49f141616406a63b5e46061c1b3760a270cdd773d5f17c007e13853f75"
+    },
+    {
+      "name": "20261106150000_product_vat_compliance",
+      "sha256": "3b441a03033ff810424b2fe3961f937280be2331889e5a2472636a43428bcdaf"
+    },
+    {
+      "name": "20261108060000_order_vat_and_infinite_stock",
+      "sha256": "02b431f3fa9cea40aede4fdbdb9af048073c0c50b403c4ce5df4516ea98b8790"
+    },
+    {
+      "name": "20261109225000_vendor_enquiries",
+      "sha256": "d4fa5d86f3138c1a779514d234f6c2e05c8c1e71046df8bcc894188d4a8bfa88"
+    },
+    {
+      "name": "20261110120000_vendor_enquiries_reshape",
+      "sha256": "0c0ba054d28a8242d43f644369ce793d9556dc46c8b062cd57abf6381a8af142"
+    },
+    {
+      "name": "20261110130000_db_warmup_config",
+      "sha256": "eb4f22806aacc632523699457de48be5b928548cc9f61df85fd325ec420d56ff"
+    },
+    {
+      "name": "20261112120000_bundle_promotion_image_review",
+      "sha256": "0421d895a9dd61da005eedf9f57bbd4ffd35662448b55e6c43b74951ca59a0a8"
+    },
+    {
+      "name": "20261113120000_abandoned_checkout_reminder",
+      "sha256": "37f7bc909b41730e9b0640255971374c7831ccfbd6be782f5886bb4374ef37ae"
+    },
+    {
+      "name": "20261113180000_email_template_override",
+      "sha256": "15ad9338bd7c1f6ec4904a17e75fb6f8e8aba37ce8a59e26275665038e12b19c"
+    },
+    {
+      "name": "20261114110000_vendor_low_stock_threshold",
+      "sha256": "5dde41480054fe1f64e8ddb3be4cc60e4022ec4ed36945816616209546a08d40"
+    },
+    {
+      "name": "20261114150000_staff_stock_import",
+      "sha256": "c3177f4d4fdf64db011a2e5b82eacf3c5562ff0f44fc7b49da368aa439659186"
+    },
+    {
+      "name": "20261114170000_platform_branding_terminology",
+      "sha256": "68ad4ede8a0cea66320296c102b1cb3f167edaa722cf1f8c13c0018b77210d8d"
+    },
+    {
+      "name": "20261118120000_vendor_allergen_notice",
+      "sha256": "a6cf89d1e9ed18338736a7ec528a4df6d062008df263dedb00b7389b52c33acc"
+    },
+    {
+      "name": "20261120120000_image_hub_asset_refs",
+      "sha256": "1f1bfac696c208c47cad4b7fa040fff2127adb4ce98790d2a76dbeb890cf5194"
+    },
+    {
+      "name": "20261120200000_order_cancellation_choices",
+      "sha256": "70e83095c068c3ac84061572196141b764ffb27cb0892f2f62307bccdaedea89"
+    },
+    {
+      "name": "20261122120000_product_allergen_declarations",
+      "sha256": "5437e05e1fb0ce85e5a4f2364ef6ac71eaaeeb9b9edc4c710aa1ce88a9fce332"
+    },
+    {
+      "name": "20261122130000_cancellation_origin",
+      "sha256": "d5584dc49e17025bbe06bda48e3d67572faedcb35ab090e881ac70c51ced8e2a"
+    },
+    {
+      "name": "20261122140000_checkout_recovery",
+      "sha256": "f529e4f8001e8fb9eed56ab92bf6306e1f3f68c53da295244826e7e20498cf05"
+    },
+    {
+      "name": "20261221120000_ending_soon_max_deals",
+      "sha256": "f8e8c54e86e893f182881250406d7f6d7b875b95c326f8fc92a883e6db079eed"
+    },
+    {
+      "name": "20261222120000_referral_offer_settings",
+      "sha256": "7c8932178a93a9b4fa9152b4256fa8e500cc734da0c119054f391049ccc61529"
+    },
+    {
+      "name": "20261222140000_festive_rewards",
+      "sha256": "11cc7420495e600b0dc7c960fdd793edd4d69307d8aeaff8e6b46095dc511115"
+    },
+    {
+      "name": "20261223120000_bonus_period_image",
+      "sha256": "f678f76dae12059ed3702c4a5d4e9f700726400cb24613c1b796c30b94dd7c83"
+    },
+    {
+      "name": "20261225120000_multi_theme_storefronts",
+      "sha256": "84c2ac4c4741415b9a892605812b0dccc796456f685726aadfd3b9619c8ff8f7"
+    }
+  ]
+}

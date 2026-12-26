@@ -40,7 +40,9 @@
     "ref:migrate:dev": "prisma migrate dev --schema prisma/reference/schema.prisma",
     "ref:sync": "tsx scripts/sync-reference-data.ts",
     "icons:build": "tsx scripts/build-icons.ts",
-    "icons:check": "tsx scripts/build-icons.ts --check"
+    "icons:check": "tsx scripts/build-icons.ts --check",
+    "migrations:check": "tsx scripts/check-migrations.ts",
+    "migrations:baseline": "tsx scripts/check-migrations.ts --write-baseline"
   },
   "browserslist": [
     "chrome >= 111",
