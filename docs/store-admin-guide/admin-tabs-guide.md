@@ -310,6 +310,38 @@ keeps them.
 Switching theme keeps your font and settings: the font applies to whichever theme is active, and
 a setting the new theme does not use is kept for when you switch back.
 
+**Checking it still works (post-ship sanity check, `#1925`).** Last run: 2026-12-25 on staging after
+PR #1930 (`6a4b0f6`): steps 1-3 passed on all three staging hosts; steps 4-12 not yet run.
+Quick checks (no sign-in) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `reference.reachable` is
+   `true` and `commit` is the deployed merge.
+2. `curl -s https://<store-host>/ | grep -oE 'data-(theme|font)="[A-Za-z_-]*"' | sort -u` →
+   `data-font="POPPINS"` and `data-theme="classic-grocery"` until an admin changes them. This also
+   proves the theme migration ran on that host's database.
+3. `curl -sS -i https://<store-host>/staff/themes | head -1` signed out → `307`, with
+   `Location: /login`.
+
+Then signed in as a store admin:
+4. Open `/staff/themes` → three cards (Classic Grocery, Modern Grocery, Restaurant & Takeaway).
+   Classic shows **Active** and no **Apply theme** button, the industry filter narrows the cards,
+   and the settings form shows **Font preset** only.
+5. **Preview** Modern Grocery → its homepage with your categories, promotions and colours, plus the
+   preview toolbar. `/staff/themes/preview/not-a-theme` → 404.
+6. **Apply theme** on Modern Grocery → in a private window the homepage has a category bar under the
+   header (**All categories** plus every category), the hero, a shop-by-category grid and the trust
+   strip. The form now shows Hero style and three section toggles.
+7. Set Hero style to **Compact**, untick **Deals strip**, choose **Inter**, **Save theme settings** →
+   after a reload: a compact banner, no deals strip, and body text in Inter.
+8. **Apply theme** on Restaurant & Takeaway → a menu-section bar (**Full menu** plus sections),
+   large menu-section cards and a **Meal deals** strip. Add an in-stock product to the basket and
+   open checkout → it loads as normal (stop before paying, or use a Stripe test card).
+9. At 360px wide → no sideways page scroll; the category or menu bar scrolls sideways on its own.
+10. Signed in as staff (not admin), open `/staff/themes` → the refusal panel, not a blank page.
+11. Repeat 6 and 8 on a second store with different colours → its own colours, and no wording it
+    has not configured.
+12. **Put it back:** apply Classic Grocery and choose Poppins on every store you changed → step 2
+    shows `classic-grocery` and `POPPINS` again.
+
 ## Storefront — `/staff/storefront`
 
 **Purpose:** Your shop's own identity — its branding colours, logo and homepage copy — the delivery
