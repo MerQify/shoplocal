@@ -91,3 +91,50 @@ None.
   `workers/scheduler/wrangler.toml`, which already has crons. `#437`'s spec must build on that
   Worker. This was recorded on `#437` and corrected in the architecture doc at this stage. It does
   not affect `#1932`.
+
+## Validation (26 Dec 2026) — NOT INDEPENDENT
+
+The validation ran in the same Opus 5.5 context that wrote the spec and the build, with no
+`/clear` and no switch to Sonnet 5. That is allowed by the owner's standing rule for sessions under
+about 60% context, but it means the validator knew the builder's intent.
+
+**Pre-flight:**
+
+- `lint`, `format:check`, `tsc --noEmit` and `npm run build` each exit 0. The build's postbuild
+  check reports 199 client files parsing on Safari / iOS 15.4.
+- `npx vitest run --maxWorkers=4`: 573 files passed, 2 failed, both on timeouts:
+  - `tests/halal-claims.test.tsx` (5.1 s)
+  - `tests/icon-imports.test.ts` (17 s)
+- This slice touches neither file. Re-run alone, both pass, along with `migration-safety.test.ts`
+  (3 files, 34 tests). This is CLAUDE.md's loaded-machine pattern, not a regression.
+
+| Req | Result |
+| --- | --- |
+| R1 | Pass: no `node:fs`/`path`/`child_process` import; findings carry `rule`, `line`, `statement` |
+| R2 | Pass: script present; `migrations:check` exits 0 |
+| R3 | Pass: the baseline equals the 109 folders at `6a4b0f6f`; every hash is 64 hex characters |
+| R4 | Pass: regenerating leaves the file byte-identical |
+| R5-R15 | Pass: each row's cases exist as named tests and pass |
+| R11 (grep) | Pass: no `trgm_idx` literal in either script |
+| R16 | Pass: unit cases pass; the approved temporary migration printed one `::notice` naming `drop-column`; rc 0 |
+| R17 | Pass: `::error file=…/29991231000000_tmp_check/migration.sql,line=1::drop-column …` with "Expand and contract"; rc 1 |
+| R18 | Pass: an edited baseline migration and a missing one each give rc 1 with the expected message; tree clean after |
+| R19 | Pass: `vendor_enquiries_reshape` gives `drop-column`; the themes migration gives none |
+| R20 | Pass: one step, in `quality.yml`'s `quality` job, after `npm ci` |
+| R21 | Pass: all three docs state the rule, header and owner approval; `kms:validate`, `kms:check-generated`, `kms:assemble:internal` and the `kms/site-internal` Next build exit 0 |
+| R22 | **Unverified:** needs the pull request's CI run (`/ship`) |
+| R23 | Pass: the CHANGELOG diff names `#1932` |
+| R24 | Pass, subject to the timeout note above |
+
+**Fixed under `/fix`:** the runner's summary line printed "109 applied migration(s) verified
+unchanged" even when one had been edited or deleted. The exit code and the error were already
+right. It now counts only migrations that verified ("108 of 109"); commit `fix(#1932)` by Tunde.
+After the fix, R2, R16, R17 and R18 were re-run and still pass.
+
+**Spec judgment:** no requirement looks wrong. The `migrations:baseline` loophole (see Known-shaky
+areas) is acceptable for this slice: any baseline change appears in the PR diff, and the docs
+forbid it. Hardening it would be a Spec change, not a fix.
+
+**Environment note:** `kms/site-internal` cannot build through a `node_modules` junction. Turbopack
+panics with "Symlink … points out of the filesystem root". That directory got a real `npm ci` in
+this worktree.
