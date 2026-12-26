@@ -256,6 +256,19 @@ there.
   this one's precedent. Note also what it is *not* — the compare-and-set rule in §3.4 ("which raw
   SQL is not permitted to rescue") is about contended hot-path writes and is untouched. Full
   reasoning: `specs/2026-09-08-error-event-fallback-capture/plan.md`.
+- **Migrations only add** (`#1932`, Phase 0 of the Target Architecture). Both deploy workflows
+  build, migrate, then deploy the Worker, so the previous Worker serves every store, the Aheed Food
+  Centre cell included, against the new schema in between, and again after any code rollback. A
+  migration must therefore leave the previous code working: no `DROP` of a table, type or column,
+  no column type change, no `SET NOT NULL`, no required column without a default, no rename, no
+  row deletion, and never a drop of the hand-authored `pg_trgm` indexes. Removing or reshaping
+  something is **expand and contract** across at least two releases: add the new shape, write
+  both, switch reads, and drop the old shape in a later release. That last migration carries
+  `-- approved-destructive: #NNN <reason>`, and the **owner approves it on that issue** before
+  merge. `npm run migrations:check` enforces this in `quality.yml`. It also fails when an applied
+  migration is edited or deleted, against the hashes in `scripts/migration-baseline.json`, which
+  lists the 109 migrations applied before the check and never grows. Rules and exclusions:
+  `specs/2026-12-26-add-only-migrations/plan.md`.
 - **Provider-neutral types only.** Integers, `text`/`varchar`, `boolean`, `timestamptz`, `numeric`,
   Prisma enums (compile to standard Postgres enums), `uuid`. **No** `money`, no Neon/RDS-specific
   extensions in the hot path. `citext`/`pg_trgm` are optional and only via portable migrations.

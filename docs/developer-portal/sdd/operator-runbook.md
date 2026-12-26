@@ -172,8 +172,8 @@ below exist to do.
 ## CI ("gates") — what actually runs, and what it does not
 
 **In this repo**, `.github/workflows/gates.yml` runs on every PR into `staging` or `main`. It calls
-the reusable `quality.yml`, which holds two jobs: `quality` (`npm ci` → `db:generate`, schema-only,
-no DB connection → `lint` → `format:check` → `typecheck` → `test`) and `kms` (KMS front-matter
+the reusable `quality.yml`, which holds two jobs: `quality` (`npm ci` → `migrations:check` →
+`db:generate`, schema-only, no DB connection → `lint` → `format:check` → `typecheck` → `test`) and `kms` (KMS front-matter
 validation → `kms:check-generated`, the same check `sdd:preclear` runs, executed independently in CI
 so a local skip still gets caught). `gates.yml` itself then adds the Gate 4 CHANGELOG diff check
 (against `origin/base-branch`, fetched fresh in CI — this is why a moved PR base can make a diff
@@ -188,6 +188,18 @@ un-merge a stale artefact — it only withholds whatever fix that push carries. 
 shows as a red `kms` job with `::error::` annotations. Everything in the `quality` job stays
 blocking on both paths. Before this, `deploy-production` ran **no** KMS checks at all, on the
 strength of a claim that the staleness check needed `github.base_ref`; it never did.
+
+**`migrations:check` keeps every migration additive** (`#1932`). Both deploy workflows build,
+migrate, then deploy the Worker, so the old Worker runs against the new schema in between, and
+again after any code rollback. The check fails on a migration outside
+`scripts/migration-baseline.json` that drops a table, type or column, changes a column type, sets
+`NOT NULL`, adds a required column without a default, renames, deletes rows, or drops one of the
+hand-authored `pg_trgm` indexes. It also fails when an applied (baselined) migration is edited or
+deleted. A destructive migration passes only with a line `-- approved-destructive: #NNN <reason>`
+(reason of 10 or more characters); the owner approves it on that issue before the PR merges, and
+the check prints a `::notice` for each statement it let through. CI checks only the header's shape,
+not who approved it. It needs no base ref, so it gives the same answer on a PR, on a push to `main`
+and locally. Rules and exclusions: `specs/2026-12-26-add-only-migrations/plan.md`.
 
 **Gate 2 has no CI check at all — `hooks/pre-commit` is its only enforcement** (verified
 2026-10-05, `#994`). No workflow in `.github/workflows/` references `requirements.md`. Until that

@@ -100,6 +100,13 @@ Modelling rules, the raw-SQL exception, the migration procedure: `specs/architec
   `20261122120000_…` on the same day. Before opening the PR, fetch `origin/staging` and compare
   `prisma/migrations/` names; if yours collides and has never been applied anywhere, rename it to a
   later timestamp (never rename one that has reached `staging`).
+- **Every migration only adds — `npm run migrations:check` fails CI otherwise** (`#1932`). The old
+  Worker serves every store against the new schema between `migrate deploy` and the Worker deploy,
+  so no `DROP` (except ordinary indexes), column type change, `SET NOT NULL`, required column
+  without a default, rename, or row deletion. Use expand and contract across two releases. A
+  genuinely destructive migration carries `-- approved-destructive: #NNN <reason>`, and the
+  **owner approves it on that issue** first. Editing or deleting an applied migration also fails
+  (hashes in `scripts/migration-baseline.json`); never add a new migration to that baseline.
 - **But `migrate dev --create-only` currently REFUSES on dev, and its only offer destroys data.**
   `20260820200500_p8_image_needs_review` was edited after it was applied, so `migrate dev` demands a
   schema reset and names `migrate reset` — which drops every row in the dev database. **Never accept
