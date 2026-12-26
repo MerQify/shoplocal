@@ -107,14 +107,17 @@ function main(): number {
   const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8")) as Baseline;
   const baselined = new Map(baseline.migrations.map((entry) => [entry.name, entry.sha256]));
 
+  let unchanged = 0;
   for (const [name, expected] of baselined) {
     const text = sql.get(name);
-    if (text === undefined) {
+    if (text !== undefined && hashMigration(text) === expected) {
+      unchanged++;
+    } else if (text === undefined) {
       console.error(
         `::error file=${BASELINE_FILE}::applied migration ${name} is missing from ${MIGRATIONS_DIR}. Applied migrations must not be deleted.`,
       );
       failures++;
-    } else if (hashMigration(text) !== expected) {
+    } else {
       console.error(
         `::error file=${sqlPath(name)}::applied migration ${name} has been edited. Applied migrations must not be edited: restore it and put the change in a new migration (#895, #1482).`,
       );
@@ -145,7 +148,7 @@ function main(): number {
   }
 
   console.log(
-    `migrations:check: ${baselined.size} applied migration(s) verified unchanged, ${checked} newer migration(s) checked, ${failures} problem(s).`,
+    `migrations:check: ${unchanged} of ${baselined.size} applied migration(s) verified unchanged, ${checked} newer migration(s) checked, ${failures} problem(s).`,
   );
   return failures > 0 ? 1 : 0;
 }
