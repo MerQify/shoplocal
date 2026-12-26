@@ -39,53 +39,20 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
-- **2026-12-22: one release in progress, to be promoted together (owner).** Production is on
-  `747368a` (PR #1870). `staging` (`e23b110`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
-  `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`), `#1897` and `#1902`
-  (migration `20261222120000_referral_offer_settings`).
+- **2026-12-26: production is on `19c967c`** (promotion PR #1922, 23 Dec, release
+  `releases/2026-12-23-036ddd2.md`, issue `#1920`, still open). It carries Ending Soon, the Offers
+  widget, no-stacking discount codes, bundle Quick View, the editable referral offer, consistent
+  shopper cards and festive bonus rewards; the roadmap row lists every issue. Its migrations were
+  additive. Rewards are not switched on in production, by the owner's choice (23 Dec), so that is
+  not a gap. Not confirmed since 22 Dec: whether staff updated the "Aheed Rewards" promotion text
+  (it said "in 30 days"). Staff should check each AI bonus picture for stray text.
 
-  **`#1908` (festive rewards, PR #1909, `3c1c5eb`) joined the same release with the owner's
-  approval;** it adds migration `20261222140000_festive_rewards`. Silver and Gold now apply per order
-  and only inside an admin-set bonus period. No period is set on any database yet, so until an admin
-  adds one every order earns the base rate.
-
-  **`#1910` (festive bonus card in Ending Soon, no migration, PR #1911, `32c5e01`) joined the same
-  release (owner, 22 Dec)** so it is live for Christmas. The card appears only while a bonus period
-  runs. AFC staging already has an "X'Mas" period to 26 Dec; the other staging stores and both
-  production databases have none.
-
-  **`#1913` (bonus period pictures, "special occasions" wording, staff preview, PR #1914,
-  `42194f2`) joined the same release (owner, 23 Dec)** with migration
-  `20261223120000_bonus_period_image` (additive, owner-approved merge; applied on dev and both
-  staging databases). An AI picture can still contain stray text or objects: staff should check each
-  one (validation needed two prompt fixes).
-
-  **`#1915` (See rewards on the bonus card opens `/account/loyalty`, PR #1916, `f7713b9`) and
-  `#1917` (the bonus picture fills its box, `object-cover`, PR #1918, `3eaa72d`; an owner-directed
-  quick fix with no spec folder, the full test run left to CI) joined the same release (owner, 23
-  Dec).** Neither has a migration.
-
-  **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
-  on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
-  #1907). `staging` is now `3eaa72d`. All four migrations (with `#1913`'s) are additive and applied on dev and both
-  staging databases.
-
-  A pre-production review on 22 Dec gave a **Go**:
-  - a real coded order passed through `placeOrder` on preview;
-  - every live promotion on both production databases is code-free, so the release leaves it
-    unchanged;
-  - the only live codes are referral codes.
-
-  Still open before promotion:
-  - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
-    CHANGELOG and the index);
-  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`, `#1908`,
-    `#1910`, `#1913`, `#1915`, `#1917`);
-  - staff to update the store's "Aheed Rewards" promotion text (it still says "in 30 days"), and to
-    add a Christmas bonus period if the bonus should be live;
-  - the owner's approval: **given 23 Dec** ("looks good now promote the changes to prod") after the
-    owner checked staging.
-  Follow-ups: `#1899`, `#1900`, then `#1880`.
+  **`staging` is `6a4b0f6`: production plus `#1925` storefront themes** (PR #1930,
+  `specs/2026-12-25-multi-theme-storefronts/`). Migration `20261225120000_multi_theme_storefronts` is
+  additive and ran on both staging databases; every store reads `classic-grocery` / `POPPINS`, so
+  nothing changes until an admin picks a theme. The owner's browser checks (steps 4-12 in the admin
+  guide's Themes section) have not run. Promotion needs the owner. Follow-ups: `#1926`-`#1929`,
+  `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
