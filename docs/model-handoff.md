@@ -1663,8 +1663,8 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026, slice 1 BUILT,
-  NOT VALIDATED, NOT PUSHED.**
+- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 MERGED
+  TO STAGING, NOT PROMOTED; slices 2-4 NOT STARTED.**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1676,10 +1676,15 @@ All facts in this section require live verification:
     3. `#440` Playwright suite on the three staging hosts, with a full Stripe test payment, gating
        promotion
     4. `#438` rollback and Neon restore rehearsal
-  - **Slice 1 (`#1932`):** worktree `E:\GitRepositories\shoplocal-wt-1932`, branch
-    `feature/1932-add-only-migrations` (spec `6e715ff4`, build `cf0665d6`). It carries `#1925`'s
-    two Document commits. Spec `specs/2026-12-26-add-only-migrations/`; read its `build-notes.md`
-    first. No schema change.
+  - **Slice 1 (`#1932`):** PR #1933, squash `eab4d1c8` on `staging`, which also carried `#1925`'s
+    two Document commits. Board: In Review; the issue closes at promotion. Every migration from now
+    on must pass `npm run migrations:check` (rule in `CLAUDE.md`, Schema rules). The sanity guide
+    is in the operator runbook's CI section. Spec `specs/2026-12-26-add-only-migrations/`.
+  - **Carry forward:** the post-ship Document commits for `#1932` are local, on branch
+    `docs/1932-document` in worktree `E:\GitRepositories\shoplocal-wt-1932`. Carry them onto the
+    next slice's branch (`#246` or `#437`).
+  - **For slice 2:** the app Worker has no `scheduled` handler, so the alert checks go on the
+    scheduler Worker (`workers/scheduler`); see the comment on `#437`.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
