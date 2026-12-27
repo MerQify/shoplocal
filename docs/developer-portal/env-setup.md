@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.42.0"
-updated: 2026-12-06
+version: "1.43.0"
+updated: 2026-12-26
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -919,6 +919,29 @@ the script was run against staging for both cells; results are in
    `schedule` run that succeeded. Note its real start time.
 6. Signed in as a store admin, `/staff/image-library` on `www.aheedfoodcentre.co.uk` → expected:
    the store's catalogue images are listed.
+
+### Workers Logs read token (#246)
+
+`CLOUDFLARE_OBSERVABILITY_TOKEN` lets `scripts/query-worker-logs.ts` (and `scripts/cart-burst.ts`)
+read persisted Workers Logs and each Worker's deployed observability settings. The deploy token,
+`CLOUDFLARE_API_TOKEN`, reads settings but gets `Forbidden` on the log query API. **Do not widen
+the deploy token instead.** It is the credential CI deploys with, and it should not gain read access
+to every request the Workers log.
+
+- **Permissions, exactly two:** Account · Workers Observability · Read, and Account · Workers
+  Scripts · Read. Nothing that can write.
+- **Account:** the MerQify account (`3ce00b…`). Every app Worker, scheduler, inbound-email Worker
+  and the internal-docs Worker of both cells is there. `afc-mail-relay` is in the Aheed Food Centre
+  account and is not covered.
+- **Where it lives:** `secrets/merqify-staging.vars` and `secrets/merqify-production.vars`, beside
+  the `CLOUDFLARE_ACCOUNT_ID` the scripts read with it. The scripts read only the file named by
+  `--env-file`, never the process environment.
+- **Where it never goes:** a Worker secret (`wrangler secret put`), a GitHub environment, `.env` or
+  `.dev.vars`. No CI job uses it, by the owner's choice (26 Dec 2026).
+- **Created:** 26 Dec 2026, by the owner, as an account API token named
+  `merqify-observability-read` (Manage Account → Account API Tokens → Create Token → Custom token).
+  To rotate it, create a new one with the same two permissions, replace the value in both files,
+  then delete the old one.
 
 ## Local development (`dev`)
 

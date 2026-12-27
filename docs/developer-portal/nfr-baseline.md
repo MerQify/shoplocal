@@ -4,8 +4,8 @@ title: NFR Baseline — measured performance against the Gate-3 targets
 audience: [dev]
 type: doc
 status: approved
-version: "1.4.0"
-updated: 2026-09-05
+version: "1.5.0"
+updated: 2026-12-26
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
 tags: [nfr, performance, observability, lcp, indexes, p7, p9]
@@ -256,8 +256,9 @@ slowed to a 723 ms p50.
 **Attributed:** the failure mode is concurrency-dependent, not rate-dependent. Sequential
 throughput is not the constraint.
 
-**Not attributed:** whether those 3 failures originated **in the Worker** or **in the client's own
-socket pool**. A client-observed `fetch failed` with no HTTP status is exactly the shape both
+**Not attributed (superseded 2026-12-26 by
+[Re-run with server-side records](#re-run-with-server-side-records-2026-12-26-246) below):** whether
+those 3 failures originated **in the Worker** or **in the client's own socket pool**. A client-observed `fetch failed` with no HTTP status is exactly the shape both
 produce, and nothing measured here separates them. Node's undici keeps a bounded per-origin
 connection pool, so a 20-way burst from one process is as plausible a cause as anything server-side.
 
@@ -272,7 +273,81 @@ symptom — "This page couldn't load" with a wedged renderer — is a client/ren
 server-side mutation path handling 30 back-to-back writes cleanly points at the render/revalidation
 path rather than at cart writes, which is a genuine narrowing but not a proof.
 
+### Re-run with server-side records (2026-12-26, #246)
+
+Pattern C again, this time with persisted Workers Logs to join against. The test ran on
+`aheed-staging.merqify.com` (Worker `aheed-store-staging`), deployed commit `eab4d1c` per
+`/api/health`. Product `/products/moringa-8864` (`39943e7e-903c-4998-ab84-56e8e01599e7`), with the
+`addToCart` action id `709a7676e2c0a5f36130855ac44f2e46b590ad0b3b` recovered from that build's
+product-page chunk as before. The command:
+
+```bash
+MSYS_NO_PATHCONV=1 npx tsx scripts/cart-burst.ts --env-file secrets/merqify-staging.vars \
+  --base-url https://aheed-staging.merqify.com --product-path /products/moringa-8864 \
+  --product-id 39943e7e-903c-4998-ab84-56e8e01599e7 \
+  --action-id 709a7676e2c0a5f36130855ac44f2e46b590ad0b3b
+```
+
+Each invocation sends 20 sequential control GETs to `/api/health`, one add to get a guest cookie,
+then 3 bursts of 20 simultaneous adds sharing that cookie. Every request is tagged
+`?burst=<marker>-…`. After 90 s each request is joined to its own log record. Two invocations ran,
+markers `cb3b9192d762f9` and `cb7b98143b052c`:
+
+| Invocation | Run | Attempts | Client failures | `OK` | `CLIENT_FAILED_SERVER_OK` | `CLIENT_FAILED_SERVER_ERROR` | `CLIENT_FAILED_NO_RECORD` | `CLIENT_OK_NO_RECORD` | Success p50 / max |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | r1 | 20 | **3** | 17 | 0 | 0 | **3** | 0 | 2,247 / 2,644 ms |
+| 1 | r2 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 721 / 2,426 ms |
+| 1 | r3 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 555 / 3,955 ms |
+| 2 | r1 | 20 | **5** | 15 | 0 | 0 | **5** | 0 | 951 / 2,683 ms |
+| 2 | r2 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 780 / 2,136 ms |
+| 2 | r3 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 603 / 2,269 ms |
+
+- **Control failure rate:** 0/20 in both invocations.
+- **Log completeness:** 77/77 and 75/75 (100%). Every request that succeeded at the client has its
+  Worker record, so a missing record means a request that never reached the Worker.
+- **Every failure** (8 of 8) was `ECONNRESET`, at 63–67 ms (invocation 1) or 65–588 ms
+  (invocation 2). August's 3 failures were "rejected at ~70 ms, no HTTP status", the same shape.
+- **Failures happened only in the first burst** of each invocation, when the client opens up to 20
+  new TLS connections at once. The second and third bursts reuse kept-alive connections and had
+  none.
+
+**Attribution: all 8 failures are `CLIENT_FAILED_NO_RECORD` with log completeness at 100%, so they
+never reached the Worker. Neither the Worker nor the database caused them. They are connection
+resets while the client opens many connections at once.** The reset happens between this client
+and Cloudflare's edge, on the same machine whose single connections to Cloudflare are sometimes
+reset too (`local-dev-playbook.md`, `#246`). The records cannot say whether the client's network
+or the edge sends it, only that the Worker never saw the request.
+
+**Next step.** This does not explain `#236`'s reported symptom. A browser sends a page's requests
+over one multiplexed HTTP/2 connection, so a shopper never opens 20 connections at once. What is
+left of `#236` is the browser render path named above (`useTransition`,
+`revalidateCartSurfaces()`, the RSC refetch). Re-scoping or closing `#236` is the owner's call.
+`#246` does not close it.
+
 ## Observability
+
+**Current state (2026-12-26, #246): persisted logs are proven, and kept on every Worker config.**
+
+- **Proven end to end.** `scripts/query-worker-logs.ts --probe` sent a request with a random
+  marker and found it in persisted logs through the telemetry query API:
+  - `aheed-store-staging`: `https://aheed-staging.merqify.com/api/health?logprobe=35fb378464edae8d3d`,
+    found after 19 s;
+  - `afc-store-staging`: `https://staging.aheedfoodcentre.co.uk/api/health?logprobe=daedb8f362640a2e97`,
+    found after 32 s.
+- **Coverage.** The four app Workers inherit the root block (`--settings` reports `logs.persist:
+  true`, `head_sampling_rate: 1`). `#246` added the block to the scheduler, inbound-email and
+  internal-docs configs, which kept no logs before (`observability: null`). `afc-mail-relay`
+  already had it. `tests/worker-observability.test.ts` finds every tracked `wrangler.toml`,
+  resolves the top level and every `[env.*]` through wrangler's own reader, and fails CI if any of
+  them loses persisted logs. It has no allowlist.
+- **Why `wrangler tail` failed.** Node's `fetch` to `api.cloudflare.com` is reset (`ECONNRESET`)
+  from the dev machine, so every wrangler call that reaches the API reports `fetch failed`, while
+  `curl` gets through (`local-dev-playbook.md`). It was never the setting, and never the token.
+- **The route to use:** `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars …`
+  (`query`, `probe`, `settings`). It uses the read-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
+  (`env-setup.md` → "Workers Logs read token (#246)").
+
+The rest of this section is the August history, kept as it was written.
 
 `wrangler.toml` now carries a top-level `[observability]` block, `enabled = true`,
 `head_sampling_rate = 1` (100%). The block is inheritable, so `staging` and `production` both take
@@ -280,8 +355,8 @@ it. `head_sampling_rate` is at 1 because at today's pre-launch volume a sampled 
 "what happened on that one broken request"; it should come **down** before launch rather than the
 block being removed.
 
-**No live request event is captured in this document, and no server-side latency figure appears
-above.** Both were attempted and both are blocked in this environment:
+**(Until 2026-12-26 — see the current state above.) No live request event is captured in this
+document, and no server-side latency figure appears above.** Both were attempted and both are blocked in this environment:
 
 - `npx wrangler tail --env staging --format json` authenticates with the project's stored token
   (`wrangler whoami` succeeds) but then fails with `fetch failed` / a connectivity warning before

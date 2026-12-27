@@ -15,6 +15,14 @@ name = "aheed-scheduler"
 main = "src/index.ts"
 compatibility_date = "2025-03-25"
 
+# #246 — persisted Workers Logs. Top-level and inheritable, so every [env.*] below keeps logs too.
+# Until this block existed this Worker kept no logs at all (observability: null on every deployed
+# environment), so a failure left no record. tests/worker-observability.test.ts fails CI if any
+# Worker config loses this; scripts/query-worker-logs.ts reads the logs back.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 # Every 15 minutes, GATED (#1324): a tick calls a job only when its KV marker
 # says there is work, so an idle store never wakes the database. The number the
 # 15 minutes buys is recovery latency for a shopper who paid into a lost webhook.
