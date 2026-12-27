@@ -152,3 +152,39 @@ commit it.
   item moves past In Review. The production Workers pick up the block only at promotion, so that
   check goes in #246's post-promotion sanity guide.
 - **Junctions in the worktree.** See the top of this file before removing the worktree.
+
+## Validation (2026-12-27)
+
+**Not independent.** Validate ran in the session that built the slice, on Opus 5.5, under the
+owner's in-session rule (context below about 60%). Every row of `validation.md` was walked against
+the artifact.
+
+- **Pass:**
+  - R1-R17 and R19-R22.
+  - From R23: lint, format, typecheck, `kms:validate`, `kms:coverage`, `kms:assemble:internal`,
+    and the Next build in `kms/site-internal` (exit 0, owed from Build). Also `npm run build`,
+    including the iOS 15.4 syntax check.
+- **Live staging (`eab4d1c`):**
+  - R9 probes found marker `68dd5ab9ca8df3e5c8` (aheed) in 18 s and `2f70bf2f36794d0440` (AFC)
+    in 17 s.
+  - R6's wrong-service probe gave `not found after 45s`, exit 1.
+  - R7: both app Workers report enabled, persisted and sampled at 1. The scheduler reports
+    `observability: none`, exit 1.
+  - R4: the token appeared 0 times across all captured output.
+- **R14 re-run**, marker `cb868c188e1a83`:
+  - r1 had 3/20 failures, all `CLIENT_FAILED_NO_RECORD` (`ECONNRESET`); r2 and r3 had 0/20.
+  - Control failure rate 0/20; log completeness 77/77.
+  - This is the same shape as Build's two runs, so the recorded attribution stands.
+- **R17 mutation check:** deleting the scheduler block failed all 5 of its environments; restored,
+  18/18 pass.
+- **R2 shell path:** an *existing* env file without the token exits 2 even with the token
+  exported in the process environment. A missing file is Node's exit 9 (Deviations).
+- **`npx vitest run --maxWorkers=4`:** 573 files passed; 5 files and 4 tests failed, all outside
+  this slice.
+  - `halal-claims` timed out under load and passes alone.
+  - `slot-capacity`, `express-sla` and `concurrency-slot-booking` fail with Prisma "Authentication
+    failed". The junctioned `node_modules` loads `shoplocal-wt-1925/.env`, whose dev Neon branch
+    (`ep-withered-wildflower`) now refuses the login. The branch has probably expired: the
+    extend-by reminder was 25 Dec.
+  - CI has no `DATABASE_URL` and skips these tests. CI `gates` is the authority.
+- **Deferred (Ship):** R18, after `deploy-staging` for the merge commit.
