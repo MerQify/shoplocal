@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: persisted Workers Logs, proven and on every Worker (#246).** Phase 0 slice 2 (#1931).
+  `scripts/query-worker-logs.ts` reads Workers Logs back (query, marker probe, settings check) with
+  a local-only read token, `CLOUDFLARE_OBSERVABILITY_TOKEN` (`env-setup.md`). A staging probe
+  request was found in the kept logs within 19-32 s. The scheduler, inbound-email and internal-docs
+  Workers now keep logs too: until now they kept none. A new test fails CI if any Worker config
+  loses them. `scripts/cart-burst.ts` re-ran #236's concurrent add-to-basket test on staging with
+  server-side records. All 8 failures were connection resets that never reached the Worker, so
+  neither the Worker nor the database caused them (`nfr-baseline.md`). #236 stays open for the
+  browser half. No store, page or database changes. Spec: `specs/2026-12-26-persisted-workers-logs/`.
+
 - **CI: migrations must only add (#1932).** Phase 0 of the Target Architecture (#1931). A new
   `npm run migrations:check` step in `quality.yml` fails on a migration that would break the
   still-running Worker during a deploy or lose data: dropping a table, type or column, changing a

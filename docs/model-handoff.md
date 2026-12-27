@@ -1664,7 +1664,8 @@ mistake them for backlog.
 All facts in this section require live verification:
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 MERGED
-  TO STAGING, NOT PROMOTED; slices 2-4 NOT STARTED.**
+  TO STAGING, NOT PROMOTED; `#246` (the prerequisite for `#437`) BUILT, NOT VALIDATED (27 Dec);
+  slices 2-4 NOT STARTED.**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1680,9 +1681,15 @@ All facts in this section require live verification:
     two Document commits. Board: In Review; the issue closes at promotion. Every migration from now
     on must pass `npm run migrations:check` (rule in `CLAUDE.md`, Schema rules). The sanity guide
     is in the operator runbook's CI section. Spec `specs/2026-12-26-add-only-migrations/`.
-  - **Carry forward:** the post-ship Document commits for `#1932` are local, on branch
-    `docs/1932-document` in worktree `E:\GitRepositories\shoplocal-wt-1932`. Carry them onto the
-    next slice's branch (`#246` or `#437`).
+  - **Carry forward:** the post-ship Document commits for `#1932` (branch `docs/1932-document`)
+    are carried by `#246`'s branch, which was cut from it.
+  - **`#246` persisted Workers Logs:** worktree `E:\GitRepositories\shoplocal-wt-246`, branch
+    `feature/246-persisted-workers-logs`. Built; Validate is next, from a fresh context. Spec and
+    build notes are in `specs/2026-12-26-persisted-workers-logs/`. Workers Logs can now be read
+    back with `scripts/query-worker-logs.ts` and the local-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
+    (in `secrets/merqify-*.vars` only; `env-setup.md`). The deploy token cannot query logs. `#236`'s
+    burst failures were attributed to connection resets that never reached the Worker (comment on
+    `#236`, which stays open). `#1934` holds the owner's sampling-rate decision.
   - **For slice 2:** the app Worker has no `scheduled` handler, so the alert checks go on the
     scheduler Worker (`workers/scheduler`); see the comment on `#437`.
 
