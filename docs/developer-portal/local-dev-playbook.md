@@ -4,8 +4,8 @@ title: "Local Development Playbook — Windows shell, and proving things live wi
 audience: [dev]
 type: runbook
 status: approved
-version: "1.41.0"
-updated: 2026-12-21
+version: "1.42.0"
+updated: 2026-12-26
 visibility: internal
 summary: How to work on this repo on Windows and prove a change works live — shell/encoding traps, process cleanup, vitest forks-pool, KMS coverage vs gitignore, TZ overrides, curl-driven server actions, grep-vs-HTML pitfalls, vendor hosts, and what a session can and cannot drive when proving a payment path.
 tags: [local-dev, windows, validation, playbook]
@@ -1012,6 +1012,28 @@ What still works, and is enough for most upload rows:
 `scripts/lib/env-file.ts`'s `parseEnvFile` takes a **path**, not file contents. Passing contents makes
 it try to read the contents as a path, and the resulting error dumped the whole `.dev.vars` into the
 output. Pass `".dev.vars"`.
+
+## `wrangler` says `fetch failed`, but `curl` works: a connection reset, not an outage (#246)
+
+**Symptom.** `npx wrangler whoami`, `wrangler tail`, or a Node `fetch` to `api.cloudflare.com`
+fails with `fetch failed` and a connectivity warning; the underlying `cause.code` is
+`ECONNRESET`. Meanwhile `curl` to the same URL works, and the Cloudflare status page is green.
+Node `fetch` to the **sites** is reset now and then too (1 of 3 health requests at `#246`'s
+Propose), and `curl` sometimes fails with `curl: (35) Recv failure: Connection was reset`.
+
+**What it is.** A client-side connection reset between the dev machine and Cloudflare, measured
+from 26 Dec 2026. It is **not** a Cloudflare outage and **not** a broken Worker: `#246`'s tagged
+runs found no Worker record for any reset request, while every request that got through was
+logged. Its cause (local network, ISP, IPv6) has not been diagnosed. It is the reason
+`wrangler tail` never worked for P7d (`#218`) in August.
+
+**Workaround.**
+- To read Workers Logs, use `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars …`
+  (`--help` lists the modes). It calls Cloudflare through `curl` and retries a reset up to 3 times.
+- For a one-off API call, use `curl` and retry once on `(35)`.
+- Don't treat a single reset as a site failure: re-run it once.
+- In Git Bash, prefix a command whose argument is a bare `/path` with `MSYS_NO_PATHCONV=1`
+  (`scripts/cart-burst.ts --product-path /products/…` is one).
 
 ## Working from a git worktree, and three preview-driving traps (#1390)
 

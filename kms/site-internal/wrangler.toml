@@ -10,6 +10,14 @@ compatibility_flags = ["nodejs_compat"]
 # publishes the workers.dev URL to the internet with no Access gate in front of it.
 workers_dev = false
 
+# #246 — persisted Workers Logs. Top-level and inheritable, so every [env.*] below keeps logs too.
+# Until this block existed this Worker kept no logs at all (observability: null on every deployed
+# environment), so a failure left no record. tests/worker-observability.test.ts fails CI if any
+# Worker config loses this; scripts/query-worker-logs.ts reads the logs back.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 [vars]
 PLATFORM_NAME = "MerQify"
 NEXT_PUBLIC_PLATFORM_NAME = "MerQify"
