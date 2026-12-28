@@ -165,8 +165,10 @@ R17. On `staging` after `deploy-staging`, a rehearsed error-rate breach produces
      - `scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --apply` computes the
        current threshold with the same repository function the route uses, prints it, and inserts
        that many `ErrorEvent` rows tagged with the message `verify-437` and the path `/verify-437`.
-       It writes the `error-events:last-at` marker through
-       `wrangler kv key put --remote`;
+       It writes the `error-events:last-at` marker with `curl` through the Cloudflare KV REST API
+       (`PUT …/storage/kv/namespaces/<id>/values/error-events:last-at`). It uses
+       `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` read from the env file only, and the token
+       goes on curl's stdin, never in its arguments;
      - `--cleanup` deletes exactly those rows.
 
      Without `--apply` the script is a dry run that writes nothing. It refuses to run when the
@@ -178,12 +180,26 @@ R18. On `staging`, a rehearsed site-down produces:
        that introduces it;
      - one `[RESOLVED]` email within 12 minutes of restoring it.
 
-     The rehearsal deploys the staging scheduler with a temporary `--var ALERT_PROBE_URLS:` that is the
-     committed list with the `aheed-staging.merqify.com` URL replaced by
-     `https://aheed-staging.merqify.com/api/health/live-verify-437` (which returns 404). It then
-     redeploys the committed config. The `[RESOLVED]` email is possible because both URLs share one
-     hostname (R3). Both deploys and both email times are recorded in
-     `validation.md`'s run record.
+     The rehearsal is run by `scripts/verify-alerting.ts --site-down`, then `--site-restore`, with the
+     same env file and credentials as R17:
+     - `--site-down` changes the deployed staging scheduler's `ALERT_PROBE_URLS` to the committed
+       list with its first URL's path replaced by `/api/health/live-verify-437` (which returns 404),
+       using the Workers settings API (`PATCH …/workers/scripts/<name>/settings`);
+     - `--site-restore` sets it back to the committed value from `workers/scheduler/wrangler.toml`.
+
+     Each PATCH sends every deployed binding back unchanged except `ALERT_PROBE_URLS`, and sends each
+     secret as an `inherit` binding so its value is kept. After the PATCH the script reads the
+     settings back. It exits non-zero if `ALERT_PROBE_URLS` doesn't hold the intended value or if any
+     binding name present before is missing.
+
+     `--site-down` refuses unless the deployed value equals the committed value. The Worker name and
+     the committed value come only from the `staging` or `afc-staging` section, so no production
+     Worker can be named. The `[RESOLVED]` email is possible because both URLs share one hostname
+     (R3). Both changes and both email times are recorded in `validation.md`'s run record.
+
+     *Amended at Ship, 28 Dec 2026: R17's marker and R18's deploys originally used wrangler, which
+     can't reach the Cloudflare API from the dev machine (its bundled `undici` fetch fails while curl
+     works). Owner's choice.*
 
 R19. During the R17 and R18 rehearsals no second `[ALERT]` email arrives for the same condition within
      60 minutes, and Workers Logs for `aheed-scheduler-staging` show the suppression line from R12, or

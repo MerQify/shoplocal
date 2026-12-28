@@ -4,7 +4,7 @@ title: NFR Baseline — measured performance against the Gate-3 targets
 audience: [dev]
 type: doc
 status: approved
-version: "1.7.0"
+version: "1.7.1"
 updated: 2026-12-28
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
@@ -449,11 +449,21 @@ production only steps 1-3. The rehearsals (4, 5) are for staging only.
 |---|---|---|
 | 1 | `curl -sS -i https://<host>/api/health/live \| head -1` for each host in the environment's `ALERT_PROBE_URLS` | `HTTP/1.1 200`, and the body has `"status":"ok"` and the deployed commit |
 | 2 | `MSYS_NO_PATHCONV=1 curl -sS -i -X POST https://<app host>/api/jobs/check-alerts \| head -1` | `401` (the token is set; `503` means it is not) |
-| 3 | `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-<env>.vars --service <scheduler Worker, e.g. aheed-scheduler-staging> --since 30m --contains "scheduler tick"` | `scheduler tick … alerts=ran` or `alerts=skipped` lines, and no `site check failed` or `alert email failed` |
+| 3 | Read the scheduler Worker's log messages (e.g. `aheed-scheduler-staging`) for the last 30 min. `query-worker-logs.ts --contains` matches the request URL, not the message, so it finds nothing here (`#1941`). Until that lands, query the telemetry API filtering on `$metadata.message` | `scheduler tick … alerts=ran` or `alerts=skipped` lines, and no `site check failed` or `alert email failed` |
 | 4 | Staging: `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --apply`, note the time | One `[ALERT] [STAGING] error rate` email within 20 min; then `--cleanup` deletes the same number of rows |
-| 5 | Staging: deploy the scheduler with `--var ALERT_PROBE_URLS:` naming `https://aheed-staging.merqify.com/api/health/live-verify-437` in place of the real aheed-staging URL, then redeploy the committed config | `[ALERT] [STAGING] site down: aheed-staging.merqify.com` within 12 min; `[RESOLVED]` within 12 min of the redeploy |
+| 5 | Staging: the same script with `--site-down` (points the deployed scheduler's first probe URL at `/api/health/live-verify-437`, a 404); later `--site-restore` (puts the committed list back). No wrangler: both use curl and the settings API | Each prints `ALERT_PROBE_URLS now: …` and exits 0; `[ALERT] [STAGING] site down: aheed-staging.merqify.com` within 12 min; `[RESOLVED]` within 12 min of the restore |
 
-**Last run:** not yet run (written at Build, 28 Dec 2026). `/validate` and Ship fill this in.
+Steps 4 and 5 need `CLOUDFLARE_API_TOKEN` (Workers KV Storage: Edit, Workers Scripts: Edit) and
+`CLOUDFLARE_ACCOUNT_ID` in `secrets/merqify-staging.vars`. They don't use wrangler: from the dev
+machine, wrangler's bundled fetch to `api.cloudflare.com` fails while curl gets through.
+
+**Last run:** 28 Dec 2026, staging, all five steps, after `deploy-staging` for `39958d02`:
+- steps 1-3 green on all three staging hosts;
+- step 4: `[ALERT]` sent at T + 4 min 23 s and `[RESOLVED]` after the cleanup;
+- step 5: `[ALERT]` at D1 + 4 min 36 s and `[RESOLVED]` at D2 + 3 min 15 s.
+
+"Sent" is the Worker's log line. Inbox arrival awaits the owner's confirmation. Detail: the slice's
+`validation.md` Run 2. Production has not been run yet.
 
 ## Issues opened or updated by this baseline
 

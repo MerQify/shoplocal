@@ -6,6 +6,17 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: the alerting rehearsals no longer need wrangler (#437).** From the dev machine,
+  wrangler's fetch to the Cloudflare API fails, so neither staging rehearsal could run. Two changes
+  to `scripts/verify-alerting.ts`:
+  - `--apply` now writes its KV marker with curl;
+  - new `--site-down` and `--site-restore` modes change the staging scheduler's probe list through
+    the Workers settings API, keep every other binding (secrets as `inherit`) and read the result
+    back.
+
+  Both rehearsals ran on staging on 28 Dec 2026, and the alert emails were sent within 5 minutes.
+  Spec R17 and R18 amended.
+
 - **Ops: critical production alerting by email (#437).** Phase 0 slice 2 (#1931). Each scheduler
   Worker now emails the platform alert address when:
   - a host stops answering (2 failed checks of the new database-free `/api/health/live`, 4 minutes
