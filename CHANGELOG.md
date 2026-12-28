@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: `#437`'s post-ship record.** Roadmap change-log rows for `#437` and for `#246` (whose
+  row was missing; `sdd:audit` now exits clean), and the `#437` scope bullet updated. The handoff's
+  Phase 0 entry is brought to the shipped state. `local-dev-playbook.md` records that wrangler
+  stays unusable from the dev machine even when plain Node fetch works, plus the curl and REST
+  route for KV and Worker settings, and the `--contains` trap (`#1941`). Docs only.
+
 - **Ops: the alerting rehearsals no longer need wrangler (#437).** From the dev machine,
   wrangler's fetch to the Cloudflare API fails, so neither staging rehearsal could run. Two changes
   to `scripts/verify-alerting.ts`:

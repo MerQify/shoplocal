@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.176.0"
+version: "1.177.0"
 updated: 2026-12-28
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -1664,8 +1664,8 @@ mistake them for backlog.
 All facts in this section require live verification:
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
-  `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) BUILT, NOT VALIDATED (28 Dec); slices 3-4
-  NOT STARTED.**
+  `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
+  PROMOTED (28 Dec); slices 3-4 NOT STARTED.**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1688,18 +1688,30 @@ All facts in this section require live verification:
     (in `secrets/merqify-*.vars` only; `env-setup.md`). The deploy token cannot query logs. `#236`'s
     burst failures were attributed to connection resets that never reached the Worker (comment on
     `#236`, which stays open). `#1934` holds the owner's sampling-rate decision.
-  - **Slice 2 (`#437`) email alerting:** worktree `E:\GitRepositories\shoplocal-wt-437` (own
-    `node_modules`; `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so
-    `rmdir` it before removing either worktree). Branch `feature/437-critical-alerting`: spec
-    `cba672a9`, build `d0dc4b6d`. Validate is next, from a fresh context. Read
-    `specs/2026-12-28-critical-alerting/build-notes.md` first.
+  - **Slice 2 (`#437`) email alerting:** PR #1939 (squash `39958d02`) plus the rehearsal follow-up
+    PR #1942 (`c5074794`) on `staging`. Board: In Review; it closes at promotion. Spec
+    `specs/2026-12-28-critical-alerting/` (validation Run 2 has the live evidence; it was not
+    independent).
+    - **Rehearsed on staging, 28 Dec:** the error-rate and site-down alerts and both resolved
+      emails were sent within 5 minutes (`scripts/verify-alerting.ts --apply` / `--site-down`).
+      **Still owed:** the owner's confirmation that the four emails reached the inbox (asked on
+      `#437`), and the production run of the sanity guide after promotion
+      (`nfr-baseline.md` "Sanity check: alerting after a deploy").
+    - **Wrangler can't reach the Cloudflare API from the dev machine** (its bundled fetch fails;
+      curl works). The rehearsal script uses curl and the staging deploy token: KV writes, and a
+      Workers settings PATCH with secrets as `inherit`.
     - **Alerts go from each scheduler Worker** through an `ALERT_EMAIL` binding locked to
       `info-merqifyhub@googlegroups.com` (owner's choice, 28 Dec; already a verified destination).
     - **The 15-minute database check is gated** to ticks that wake the database anyway, so Neon
       still sleeps.
     - **Two owner choices on 28 Dec:** the two-level health check, and one address.
     - **Follow-ups filed:** `#1937` (database saturation and dead-letter-queue alerts, Phase 4) and
-      `#1938` (Stripe webhook signature failures).
+      `#1938` (Stripe webhook signature failures). Found at Ship: `#1940` (a flaky
+      `image-library-client` test that blocked `deploy-staging` once) and `#1941`
+      (`query-worker-logs.ts --contains` matches the URL, not the message).
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-437` (branch `docs/437-document`):
+      `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so `rmdir` it before
+      removing either worktree.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
