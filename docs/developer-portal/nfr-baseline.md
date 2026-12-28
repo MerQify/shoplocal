@@ -4,12 +4,8 @@ title: NFR Baseline — measured performance against the Gate-3 targets
 audience: [dev]
 type: doc
 status: approved
-version: "1.6.0"
-<<<<<<< HEAD
-updated: 2026-12-27
-=======
+version: "1.7.0"
 updated: 2026-12-28
->>>>>>> d0dc4b6d (feat(#437): critical production alerting by email from each scheduler)
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
 tags: [nfr, performance, observability, lcp, indexes, p7, p9]
