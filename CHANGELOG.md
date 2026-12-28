@@ -6,6 +6,24 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: a staging regression suite now gates every promotion (#440).** Phase 0 slice 3
+  (#1931). Playwright 1.66.1 (exact pin), Chromium only, runs five journeys on
+  `aheed-staging.merqify.com`, `srimart-staging.merqify.com` and `staging.aheedfoodcentre.co.uk`:
+  1. search and add to basket
+  2. guest checkout paid with Stripe's test card
+  3. signed-in checkout, then the order under the account
+  4. guest order lookup, found and refused
+  5. staff moving the order on one step
+
+  On SriMart only, Aheed's staff account is also refused SriMart's order queue.
+  - **When it runs:** after every staging deploy (`deploy-staging` job `e2e`), and on every PR
+    into `main`, as `staging-e2e / suite`. Both wait for the hosts to report the expected commit.
+  - **Data:** dedicated `e2e-…@example.com` accounts (`scripts/e2e-accounts.ts`). Every e2e order
+    is deleted after each run, and tracked stock is put back (`scripts/e2e-cleanup.ts`). Both
+    scripts refuse any database not in `E2E_DB_HOSTS`.
+  - **Owner steps:** in the runbook's "Staging regression suite (#440)".
+  - **Live run:** 19 passed on staging, 28 Dec 2026.
+
 - **Docs: `#437`'s post-ship record.** Roadmap change-log rows for `#437` and for `#246` (whose
   row was missing; `sdd:audit` now exits clean), and the `#437` scope bullet updated. The handoff's
   Phase 0 entry is brought to the shipped state. `local-dev-playbook.md` records that wrangler
