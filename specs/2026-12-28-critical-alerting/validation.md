@@ -40,6 +40,74 @@ and report each email's arrival time if you cannot read it yourself.
 | R22 | Static       | `git diff origin/staging --name-only` lists `CHANGELOG.md`. |
 | R23 | Gates        | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run build`, `npm run kms:check-generated`, `npm run kms:validate` each exit 0; `npx vitest run --maxWorkers=4` run alone passes. CI on the PR is the ground truth. |
 
+## Staging checks
+
+Shoppers and staff see nothing new. The checks below show the alerting reached staging and that
+emails really arrive. They need `deploy-staging` to have run for this branch's merge, so they run at
+Ship. They are the post-deploy half of R1, R7 and R17-R19. Emails go to
+`info-merqifyhub@googlegroups.com`: ask the owner to watch that inbox and report each arrival time.
+
+### SC-1: the liveness route and the alert route are live
+
+- **Covers:** #437 (R1, R7)
+- **Prerequisites:** a terminal; `deploy-staging` green for the merge commit.
+- **Automated tests:** `tests/health-live.test.ts`, `tests/check-alerts-route.test.ts`
+
+1. For each of `aheed-staging.merqify.com`, `srimart-staging.merqify.com` and
+   `staging.aheedfoodcentre.co.uk`, run `curl -sS -i https://<host>/api/health/live | head -1`, then
+   the same command without `| head -1`.
+   *Expected:* `HTTP/1.1 200`, and a body with `"status":"ok"` and `"commit"` equal to the deployed
+   short sha. **Fail** on any other status.
+2. Run `MSYS_NO_PATHCONV=1 curl -sS -i -X POST https://aheed-staging.merqify.com/api/jobs/check-alerts | head -1`.
+   *Expected:* `HTTP/1.1 401 Unauthorized`. **Fail** on `503` (the token is not set) or `404` (the
+   route did not deploy).
+
+### SC-2: the scheduler ticks report the alert check
+
+- **Covers:** #437 (R5)
+- **Prerequisites:** `secrets/merqify-staging.vars` with `CLOUDFLARE_OBSERVABILITY_TOKEN`.
+- **Automated tests:** `tests/scheduler-alerts.test.ts`
+
+1. Run `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --service aheed-scheduler-staging --since 30m --contains "scheduler tick"`.
+   *Expected:* at least one line ending ` alerts=ran` or ` alerts=skipped`. **Fail** if lines still
+   end at `skipped=…` with no `alerts=` (the old scheduler is still deployed).
+2. Run the same command with `--contains "alert email failed"`, then with `--contains "site check failed"`.
+   *Expected:* no events for either.
+
+### SC-3: an error-rate breach emails within 20 minutes (R17, R19)
+
+- **Covers:** #437 (R17, R19)
+- **Prerequisites:** as SC-2, plus a local `wrangler login` to the MerQify account.
+- **Automated tests:** `tests/scheduler-alerts.test.ts`, `tests/check-alerts-route.test.ts`
+
+1. Run `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars`.
+   *Expected:* a staging host, the threshold, and `dry run: nothing written`.
+2. Run it again with `--apply`, and note the time T and the printed threshold N.
+   *Expected:* `inserted N ErrorEvent rows`.
+3. *Expected:* one email `[ALERT] [STAGING] error rate: aheed-staging.merqify.com` arrives at or
+   before T + 20 min. **Fail** if none arrives by then.
+4. Run `--cleanup`.
+   *Expected:* `deleted N ErrorEvent rows`, the same N as step 2.
+5. *Expected:* within the next hour, at most one `[RESOLVED] [STAGING] error rate` email, and no
+   second `[ALERT]`.
+
+### SC-4: a site-down emails within 12 minutes, and resolves (R18, R19)
+
+- **Covers:** #437 (R18, R19)
+- **Prerequisites:** a terminal with `wrangler` deploy rights to staging. On the dev machine,
+  Node's `fetch` to `api.cloudflare.com` is reset (`ECONNRESET`; `local-dev-playbook.md`), so
+  `wrangler deploy` may fail with `fetch failed`. If it does, the owner runs both deploys from a
+  machine where wrangler works, and that is recorded in the run record.
+- **Automated tests:** `tests/scheduler-alerts.test.ts`
+
+1. At time D1, run `npx wrangler deploy --config workers/scheduler/wrangler.toml --env staging --var "ALERT_PROBE_URLS:https://aheed-staging.merqify.com/api/health/live-verify-437,https://srimart-staging.merqify.com/api/health/live"`.
+   *Expected:* one `[ALERT] [STAGING] site down: aheed-staging.merqify.com` email at or before
+   D1 + 12 min, whose body names `/api/health/live-verify-437` and `status 404`.
+2. At time D2, run `npx wrangler deploy --config workers/scheduler/wrangler.toml --env staging`
+   (the committed config).
+   *Expected:* one `[RESOLVED] [STAGING] site down: aheed-staging.merqify.com` email at or before
+   D2 + 12 min.
+
 ## Run record
 
 _Filled in by `/validate`._
