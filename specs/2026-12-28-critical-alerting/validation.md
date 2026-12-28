@@ -32,9 +32,9 @@ and report each email's arrival time if you cannot read it yourself.
 | R14 | Unit         | A rejecting `send`, an absent binding (asserts the exact log line), a throwing KV `get` and a throwing KV `put`: none throws out of `scheduled`, and the existing jobs selected for that tick are still invoked. |
 | R15 | Unit         | `tests/scheduler-alert-config.test.ts` passes, and fails if any of the four environments is edited to drop the binding, `destination_address`, `ALERT_EMAIL_FROM` or `ALERT_ENVIRONMENT`, or to use a second address. |
 | R16 | Unit         | The same test asserts each environment's crons equal `["*/15 * * * *", "0 3 * * *", "*/4 * * * *"]`. |
-| R17 | E2E (staging) | Dry run first: `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars` prints its plan and writes nothing. Refusal check: `--env-file secrets/merqify-production.vars --apply` exits non-zero naming the production host. Then `--apply`, and record the time T. **Pass:** one `[ALERT] [STAGING] error rate` email arrives at or before T + 20 min. Then run `--cleanup` and confirm the deleted count equals the inserted count the script printed. The `wrangler kv key put` step needs a local `wrangler login` to the MerQify account. Record T, the printed threshold, the arrival time and the email's subject in the run record. |
-| R18 | E2E (staging) | Deploy with the bad-URL override from R18 at time D1. **Pass:** one `[ALERT] [STAGING] site down` email naming `aheed-staging.merqify.com` arrives at or before D1 + 12 min. Redeploy the committed config at D2. **Pass:** one `[RESOLVED]` email arrives at or before D2 + 12 min. Record D1, D2, both arrival times and both deploy outputs. |
-| R19 | E2E (staging) | For 60 minutes after each R17 and R18 alert, no second `[ALERT]` for the same condition arrives (owner or inbox confirms). Run `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --service aheed-scheduler-staging --since 60m --contains "alert"` over that window, and record either the R12 suppression line or the absence of further breaches. |
+| R17 | E2E (staging) | Dry run first: `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars` prints its plan and writes nothing. Refusal check: `--env-file secrets/merqify-production.vars --apply` exits non-zero naming the production host. Then `--apply`, and record the time T. **Pass:** one `[ALERT] [STAGING] error rate` email arrives at or before T + 20 min. Then run `--cleanup` and confirm the deleted count equals the inserted count the script printed. The marker write needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the env file. Unit: `tests/verify-alerting.test.ts` (KV URL, token on stdin only). Record T, the printed threshold, the arrival time and the email's subject in the run record. |
+| R18 | Unit + E2E (staging) | `npx vitest run tests/verify-alerting.test.ts` passes. It covers: the rewritten URL list, every other binding returned unchanged, secrets sent as `inherit`, refusal when the deployed value isn't the committed one, and the read-back check failing on a missing binding. E2E: run `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --site-down` at time D1; it prints the new deployed value and exits 0. **Pass:** one `[ALERT] [STAGING] site down` email naming `aheed-staging.merqify.com` arrives at or before D1 + 12 min. Run `--site-restore` at D2; it prints the committed value and exits 0. **Pass:** one `[RESOLVED]` email arrives at or before D2 + 12 min. Record D1, D2, both arrival times and both script outputs. |
+| R19 | E2E (staging) | For 60 minutes after each R17 and R18 alert, no second `[ALERT]` for the same condition arrives (owner or inbox confirms). Read `aheed-scheduler-staging`'s log messages over that window and record either the R12 suppression line or the absence of further breaches. `query-worker-logs.ts --contains` matches the request URL, not the message, so it can't find these lines (`#1941`). Until that lands, query the telemetry API and filter on `$metadata.message`, as the run record does. |
 | R20 | Docs         | `grep -n "ALERT_EMAIL\|ALERT_PROBE_URLS" docs/developer-portal/env-setup.md`, `grep -n "Last run" docs/developer-portal/nfr-baseline.md` and the new notification-matrix rows exist. `grep -n "only binding" workers/scheduler/wrangler.toml` prints nothing. `npm run kms:assemble:internal`, then `npx next build --webpack` in `kms/site-internal`, succeeds. |
 | R21 | Static       | `git diff origin/staging --name-only \| grep '^prisma/'` prints nothing. |
 | R22 | Static       | `git diff origin/staging --name-only` lists `CHANGELOG.md`. |
@@ -68,16 +68,21 @@ Ship. They are the post-deploy half of R1, R7 and R17-R19. Emails go to
 - **Prerequisites:** `secrets/merqify-staging.vars` with `CLOUDFLARE_OBSERVABILITY_TOKEN`.
 - **Automated tests:** `tests/scheduler-alerts.test.ts`
 
-1. Run `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --service aheed-scheduler-staging --since 30m --contains "scheduler tick"`.
+`query-worker-logs.ts --contains` matches the request URL, not the message, so it finds nothing
+here (`#1941`). Until that lands, read the messages with a telemetry query filtered on
+`$metadata.message`.
+
+1. Read `aheed-scheduler-staging`'s messages over the last 30 minutes for `scheduler tick`.
    *Expected:* at least one line ending ` alerts=ran` or ` alerts=skipped`. **Fail** if lines still
    end at `skipped=…` with no `alerts=` (the old scheduler is still deployed).
-2. Run the same command with `--contains "alert email failed"`, then with `--contains "site check failed"`.
+2. Read the same messages for `alert email failed`, then for `site check failed`.
    *Expected:* no events for either.
 
 ### SC-3: an error-rate breach emails within 20 minutes (R17, R19)
 
 - **Covers:** #437 (R17, R19)
-- **Prerequisites:** as SC-2, plus a local `wrangler login` to the MerQify account.
+- **Prerequisites:** as SC-2, plus `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in
+  `secrets/merqify-staging.vars` (the token needs Workers KV Storage: Edit).
 - **Automated tests:** `tests/scheduler-alerts.test.ts`, `tests/check-alerts-route.test.ts`
 
 1. Run `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars`.
@@ -94,17 +99,16 @@ Ship. They are the post-deploy half of R1, R7 and R17-R19. Emails go to
 ### SC-4: a site-down emails within 12 minutes, and resolves (R18, R19)
 
 - **Covers:** #437 (R18, R19)
-- **Prerequisites:** a terminal with `wrangler` deploy rights to staging. On the dev machine,
-  Node's `fetch` to `api.cloudflare.com` is reset (`ECONNRESET`; `local-dev-playbook.md`), so
-  `wrangler deploy` may fail with `fetch failed`. If it does, the owner runs both deploys from a
-  machine where wrangler works, and that is recorded in the run record.
-- **Automated tests:** `tests/scheduler-alerts.test.ts`
+- **Prerequisites:** as SC-3; the token also needs Workers Scripts: Edit. No wrangler: from the
+  dev machine wrangler's fetch to `api.cloudflare.com` fails, and the script uses curl instead.
+- **Automated tests:** `tests/scheduler-alerts.test.ts`, `tests/verify-alerting.test.ts`
 
-1. At time D1, run `npx wrangler deploy --config workers/scheduler/wrangler.toml --env staging --var "ALERT_PROBE_URLS:https://aheed-staging.merqify.com/api/health/live-verify-437,https://srimart-staging.merqify.com/api/health/live"`.
-   *Expected:* one `[ALERT] [STAGING] site down: aheed-staging.merqify.com` email at or before
-   D1 + 12 min, whose body names `/api/health/live-verify-437` and `status 404`.
-2. At time D2, run `npx wrangler deploy --config workers/scheduler/wrangler.toml --env staging`
-   (the committed config).
+1. At time D1, run `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --site-down`.
+   *Expected:* it prints `ALERT_PROBE_URLS now: https://aheed-staging.merqify.com/api/health/live-verify-437,…`
+   and exits 0. Then one `[ALERT] [STAGING] site down: aheed-staging.merqify.com` email arrives at
+   or before D1 + 12 min, and its body names `/api/health/live-verify-437` and `status 404`.
+2. At time D2, run the same command with `--site-restore` in place of `--site-down`. It sets the
+   committed value back.
    *Expected:* one `[RESOLVED] [STAGING] site down: aheed-staging.merqify.com` email at or before
    D2 + 12 min.
 
