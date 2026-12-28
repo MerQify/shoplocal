@@ -110,4 +110,36 @@ Ship. They are the post-deploy half of R1, R7 and R17-R19. Emails go to
 
 ## Run record
 
-_Filled in by `/validate`._
+### Run 1 — 28 Dec 2026, on `72ca8f2c` (plus this record)
+
+**Not independent.** It ran in the same context that wrote the spec and the build, on Opus 5.5, with
+no Clear: the owner's in-session rule. Every row below was re-run, not taken from the build notes.
+
+**Verdict: PASS for every row this environment can check. R1 (E2E half), R7 (curl half) and R17-R19
+are UNVERIFIED until after `deploy-staging`; they run at Ship as SC-1 to SC-4.**
+
+| Req | Result | Evidence |
+|---|---|---|
+| R1 | Pass (unit); E2E unverified | `tests/health-live.test.ts` 3/3, including the transitive import walk. The live `curl` needs a staging deploy (SC-1). |
+| R2 | Pass | `tests/scheduler-alerts.test.ts`: every URL checked each tick; timeout, network error, 404 and `status` not ok each fail; the warm-up ping is unchanged (`/api/jobs/warm-db` first, then the 2 checks). |
+| R3 | Pass | Two failures breach and one does not; a pass resets (`delete`); a healthy tick makes 0 `put` and 0 `delete`; the key is `alert-probe-failures:<hostname>`; a repeated hostname throws. |
+| R4 | Pass | `tests/scheduler-alert-config.test.ts`: the four lists match exactly. `wrangler deploy --dry-run` showed them for `staging` and `afc-production` at Build. |
+| R5 | Pass, with build-notes deviation 1 | An idle tick makes no `/api/health` or route request and no KV `put`, and logs `alerts=skipped`. A selected job, or a warm-up ping, opens the gate (`alerts=ran`). Never on `0 3 * * *`, and never with `ALERT_ENVIRONMENT` unset. The extra opener (an open `db-down` or `error-rate` alert) is needed for R11's resolved email and has its own test. |
+| R6 | Pass | Fake timers: fail then pass means no alert, 2 calls; two failures (200 with `db.ok: false`) send one `database down` email. |
+| R7 | Pass (unit); curl unverified | `tests/check-alerts-route.test.ts`: 503, 401, 405, a valid `since` passed through, no body or bad JSON clamped to 24 h; `clampSince` handles missing, garbage, future and older than 24 h. The live 401 needs the deploy (SC-1). |
+| R8 | Pass, with a substitute for the preview step | Unit: the threshold formula (0 gives 10, 6720 gives 20, 3700 gives 12) and every count's filter. Purity and client-injection tests pass. **Substitute for "route under `npm run preview` against dev":** the dev password in `.env` and `.dev.vars` is stale (`password authentication failed`), so the six queries ran through the runtime adapter (`PrismaNeonHttp`) against **staging**, read-only: `{"errorsInWindow":0,"errorsInBaseline":0,"paymentRefused":0,"paymentStuck":0,"webhookMissed":0,"checkoutErrors":0}`, threshold 10, not breached. Every filter, including the `CONFIRMED` enum and the `OR startsWith` paths, is valid against the real schema. |
+| R9 | Pass | A 200 stores `checkedAt`, and the stored `since` is sent with `x-job-token`; a 500 and a thrown fetch keep `since` and log `since kept`. |
+| R10 | Pass | The grep printed nothing, and the module has no `import`. |
+| R11 | Pass | All five branches have tests (first breach, reminder at 60 min, nothing at 59 min, resolved after 42 minutes, clear with no state). |
+| R12 | Pass | All three branches have tests, including the exact suppression line and no resolved email. |
+| R13 | Pass | Subject prefixes with and without `[STAGING]`; links per condition and none for site and database down; the planted `SECRET-MSG`, `AHE-20261228-XXXXXX` and `shopper@example.com` are absent from all 5 emails. |
+| R14 | Pass | A rejected `send` is logged and the state applied; no binding logs a line starting `alert email skipped: no ALERT_EMAIL binding` (with the subject appended); a throwing KV `get` counts as no stored alert; a throwing `put` is logged, `scheduled` resolves, and the selected job still ran. |
+| R15 | Pass, with build-notes deviation 2 | The config test passes: binding, `destination_address`, `ALERT_EMAIL_TO` equal to it, `ALERT_EMAIL_FROM`, `ALERT_ENVIRONMENT`, one address across all four. |
+| R16 | Pass | The new config test and the existing `#1491` cron test both pass. |
+| R17 | **Unverified (Ship).** Dry run and refusal verified | Dry run against `merqify-staging.vars`: host `ep-damp-snow-zamr1xa5`, threshold 10, `dry run: nothing written`. `merqify-production.vars --apply`: `… is a PRODUCTION database host; refused`. **Finding: `--apply` cannot run from this machine.** `wrangler kv key get --remote` fails with "auth token has expired and could not be refreshed because the Cloudflare auth server could not be reached". The script then stops before inserting rows, which is correct behaviour, but the rehearsal needs a machine where wrangler works. |
+| R18 | **Unverified (Ship)** | Needs a scheduler deploy; same wrangler limitation (SC-4 prerequisites). |
+| R19 | **Unverified (Ship)** | Depends on R17 and R18. |
+| R20 | Pass | Docs rows present. `only binding` is gone from `wrangler.toml`. The `kms/site-internal` `next build --webpack` passed at Build (`BUILD_ID` written); after it, `model-handoff.md` is the only assembled docs file that changed, and it has no bare `<…>` placeholders. |
+| R21 | Pass | No `prisma/` paths in the diff. |
+| R22 | Pass | `CHANGELOG.md` is in the diff. |
+| R23 | Pass locally except one flake already on `staging`; CI is ground truth | lint 0, format 0, typecheck 0, `kms:check-generated` current, `kms:validate` 0 failing, `npm run build` 0 (`201 client file(s) parse on Safari / iOS 15.4`). `npx vitest run --maxWorkers=4` run alone: 8300 passed, 1 failed: `tests/halal-claims.test.tsx` "is absent for a vendor without Halal and HMC switched on", timed out in 5000 ms. It fails the same way (2 of 3 runs) on a `staging` tree without this slice (`shoplocal-wt-246`), so it is a flake already there on this machine, not this slice's. |
