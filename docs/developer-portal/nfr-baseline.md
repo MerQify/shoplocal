@@ -462,8 +462,9 @@ machine, wrangler's bundled fetch to `api.cloudflare.com` fails while curl gets 
 - step 4: `[ALERT]` sent at T + 4 min 23 s and `[RESOLVED]` after the cleanup;
 - step 5: `[ALERT]` at D1 + 4 min 36 s and `[RESOLVED]` at D2 + 3 min 15 s.
 
-"Sent" is the Worker's log line. Inbox arrival awaits the owner's confirmation. Detail: the slice's
-`validation.md` Run 2. Production has not been run yet.
+The owner confirmed all four emails arrived in the `info-merqifyhub@googlegroups.com` inbox, with
+bodies carrying counts, host, times and the staff link only. Detail: the slice's `validation.md`
+Run 2. Production has not been run yet.
 
 ## Issues opened or updated by this baseline
 

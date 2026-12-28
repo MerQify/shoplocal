@@ -1693,10 +1693,9 @@ All facts in this section require live verification:
     `specs/2026-12-28-critical-alerting/` (validation Run 2 has the live evidence; it was not
     independent).
     - **Rehearsed on staging, 28 Dec:** the error-rate and site-down alerts and both resolved
-      emails were sent within 5 minutes (`scripts/verify-alerting.ts --apply` / `--site-down`).
-      **Still owed:** the owner's confirmation that the four emails reached the inbox (asked on
-      `#437`), and the production run of the sanity guide after promotion
-      (`nfr-baseline.md` "Sanity check: alerting after a deploy").
+      emails were sent within 5 minutes (`scripts/verify-alerting.ts --apply` / `--site-down`), and
+      the owner confirmed all four in the inbox. **Still owed:** the production run of the sanity
+      guide after promotion (`nfr-baseline.md` "Sanity check: alerting after a deploy").
     - **Wrangler can't reach the Cloudflare API from the dev machine** (its bundled fetch fails;
       curl works). The rehearsal script uses curl and the staging deploy token: KV writes, and a
       Workers settings PATCH with secrets as `inherit`.
