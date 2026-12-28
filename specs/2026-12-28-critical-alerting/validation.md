@@ -167,7 +167,7 @@ ran in the same session as the build, so it is **not independent**.
 
 Seen in the logs, not caused by this slice: at 13:44:00Z one `Handler does not export a fetch() function` 500 on `aheed-scheduler-staging.merqifyhub.workers.dev`. That was a stray GET two seconds after the deploy, and the scheduler has no fetch handler by design.
 
-**Owner inbox check, 28 Dec 2026.** All four emails reached `info-merqifyhub@googlegroups.com` (the "MerqifyHub Enquiries" group), from `MerQify alerts <no-reply@merqify.com>`:
+**Owner inbox check, 28 Dec 2026.** All four emails reached `info-merqifyhub@googlegroups.com` (the owner's Google Groups enquiries list), from `MerQify alerts <no-reply@merqify.com>`:
 - `[ALERT] [STAGING] error rate` at 2:16 PM. Body: "10 errors in the last 15 minutes (threshold 10; 7-day baseline 0.01 per 15 minutes)", the host, the time and `/staff/errors`.
 - `[RESOLVED]` error rate at 2:31 PM: "Cleared after 15 minutes."
 - `[ALERT] [STAGING] site down` at 2:16 PM. Body: "…/api/health/live-verify-437 failed 2 checks in a row, 4 minutes apart (last: status 404)".

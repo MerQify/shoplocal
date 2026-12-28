@@ -104,17 +104,28 @@ export type SignUp = (account: DemoAccount, password: string) => Promise<void>;
  * id, password (Better Auth's credential Account row is keyed by user id), memberships and
  * orders stay attached. If both addresses exist the run refuses before any write: merging two
  * users is not something a demo tool should guess at.
+ *
+ * #440 — `roster` and `legacyOf` let `scripts/e2e-accounts.ts` create the staging suite's own
+ * accounts through this same email-free path. Their defaults are the demo roster and its legacy
+ * rename, so a demo call is unchanged. A roster with no legacy form passes `null` and nothing is
+ * renamed.
  */
 export async function addDemoAccounts(
   prisma: DemoPrisma,
   signUp: SignUp,
   password: string,
+  roster: DemoAccount[] = DEMO_ACCOUNTS,
+  legacyOf: ((email: string) => string) | null = legacyDemoEmail,
 ): Promise<void> {
   const state = new Map<string, "present" | "legacy" | "absent">();
   const conflicts: string[] = [];
-  for (const account of DEMO_ACCOUNTS) {
-    const legacy = legacyDemoEmail(account.email);
+  for (const account of roster) {
     const current = await prisma.user.findUnique({ where: { email: account.email } });
+    if (!legacyOf) {
+      state.set(account.email, current ? "present" : "absent");
+      continue;
+    }
+    const legacy = legacyOf(account.email);
     const old = await prisma.user.findUnique({ where: { email: legacy } });
     if (current && old) conflicts.push(`${account.email} and ${legacy}`);
     state.set(account.email, current ? "present" : old ? "legacy" : "absent");
@@ -144,10 +155,10 @@ export async function addDemoAccounts(
     return vendor;
   }
 
-  for (const account of DEMO_ACCOUNTS) {
+  for (const account of roster) {
     const found = state.get(account.email);
-    if (found === "legacy") {
-      const legacy = legacyDemoEmail(account.email);
+    if (found === "legacy" && legacyOf) {
+      const legacy = legacyOf(account.email);
       await prisma.user.update({ where: { email: legacy }, data: { email: account.email } });
       console.log(`~ ${legacy} -> ${account.email} [renamed]`);
     } else if (found === "absent") {

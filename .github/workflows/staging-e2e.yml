@@ -1,0 +1,111 @@
+name: staging-e2e
+# #440 — the staging regression suite: five critical journeys in Chromium against the three staging
+# hosts (`e2e/hosts.ts`). One definition, two callers, so they can't drift into running different
+# suites (the same reason `quality.yml` exists):
+# - `deploy-staging.yml` job `e2e`, after both deploys. That gives the "green deploys in a row" record.
+# - `gates.yml` job `staging-e2e`, on every PR into `main`. Its check `staging-e2e / suite` is
+#   required by the `protect-main` ruleset, so a red suite blocks the promotion.
+# `workflow_dispatch` re-runs it by hand. It does nothing until this file reaches `main`.
+on:
+  workflow_call:
+    inputs:
+      expected_commit:
+        description: The commit every staging host must report in /api/health before the suite runs.
+        type: string
+        required: false
+        default: ""
+  workflow_dispatch:
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    environment: staging # E2E_ACCOUNT_PASSWORD, DIRECT_URL, AFC_DIRECT_URL; var E2E_DB_HOSTS
+    # Two runs (a deploy and a promotion PR) must never share the e2e orders, or one run's cleanup
+    # deletes the other's mid-journey. Not cancelled: a half-run suite leaves orders behind.
+    concurrency:
+      group: staging-e2e
+      cancel-in-progress: false
+    timeout-minutes: 45
+    env:
+      E2E_ACCOUNT_PASSWORD: ${{ secrets.E2E_ACCOUNT_PASSWORD }}
+      E2E_DB_HOSTS: ${{ vars.E2E_DB_HOSTS }}
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+      AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+    steps:
+      # A missing secret or variable fails the job here. It never passes by skipping.
+      - name: Require the suite's secret and variable
+        run: |
+          missing=""
+          [ -n "$E2E_ACCOUNT_PASSWORD" ] || missing="$missing secret E2E_ACCOUNT_PASSWORD;"
+          [ -n "$E2E_DB_HOSTS" ] || missing="$missing variable E2E_DB_HOSTS;"
+          if [ -n "$missing" ]; then
+            echo "::error::The staging environment is missing:$missing see operator-runbook.md, Staging regression suite (#440)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+
+      # Both clients: the setup step reads the main database, and `db:generate` also builds the
+      # reference client. No database is contacted here; the variables only let the schemas parse.
+      - name: Generate Prisma clients
+        env:
+          UK_LOCATION_REF_DATABASE_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
+          UK_LOCATION_REF_DIRECT_URL: ${{ secrets.UK_LOCATION_REF_DIRECT_URL }}
+        run: npm run db:generate
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # A promotion PR is often opened while deploy-staging is still running. Without this wait the
+      # suite would test the previous deploy and report it against the new commit.
+      - name: Wait for every staging host to run the expected commit
+        if: inputs.expected_commit != ''
+        env:
+          EXPECTED: ${{ inputs.expected_commit }}
+        run: |
+          hosts="aheed-staging.merqify.com srimart-staging.merqify.com staging.aheedfoodcentre.co.uk"
+          for attempt in $(seq 1 40); do
+            lagging=""
+            for h in $hosts; do
+              commit=$(curl -sS --max-time 20 "https://$h/api/health" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{process.stdout.write(JSON.parse(s).commit||"")}catch{process.stdout.write("")}})')
+              case "$EXPECTED" in
+                "$commit"*) [ -n "$commit" ] || lagging="$lagging $h=(none)" ;;
+                *) lagging="$lagging $h=${commit:-(none)}" ;;
+              esac
+            done
+            if [ -z "$lagging" ]; then echo "All staging hosts report $EXPECTED"; exit 0; fi
+            echo "Attempt $attempt/40, still waiting on:$lagging"
+            sleep 30
+          done
+          echo "::error::After 20 minutes these hosts still don't report $EXPECTED:$lagging"
+          exit 1
+
+      - name: E2E accounts (both staging databases)
+        run: |
+          npx tsx scripts/e2e-accounts.ts add --db-env DIRECT_URL
+          npx tsx scripts/e2e-accounts.ts add --db-env AFC_DIRECT_URL
+
+      - name: Clean up earlier e2e orders
+        run: |
+          npx tsx scripts/e2e-cleanup.ts --db-env DIRECT_URL
+          npx tsx scripts/e2e-cleanup.ts --db-env AFC_DIRECT_URL
+
+      - name: Run the suite
+        run: npm run e2e
+
+      - name: Clean up this run's e2e orders
+        if: always()
+        run: |
+          npx tsx scripts/e2e-cleanup.ts --db-env DIRECT_URL
+          npx tsx scripts/e2e-cleanup.ts --db-env AFC_DIRECT_URL
+
+      - name: Upload the Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14

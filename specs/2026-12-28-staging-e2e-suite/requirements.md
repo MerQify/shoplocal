@@ -86,7 +86,9 @@ R7. `scripts/e2e-cleanup.ts` deletes every e2e-marked order in the target databa
     else.
     - In the same transaction it does two things:
       - for each deleted order line whose product is `TRACKED`, it adds the line's quantity back
-        to that product's stock
+        to that product's stock. It skips orders already `CANCELLED`, because the app put their
+        stock back when it cancelled them (`lib/repositories/orders.ts`, both cancel paths).
+        This clause was added at Build.
       - it deletes each deleted order's `Address` row when no other `Order` row references it and
         it belongs to no user
     - It prints the number of orders, restored stock lines and addresses it removed.
@@ -127,9 +129,13 @@ R9. A setup file under `e2e/` runs once per host before that host's journeys. It
 
     No journey file signs in through the UI, except R14's one cross-vendor sign-in.
 
-R10. Journey 1 (browse) starts at `/`. It reaches the run product through the storefront search,
-     opens its product page and adds one to the basket. It passes when the basket shows exactly one
+R10. Journey 1 (browse) starts at `/`. It reaches the run product through the header search, opens
+     it from the results, and adds one to the basket. It passes when the basket shows exactly one
      line, carrying the run product's name.
+
+     Changed at Build. On staging, a search result's title opens the Quick View panel, not the
+     product page, so journey 1 adds the product from Quick View. Journeys 2 and 3 add from the
+     product page (`/products/<slug>`), so both entry points stay covered.
 
 R11. Journey 2 (guest checkout) runs in a context with no session. It first adds the run product,
      at the run quantity, from its product page; it doesn't rely on journey 1's basket. Then it

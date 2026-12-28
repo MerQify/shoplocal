@@ -59,3 +59,14 @@ jobs:
           done
           echo "::error::Gate 5 failed — no release file in this promotion passes release:notes --check."
           exit 1
+
+  # #440 — the promotion gate. Only on PRs into `main`. On a PR into `staging` it is skipped, because
+  # the staging hosts don't run a feature branch's code. It first waits for every staging host to
+  # report the PR's head commit, so it tests exactly what is being promoted. Required by the
+  # `protect-main` ruleset as `staging-e2e / suite`.
+  staging-e2e:
+    if: github.base_ref == 'main'
+    uses: ./.github/workflows/staging-e2e.yml
+    with:
+      expected_commit: ${{ github.event.pull_request.head.sha }}
+    secrets: inherit

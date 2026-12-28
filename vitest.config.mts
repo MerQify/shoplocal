@@ -11,7 +11,9 @@ export default defineConfig({
     // builds in, own node_modules included — vitest's own defaults don't exclude it,
     // so a run here picks up and executes that worktree's test files too, against
     // ITS node_modules, crashing on version mismatches (#357).
-    exclude: [...configDefaults.exclude, "**/.claude/**"],
+    // #440 — e2e/ holds Playwright specs (`*.spec.ts`), which vitest's default include also
+    // matches. They run only through `npm run e2e`, against deployed staging.
+    exclude: [...configDefaults.exclude, "**/.claude/**", "e2e/**"],
   },
   resolve: {
     alias: {
