@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.43.0"
-updated: 2026-12-26
+version: "1.44.0"
+updated: 2026-12-28
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -1209,7 +1209,38 @@ environments (`staging`, `production`, `afc-staging`, `afc-production`) that mak
 already live before #1491 (read from the Cloudflare API, 2026-11-10), which is above the Workers Free
 plan's 5 per account, so this account's limit is higher. If a deploy is ever refused for the trigger
 count, the fallback is to move the 15-minute tick to `*/4` and gate the existing jobs by minute;
-see `specs/2026-11-10-db-warmup-ping/plan.md`. The application Worker has none.
+see `specs/2026-11-10-db-warmup-ping/plan.md`. The application Worker has none. `#437`'s alerting
+added no trigger: it runs on the existing `*/4` and `*/15` ticks.
+
+### Critical alerting (`#437`)
+
+Each scheduler Worker emails the owner when a host stops answering, the database fails, errors
+spike, or checkout and payments go wrong. The conditions and their timings are in
+`nfr-baseline.md` → "Alerting (#437)". All the config is **committed** in
+`workers/scheduler/wrangler.toml`; there is no secret to set beyond the existing
+`JOB_INVOCATION_TOKEN`.
+
+| Setting | Kind | Value |
+|---|---|---|
+| `ALERT_EMAIL` | `send_email` binding with `destination_address` | The one alert address. The binding cannot send anywhere else. |
+| `ALERT_EMAIL_TO` | var | The same address, because `send()` takes a `to`. A test fails if the two differ. |
+| `ALERT_EMAIL_FROM` | var | `no-reply@merqify.com`, the sender every app Worker already uses. |
+| `ALERT_ENVIRONMENT` | var | `staging` or `production`. Staging subjects carry `[STAGING]`. Unset (the local base config) turns alerting off. |
+| `ALERT_PROBE_URLS` | var | Comma-separated `https://<host>/api/health/live`, one per hostname. |
+
+**Owner step, once per Cloudflare account that runs a scheduler:** the alert address must be a
+verified **Email Routing destination address** in that account (Email → Email Routing →
+Destination addresses). Both cells' Workers run in the MerQify account.
+`info-merqifyhub@googlegroups.com`, the address in use since `#437`, is already verified there,
+because it is the inbound fallback inbox (`#1399`). Changing the address means verifying the new
+one first, then editing all four environments in one commit.
+
+The alert state lives in each environment's `JOB_SIGNALS` namespace:
+- `alert:<condition>` holds an open alert's first and last-sent times;
+- `alert-probe-failures:<hostname>` holds a host's consecutive failed checks;
+- `alert-check:since` holds the last successful check's time.
+
+Deleting a key is safe: the worst case is one repeated email, or one run that looks 24 hours back.
 
 ## Email: sending and receiving (`#1217`)
 

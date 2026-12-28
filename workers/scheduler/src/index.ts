@@ -29,6 +29,12 @@
  * calls a job only when its marker says there is work. Reading KV costs no
  * database wake. The daily `0 3 * * *` run calls everything regardless, and the
  * decision fails open on any doubt — see `select-jobs.ts`.
+ *
+ * WHY IT ALSO SENDS ALERTS (#437). The app Worker cannot email about itself while it is down, so
+ * the alert emails go from here: a database-free check of every host on the 4-minute tick, and a
+ * database-backed check on the 15-minute tick only when the database is woken anyway. Still no
+ * database access and no domain logic here: the app's `/api/jobs/check-alerts` returns counts, and
+ * `alerts.ts` turns observations into emails as pure functions.
  */
 
 import {
@@ -39,13 +45,46 @@ import {
   NOTIFICATION_OUTBOX_PENDING_KEY,
   PAYMENT_SWEEP_DUE_AT_KEY,
 } from "../../../lib/job-signal-keys";
+import { decideWarmup } from "../../../lib/db-warmup/payload";
 import {
   ALL_JOB_PATHS,
+  DAILY_CRON,
   WARMUP_CRON,
   selectJobs,
   selectWarmupJobs,
   type SignalRead,
 } from "./select-jobs";
+import {
+  ALERT_CHECK_SINCE_KEY,
+  alertKey,
+  dbDownObservation,
+  decideAlerts,
+  findingsObservations,
+  nextProbeFailures,
+  parseFailures,
+  parseFindings,
+  parseProbeUrls,
+  parseStoredAlert,
+  probeFailuresKey,
+  siteDownObservation,
+  type AlertContext,
+  type AlertDecision,
+  type AlertFindings,
+  type Observation,
+  type ProbeResult,
+  type StoredAlert,
+} from "./alerts";
+
+/** The `send_email` binding's shape, as `lib/email/types.ts` declares it for the app Worker. */
+interface SendEmailBinding {
+  send(message: {
+    from: { name: string; email: string };
+    to: string;
+    subject: string;
+    html: string;
+    text?: string;
+  }): Promise<unknown>;
+}
 
 interface Env {
   /** Origin of the application Worker, e.g. `https://staging.aheedfoodcentre.nocaped.com`. */
@@ -58,6 +97,239 @@ interface Env {
    * fails open to calling the job, which is exactly the pre-#1324 behaviour.
    */
   JOB_SIGNALS?: KVNamespace;
+  /**
+   * #437 — alerting. All optional: an environment without them (the local base config) checks and
+   * decides as usual and logs instead of emailing. `ALERT_EMAIL` is a `send_email` binding locked by
+   * `destination_address` to the one owner address; `ALERT_EMAIL_TO` names the same address, because
+   * `send()` takes a `to`.
+   */
+  ALERT_PROBE_URLS?: string;
+  ALERT_EMAIL?: SendEmailBinding;
+  ALERT_EMAIL_FROM?: string;
+  ALERT_EMAIL_TO?: string;
+  ALERT_ENVIRONMENT?: string;
+}
+
+/** One 4-minute check, and one `/api/health` request, may take this long before it counts as failed. */
+export const PROBE_TIMEOUT_MS = 10_000;
+
+/** The wait before the database health check's one retry (R6). */
+export const DB_RETRY_DELAY_MS = 30_000;
+
+const ALERT_SENDER_NAME = "MerQify alerts";
+const DEFAULT_ALERT_FROM = "no-reply@merqify.com";
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** A raw KV read for alert state: null when absent, unbound or unreadable (R14). */
+async function readRaw(env: Env, key: string): Promise<string | null> {
+  if (!env.JOB_SIGNALS) return null;
+  try {
+    return await env.JOB_SIGNALS.get(key);
+  } catch (error) {
+    console.error(`alert state read of ${key} failed: ${errorText(error)}`);
+    return null;
+  }
+}
+
+async function putKey(env: Env, key: string, value: string): Promise<void> {
+  if (!env.JOB_SIGNALS) return;
+  try {
+    await env.JOB_SIGNALS.put(key, value);
+  } catch (error) {
+    console.error(`alert state write of ${key} failed: ${errorText(error)}`);
+  }
+}
+
+async function deleteKey(env: Env, key: string): Promise<void> {
+  if (!env.JOB_SIGNALS) return;
+  try {
+    await env.JOB_SIGNALS.delete(key);
+  } catch (error) {
+    console.error(`alert state delete of ${key} failed: ${errorText(error)}`);
+  }
+}
+
+function failureReason(error: unknown): string {
+  return error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+    ? "timeout"
+    : "network error";
+}
+
+/** R2: 200 with `status: "ok"`, within the timeout. Never rethrows. */
+async function probeLive(url: URL): Promise<ProbeResult> {
+  try {
+    const response = await fetch(url.href, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+    if (response.status !== 200) return { ok: false, reason: `status ${response.status}` };
+    const body = (await response.json().catch(() => null)) as { status?: unknown } | null;
+    return body?.status === "ok" ? { ok: true } : { ok: false, reason: "status not ok" };
+  } catch (error) {
+    return { ok: false, reason: failureReason(error) };
+  }
+}
+
+/** R6: `/api/health` answering 200 with `db.ok === true`. Never rethrows. */
+async function checkDatabaseHealth(env: Env): Promise<ProbeResult> {
+  try {
+    const response = await fetch(`${env.APP_BASE_URL}/api/health`, {
+      signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+    });
+    const body = (await response.json().catch(() => null)) as { db?: { ok?: unknown } } | null;
+    if (response.status === 200 && body?.db?.ok === true) return { ok: true };
+    return { ok: false, reason: `status ${response.status}, db.ok ${String(body?.db?.ok)}` };
+  } catch (error) {
+    return { ok: false, reason: failureReason(error) };
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function alertContext(env: Env): AlertContext {
+  return {
+    environment: env.ALERT_ENVIRONMENT === "staging" ? "staging" : "production",
+    appBaseUrl: env.APP_BASE_URL,
+  };
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+async function storedAlerts(
+  env: Env,
+  observations: readonly Observation[],
+): Promise<Record<string, StoredAlert | null>> {
+  const stored: Record<string, StoredAlert | null> = {};
+  for (const obs of observations) {
+    stored[obs.id] = parseStoredAlert(await readRaw(env, alertKey(obs.id)));
+  }
+  return stored;
+}
+
+/** Carries out a decision (R14): every step caught, so nothing here can stop the run. */
+async function applyDecision(env: Env, decision: AlertDecision): Promise<void> {
+  for (const email of decision.emails) {
+    if (!env.ALERT_EMAIL || !env.ALERT_EMAIL_TO) {
+      console.log(`alert email skipped: no ALERT_EMAIL binding (${email.subject})`);
+      continue;
+    }
+    try {
+      await env.ALERT_EMAIL.send({
+        from: { name: ALERT_SENDER_NAME, email: env.ALERT_EMAIL_FROM ?? DEFAULT_ALERT_FROM },
+        to: env.ALERT_EMAIL_TO,
+        subject: email.subject,
+        text: email.text,
+        html: `<pre>${escapeHtml(email.text)}</pre>`,
+      });
+      console.log(`alert email sent: ${email.subject}`);
+    } catch (error) {
+      console.error(`alert email failed: ${email.subject}: ${errorText(error)}`);
+    }
+  }
+  for (const { key, value } of decision.puts) await putKey(env, key, value);
+  for (const key of decision.deletes) await deleteKey(env, key);
+  for (const line of decision.logs) console.log(line);
+}
+
+/** R2, R3: the 4-minute site check on every host in `ALERT_PROBE_URLS`. */
+async function runSiteChecks(env: Env): Promise<void> {
+  let urls: URL[];
+  try {
+    urls = parseProbeUrls(env.ALERT_PROBE_URLS);
+  } catch (error) {
+    console.error(`site check skipped: ${errorText(error)}`);
+    return;
+  }
+  if (urls.length === 0) return;
+
+  const observations: Observation[] = [];
+  for (const url of urls) {
+    const result = await probeLive(url);
+    const key = probeFailuresKey(url.hostname);
+    const next = nextProbeFailures(parseFailures(await readRaw(env, key)), result);
+    if (next.write === "put") await putKey(env, key, String(next.failures));
+    if (next.write === "delete") await deleteKey(env, key);
+    observations.push(siteDownObservation(url, next.breached, result, next.failures));
+  }
+  const decision = decideAlerts({
+    now: new Date(),
+    ctx: alertContext(env),
+    observations,
+    stored: await storedAlerts(env, observations),
+  });
+  await applyDecision(env, decision);
+}
+
+/** R7-R9: the app's findings since the last successful check, or null (and a log line). */
+async function fetchFindings(env: Env, since: string | null): Promise<AlertFindings | null> {
+  const path = "/api/jobs/check-alerts";
+  try {
+    const response = await fetch(`${env.APP_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { [JOB_TOKEN_HEADER]: env.JOB_INVOCATION_TOKEN, "content-type": "application/json" },
+      body: JSON.stringify(since === null ? {} : { since }),
+    });
+    if (!response.ok) {
+      console.error(`alert check ${path} returned ${response.status}; since kept`);
+      return null;
+    }
+    const findings = parseFindings(await response.json().catch(() => null));
+    if (!findings) console.error(`alert check ${path} returned an unexpected body; since kept`);
+    return findings;
+  } catch (error) {
+    console.error(`alert check ${path} could not be reached: ${errorText(error)}; since kept`);
+    return null;
+  }
+}
+
+/** R6-R9, R11, R12: the database-backed check, run only when the gate (R5) is open. */
+async function runAlertChecks(env: Env): Promise<void> {
+  const cell = new URL(env.APP_BASE_URL).hostname;
+
+  let health = await checkDatabaseHealth(env);
+  if (!health.ok) {
+    await sleep(DB_RETRY_DELAY_MS);
+    health = await checkDatabaseHealth(env);
+  }
+  const observations: Observation[] = [
+    dbDownObservation(cell, !health.ok, health.ok ? null : health.reason),
+  ];
+
+  const findings = await fetchFindings(env, await readRaw(env, ALERT_CHECK_SINCE_KEY));
+  if (findings) observations.push(...findingsObservations(cell, findings));
+
+  const decision = decideAlerts({
+    now: new Date(),
+    ctx: alertContext(env),
+    observations,
+    stored: await storedAlerts(env, observations),
+  });
+  await applyDecision(env, decision);
+  if (findings) await putKey(env, ALERT_CHECK_SINCE_KEY, findings.checkedAt);
+}
+
+/**
+ * R5: whether this 15-minute tick runs the database-backed check. Only when the database is woken
+ * anyway (a job was selected, or the warm-up schedule says it is awake), or while a database-down or
+ * error-rate alert is open, so its resolved email can be sent. Never on the daily run, which fires at
+ * the same minute as a tick: two concurrent runs would race on the alert state.
+ */
+async function alertCheckIsDue(env: Env, cron: string, jobs: readonly string[]): Promise<boolean> {
+  // An environment with no alerting configured (the local base config) never runs it.
+  if (!env.ALERT_ENVIRONMENT) return false;
+  if (cron === DAILY_CRON) return false;
+  if (jobs.length > 0) return true;
+  const schedule = await readSignal(env, DB_WARMUP_SCHEDULE_KEY);
+  const lastActivity = await readSignal(env, DB_WARMUP_LAST_ACTIVITY_KEY);
+  if (decideWarmup({ now: new Date(), schedule, lastActivity }).ping) return true;
+  for (const id of ["db-down", "error-rate"]) {
+    if (parseStoredAlert(await readRaw(env, alertKey(id))) !== null) return true;
+  }
+  return false;
 }
 
 async function readSignal(env: Env, key: string): Promise<SignalRead> {
@@ -115,6 +387,13 @@ const scheduler = {
       const { jobs, reason } = selectWarmupJobs({ now: new Date(), schedule, lastActivity });
       console.log(`warmup tick ran=${listOrNone(jobs)} reason=${reason}`);
       for (const path of jobs) await invoke(env, path);
+      // #437 R2 — the site check runs on every 4-minute tick, whatever the warm-up decided: it never
+      // touches a database. Caught as a whole so nothing in it can fail the tick.
+      try {
+        await runSiteChecks(env);
+      } catch (error) {
+        console.error(`site check failed: ${errorText(error)}`);
+      }
       return;
     }
 
@@ -134,17 +413,27 @@ const scheduler = {
       notificationOutboxPending,
     });
     const skipped = ALL_JOB_PATHS.filter((path) => !jobs.includes(path));
+    const alerts = await alertCheckIsDue(env, controller.cron, jobs);
 
     // One line per invocation, ran or not: with gating, a quiet tick is now the
     // normal case, and this line is what tells a quiet tick from a dead one.
     console.log(
-      `scheduler tick cron=${controller.cron} ran=${listOrNone(jobs)} skipped=${listOrNone(skipped)}`,
+      `scheduler tick cron=${controller.cron} ran=${listOrNone(jobs)} skipped=${listOrNone(skipped)} alerts=${alerts ? "ran" : "skipped"}`,
     );
 
     // Sequential, not Promise.all: the job list is short, and a tick that runs
     // them in order keeps the log readable and the load on the app Worker flat.
     for (const path of jobs) {
       await invoke(env, path);
+    }
+
+    // #437 — after the jobs, so a sweep's outcomes on this tick are counted on this tick.
+    if (alerts) {
+      try {
+        await runAlertChecks(env);
+      } catch (error) {
+        console.error(`alert check failed: ${errorText(error)}`);
+      }
     }
   },
 };

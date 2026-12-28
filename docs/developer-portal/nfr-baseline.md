@@ -5,7 +5,11 @@ audience: [dev]
 type: doc
 status: approved
 version: "1.6.0"
+<<<<<<< HEAD
 updated: 2026-12-27
+=======
+updated: 2026-12-28
+>>>>>>> d0dc4b6d (feat(#437): critical production alerting by email from each scheduler)
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
 tags: [nfr, performance, observability, lcp, indexes, p7, p9]
@@ -401,6 +405,59 @@ the Cloudflare dashboard fallback required an interactive login unavailable to t
 the deploy. **Filed as #246** rather than left as an implicit Ship-stage promise — confirming
 persisted logs are arriving, and re-running #236's pattern C with server-side records, are both
 still open and need an environment that can reach Cloudflare's tail API or a human dashboard login.
+
+## Alerting (#437)
+
+**Current state (2026-12-28, Phase 0 slice 2 of #1931): each scheduler Worker emails the platform
+alert address.** The address and its config are described in `env-setup.md` → "Critical alerting
+(#437)". The emails go from the scheduler, not the app, because the app Worker cannot email about
+itself while it is down. Spec: `specs/2026-12-28-critical-alerting/`.
+
+| Condition | Kind | Checked | Breach | Worst case to email |
+|---|---|---|---|---|
+| **Site down** (per host) | ongoing | every 4 min, `GET /api/health/live` (no database), 10 s timeout | 2 failed checks in a row: network error, timeout, non-200, or `status` not `ok` | about 8 min plus cron delay |
+| **Database down** | ongoing | 15-min tick when the gate is open, `GET /api/health` | not 200 with `db.ok: true`, twice, 30 s apart | under 15 min (while the gate is open) |
+| **Error rate** | ongoing | 15-min tick when the gate is open, `/api/jobs/check-alerts` | `ErrorEvent` rows in 15 min ≥ `max(ceil(2 × 7-day average per 15 min), 10)` | under 20 min |
+| **Payment refused** | event | same | ≥ 1 `PaymentBindingRefusal` since the last check | next open tick |
+| **Payment stuck** | event | same | ≥ 1 `PaymentReconciliation` exhausted since the last check | next open tick |
+| **Stripe webhook missed** | event | same | ≥ 1 reconciliation that confirmed a payment (`CONFIRMED`) since the last check | next open tick |
+| **Checkout errors** | event | same | ≥ 1 `ErrorEvent` under `/checkout` or `/api/webhooks/stripe` since the last check | next open tick |
+
+**Email rules:**
+- An ongoing condition sends `[ALERT]`, a reminder every hour while it lasts, then one `[RESOLVED]`.
+- An event sends `[ALERT]` with its count, at most once an hour per kind; a suppressed run logs
+  `alert suppressed: …`.
+- Emails carry counts, hosts, times and one staff link, never an error message or customer data.
+
+**The 15-minute gate.** The database-backed check runs only when the tick wakes the database anyway:
+- a job was selected (an error marker, a payment due, an outbox);
+- the warm-up schedule says the database is awake;
+- a database-down or error-rate alert is still open, so its resolved email can go.
+
+It never runs on the daily `0 3 * * *` run. An ungated check would keep Neon awake about a third of
+the day (the cost #1324 removed). An error, even during a database outage, writes the KV marker
+that opens the gate, and events are counted from the last successful check, so none are lost
+while the gate is closed. The cost: a database failure overnight with no visitor and no job running
+is reported when the first visitor or job opens the gate. The 4-minute site check still runs at
+every hour.
+
+**Not covered here:** database saturation, and dead-letter queues (both Phase 4). Stripe webhook
+signature failures are covered only through their effect (`webhook missed`).
+
+### Sanity check: alerting after a deploy (#437)
+
+Run after each deploy that touches `workers/scheduler/` or the alert routes. Staging first; on
+production only steps 1-3. The rehearsals (4, 5) are for staging only.
+
+| # | Step | Expected |
+|---|---|---|
+| 1 | `curl -sS -i https://<host>/api/health/live \| head -1` for each host in the environment's `ALERT_PROBE_URLS` | `HTTP/1.1 200`, and the body has `"status":"ok"` and the deployed commit |
+| 2 | `MSYS_NO_PATHCONV=1 curl -sS -i -X POST https://<app host>/api/jobs/check-alerts \| head -1` | `401` (the token is set; `503` means it is not) |
+| 3 | `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-<env>.vars --service <scheduler Worker, e.g. aheed-scheduler-staging> --since 30m --contains "scheduler tick"` | `scheduler tick … alerts=ran` or `alerts=skipped` lines, and no `site check failed` or `alert email failed` |
+| 4 | Staging: `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --apply`, note the time | One `[ALERT] [STAGING] error rate` email within 20 min; then `--cleanup` deletes the same number of rows |
+| 5 | Staging: deploy the scheduler with `--var ALERT_PROBE_URLS:` naming `https://aheed-staging.merqify.com/api/health/live-verify-437` in place of the real aheed-staging URL, then redeploy the committed config | `[ALERT] [STAGING] site down: aheed-staging.merqify.com` within 12 min; `[RESOLVED]` within 12 min of the redeploy |
+
+**Last run:** not yet run (written at Build, 28 Dec 2026). `/validate` and Ship fill this in.
 
 ## Issues opened or updated by this baseline
 

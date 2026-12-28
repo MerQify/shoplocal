@@ -7,10 +7,18 @@
 # no `scheduled` export to attach a trigger to, and the generated file is
 # overwritten by every build. See workers/scheduler/src/index.ts.
 #
-# This Worker has no database URL, no R2 and no vendor knowledge. Its only
-# binding is the JOB_SIGNALS KV namespace (#1324), read to decide whether a tick
-# has anything to do; the rest of its configuration is where to call and what
-# secret to prove itself with.
+# This Worker has no database URL, no R2 and no vendor knowledge. It has two
+# bindings: the JOB_SIGNALS KV namespace (#1324), read to decide whether a tick
+# has anything to do and holding the alert state; and, since #437, the
+# ALERT_EMAIL send_email binding, locked by destination_address to the one owner
+# alert address. The rest of its configuration is where to call, which hosts to
+# check, and what secret to prove itself with.
+#
+# #437 — the alert address is committed here because a send_email restriction
+# cannot be a secret. It must be a verified Email Routing destination in the
+# MerQify Cloudflare account (both cells' Workers run there); ALERT_EMAIL_TO
+# names the same address because send() takes a `to`.
+# tests/scheduler-alert-config.test.ts checks every environment.
 name = "aheed-scheduler"
 main = "src/index.ts"
 compatibility_date = "2025-03-25"
@@ -58,6 +66,15 @@ id = "20aab8dee7f342809679d36f1d96fc6c"
 
 [env.staging.vars]
 APP_BASE_URL = "https://aheed-staging.merqify.com"
+# #437 — alerting. Staging is on so each change is proven here first; subjects carry [STAGING].
+ALERT_PROBE_URLS = "https://aheed-staging.merqify.com/api/health/live,https://srimart-staging.merqify.com/api/health/live"
+ALERT_EMAIL_FROM = "no-reply@merqify.com"
+ALERT_EMAIL_TO = "info-merqifyhub@googlegroups.com"
+ALERT_ENVIRONMENT = "staging"
+
+[[env.staging.send_email]]
+name = "ALERT_EMAIL"
+destination_address = "info-merqifyhub@googlegroups.com"
 
 # ---- Production ----------------------------------------------------------
 [env.production]
@@ -74,6 +91,15 @@ id = "ba3dd6efb50445bc9cf856664fe6c1c5"
 
 [env.production.vars]
 APP_BASE_URL = "https://aheed.merqify.com"
+# #437 — alerting; see the staging block.
+ALERT_PROBE_URLS = "https://aheed.merqify.com/api/health/live,https://srimart.merqify.com/api/health/live"
+ALERT_EMAIL_FROM = "no-reply@merqify.com"
+ALERT_EMAIL_TO = "info-merqifyhub@googlegroups.com"
+ALERT_ENVIRONMENT = "production"
+
+[[env.production.send_email]]
+name = "ALERT_EMAIL"
+destination_address = "info-merqifyhub@googlegroups.com"
 
 # ---- Aheed Food Centre Dedicated Cell (Staging) -------------------------
 # #1331 — Dedicated scheduler for Aheed Food Centre
@@ -91,6 +117,15 @@ id = "9b5c84f21e294e1ca00b78bb1af62328"
 
 [env.afc-staging.vars]
 APP_BASE_URL = "https://staging.aheedfoodcentre.co.uk"
+# #437 — alerting; see the staging block.
+ALERT_PROBE_URLS = "https://staging.aheedfoodcentre.co.uk/api/health/live"
+ALERT_EMAIL_FROM = "no-reply@merqify.com"
+ALERT_EMAIL_TO = "info-merqifyhub@googlegroups.com"
+ALERT_ENVIRONMENT = "staging"
+
+[[env.afc-staging.send_email]]
+name = "ALERT_EMAIL"
+destination_address = "info-merqifyhub@googlegroups.com"
 
 # ---- Aheed Food Centre Dedicated Cell (Production) ----------------------
 # #1331 — Dedicated scheduler for Aheed Food Centre
@@ -107,6 +142,15 @@ id = "21b5000fa6c34de09e644599d3d103f7"
 
 [env.afc-production.vars]
 APP_BASE_URL = "https://www.aheedfoodcentre.co.uk"
+# #437 — alerting; see the staging block.
+ALERT_PROBE_URLS = "https://www.aheedfoodcentre.co.uk/api/health/live"
+ALERT_EMAIL_FROM = "no-reply@merqify.com"
+ALERT_EMAIL_TO = "info-merqifyhub@googlegroups.com"
+ALERT_ENVIRONMENT = "production"
+
+[[env.afc-production.send_email]]
+name = "ALERT_EMAIL"
+destination_address = "info-merqifyhub@googlegroups.com"
 
 # NOTE: JOB_INVOCATION_TOKEN is NOT set here. It is a runtime secret and must be
 # set per environment, on BOTH this Worker and the application Worker, with the
