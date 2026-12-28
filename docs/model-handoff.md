@@ -1665,7 +1665,8 @@ All facts in this section require live verification:
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
   `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
-  PROMOTED (28 Dec); slices 3-4 NOT STARTED.**
+  PROMOTED (28 Dec); slice 3 (`#440`) BUILT, NOT VALIDATED, NOT PUSHED (28 Dec); slice 4 NOT
+  STARTED.**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1711,6 +1712,24 @@ All facts in this section require live verification:
     - **Worktree** `E:\GitRepositories\shoplocal-wt-437` (branch `docs/437-document`):
       `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so `rmdir` it before
       removing either worktree.
+  - **Slice 3 (`#440`) staging regression suite:** worktree `E:\GitRepositories\shoplocal-wt-440`,
+    branch `feature/440-staging-e2e`. It's built on `docs/437-document`, so its PR carries that
+    branch's two commits too. Spec `specs/2026-12-28-staging-e2e-suite/`; read `build-notes.md`
+    first.
+    - **What it is:** Playwright, five journeys on the three staging hosts. It runs after every
+      staging deploy and on PRs into `main`, as `staging-e2e / suite`.
+    - **Live run at Build:** 19 passed. That wasn't independent validation.
+    - **Owner steps:**
+      1. **Before the first CI run:** set the `E2E_ACCOUNT_PASSWORD` secret and the `E2E_DB_HOSTS`
+         variable in the GitHub `staging` environment, from `secrets/e2e-staging.vars` in the main
+         checkout. The commands are in the runbook section.
+      2. **Only once its `e2e` job is green on `staging`:** add `staging-e2e / suite` to
+         `protect-main`.
+    - **The e2e accounts already exist on both staging databases,** under the password in that
+      file.
+    - **No staging vendor has an untracked product,** so runs buy tracked stock, and cleanup puts
+      it back.
+    - **Follow-up:** `#1943`, saved addresses left by the cleanup.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
