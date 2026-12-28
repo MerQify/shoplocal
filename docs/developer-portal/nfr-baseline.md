@@ -457,7 +457,13 @@ Steps 4 and 5 need `CLOUDFLARE_API_TOKEN` (Workers KV Storage: Edit, Workers Scr
 `CLOUDFLARE_ACCOUNT_ID` in `secrets/merqify-staging.vars`. They don't use wrangler: from the dev
 machine, wrangler's bundled fetch to `api.cloudflare.com` fails while curl gets through.
 
-**Last run:** not yet run (written at Build, 28 Dec 2026). `/validate` and Ship fill this in.
+**Last run:** 28 Dec 2026, staging, all five steps, after `deploy-staging` for `39958d02`:
+- steps 1-3 green on all three staging hosts;
+- step 4: `[ALERT]` sent at T + 4 min 23 s and `[RESOLVED]` after the cleanup;
+- step 5: `[ALERT]` at D1 + 4 min 36 s and `[RESOLVED]` at D2 + 3 min 15 s.
+
+"Sent" is the Worker's log line. Inbox arrival awaits the owner's confirmation. Detail: the slice's
+`validation.md` Run 2. Production has not been run yet.
 
 ## Issues opened or updated by this baseline
 

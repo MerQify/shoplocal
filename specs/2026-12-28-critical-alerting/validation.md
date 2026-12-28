@@ -147,3 +147,22 @@ are UNVERIFIED until after `deploy-staging`; they run at Ship as SC-1 to SC-4.**
 | R21 | Pass | No `prisma/` paths in the diff. |
 | R22 | Pass | `CHANGELOG.md` is in the diff. |
 | R23 | Pass locally except one flake already on `staging`; CI is ground truth | lint 0, format 0, typecheck 0, `kms:check-generated` current, `kms:validate` 0 failing, `npm run build` 0 (`201 client file(s) parse on Safari / iOS 15.4`). `npx vitest run --maxWorkers=4` run alone: 8300 passed, 1 failed: `tests/halal-claims.test.tsx` "is absent for a vendor without Halal and HMC switched on", timed out in 5000 ms. It fails the same way (2 of 3 runs) on a `staging` tree without this slice (`shoplocal-wt-246`), so it is a flake already there on this machine, not this slice's. |
+
+### Run 2: Ship, 28 Dec 2026, on staging after `deploy-staging` for `39958d02` (#1939)
+
+This run used the amended R17/R18 (`c5334533`) and the curl-based script (`73a5e664`). The script
+ran from the branch against the deployed staging scheduler, so it needed no deploy of its own. It
+ran in the same session as the build, so it is **not independent**.
+
+| Req | Result | Evidence |
+|---|---|---|
+| R1 | Pass (E2E) | `GET /api/health/live` on aheed-staging, srimart-staging and staging.aheedfoodcentre.co.uk: `{"status":"ok","commit":"39958d0"}`. `/api/health` on all three: commit `39958d0`, `db.ok` true, reference reachable, 2 sources. |
+| R7 | Pass (curl) | All three hosts: GET 405, POST with no token 401, wrong token 401. |
+| R8 | Pass (live) | POST with the staging token and `since` 12:00Z: 200, `{"checkedAt":"2026-12-28T13:45:07.854Z","since":"2026-12-28T12:00:00.000Z","errorRate":{"count":0,"threshold":10,"baselinePer15m":0,"breached":false},"paymentRefused":0,"paymentStuck":0,"webhookMissed":0,"checkoutErrors":0}`. |
+| R5 | Pass (live) | 13:45:59Z `aheed-scheduler-staging` and 13:45:11Z `afc-scheduler-staging`: `… alerts=skipped` (no job, no warm-up window). 14:15:59Z, after the marker: `ran=/api/jobs/check-error-rate … alerts=ran`. |
+| R17 | Pass (sent; inbox arrival awaits the owner) | Unit: `tests/verify-alerting.test.ts` 11/11. Dry run: threshold 10, plans printed, nothing written. Production env file `--apply` refused on its host; `--env production` refused. **T = 14:11:38Z** `--apply`: marker written, `inserted 10 ErrorEvent rows at 2026-12-28T14:11:40.681Z`. **14:16:01.749Z** `alert email sent: [ALERT] [STAGING] error rate: aheed-staging.merqify.com` (T + 4 m 23 s). `--cleanup`: `deleted 10 ErrorEvent rows`. **14:31:06.891Z** `[RESOLVED] [STAGING] error rate`. |
+| R18 | Pass (sent; inbox arrival awaits the owner) | **D1 = 14:11:41Z** `--site-down`: `ALERT_PROBE_URLS now: https://aheed-staging.merqify.com/api/health/live-verify-437,https://srimart-staging.merqify.com/api/health/live`, read-back clean. The 14:16:00Z job still authenticated, so the inherited `JOB_INVOCATION_TOKEN` survived the PATCH. **14:16:17.133Z** `[ALERT] [STAGING] site down: aheed-staging.merqify.com` (D1 + 4 m 36 s). **D2 = 14:17:00Z** `--site-restore`: committed list back. **14:20:15.754Z** `[RESOLVED] [STAGING] site down: aheed-staging.merqify.com` (D2 + 3 m 15 s). |
+| R19 | Pass to 14:31Z | No second `[ALERT]` for either condition. Both resolved before 60 minutes passed, so no reminder is possible. Read through a telemetry query on `$metadata.message`, because `query-worker-logs.ts --contains` can't match messages (`#1941`). |
+| R23 (CI) | Pass on re-run | PR #1939 `quality` and `deploy-staging`'s `quality` each failed once on `tests/image-library-client.test.tsx` R4 (4.1 s `waitFor`), unrelated to this slice; both passed on re-run. Filed as `#1940`. |
+
+Seen in the logs, not caused by this slice: at 13:44:00Z one `Handler does not export a fetch() function` 500 on `aheed-scheduler-staging.merqifyhub.workers.dev`. That was a stray GET two seconds after the deploy, and the scheduler has no fetch handler by design.
