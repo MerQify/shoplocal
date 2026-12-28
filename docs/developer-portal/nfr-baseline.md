@@ -4,8 +4,8 @@ title: NFR Baseline — measured performance against the Gate-3 targets
 audience: [dev]
 type: doc
 status: approved
-version: "1.5.0"
-updated: 2026-12-26
+version: "1.6.0"
+updated: 2026-12-27
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
 tags: [nfr, performance, observability, lcp, indexes, p7, p9]
@@ -346,6 +346,31 @@ left of `#236` is the browser render path named above (`useTransition`,
 - **The route to use:** `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars …`
   (`query`, `probe`, `settings`). It uses the read-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
   (`env-setup.md` → "Workers Logs read token (#246)").
+
+### Post-ship sanity check: every Worker keeps logs (#246)
+
+Run from the repo root, with `secrets/merqify-staging.vars` holding `CLOUDFLARE_OBSERVABILITY_TOKEN`
+(use `secrets/merqify-production.vars` and the production names for production). A single
+`curl: (35)` or "never delivered" is this machine's connection, not the site: re-run once.
+
+1. **Quick:** `npx vitest run tests/worker-observability.test.ts`.
+   *Expected:* all pass (18 tests on 2026-12-27).
+2. **Deployed settings:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --settings aheed-scheduler-staging afc-scheduler-staging aheed-inbound-email-staging afc-inbound-email-staging aheed-kms-internal`.
+   *Expected:* every line `enabled true, logs.enabled true, persist true, head_sampling_rate 1`,
+   exit 0. For production, use `aheed-scheduler-production afc-scheduler-production
+   aheed-inbound-email afc-inbound-email`. Those pick the block up only at promotion.
+3. **A scheduler tick is kept:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --service aheed-scheduler-staging --since 30m`.
+   *Expected:* `events: 1` or more (the warm-up cron runs every 4 minutes). Straight after a
+   deploy it can read 0 for a few minutes.
+4. **A storefront request is findable:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --probe https://aheed-staging.merqify.com/api/health --service aheed-store-staging`.
+   *Expected:* `found after <n>s` within 180 s, exit 0.
+
+**Last run: 2026-12-27, staging, `f3fc411`.** All four steps passed. The probe was found in 18 s,
+and the first scheduler tick arrived about 4 minutes after deploy. Production has not been run
+yet; it is due at promotion.
 
 The rest of this section is the August history, kept as it was written.
 
