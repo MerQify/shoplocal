@@ -6,6 +6,22 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: critical production alerting by email (#437).** Phase 0 slice 2 (#1931). Each scheduler
+  Worker now emails the platform alert address when:
+  - a host stops answering (2 failed checks of the new database-free `/api/health/live`, 4 minutes
+    apart);
+  - the database fails (`/api/health` failing twice, 30 seconds apart);
+  - errors exceed twice their 7-day baseline, with a floor of 10 in 15 minutes;
+  - a payment is refused, gets stuck or has its Stripe webhook missed;
+  - checkout pages or the Stripe webhook throw.
+
+  At most one email per condition an hour, plus a resolved email for ongoing ones. Counts only,
+  never error text or customer details. The 15-minute check runs only when the database is woken
+  anyway, so Neon still sleeps, and no Cron Trigger was added. The address is committed as the
+  binding's `destination_address`, so the binding cannot email anyone else. Staging alerts are on,
+  tagged `[STAGING]`. `scripts/verify-alerting.ts` rehearses an error-rate breach on staging. No
+  migration. Spec: `specs/2026-12-28-critical-alerting/`.
+
 - **Docs: post-ship sanity-check guide for persisted Workers Logs (#246)** in
   `docs/developer-portal/nfr-baseline.md`.
 

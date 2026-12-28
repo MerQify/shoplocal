@@ -4,8 +4,8 @@ title: "Notification matrix — which email or alert is sent when"
 audience: [dev, platform-admin, store-admin, staff]
 type: doc
 status: approved
-version: "1.6.0"
-updated: 2026-11-20
+version: "1.7.0"
+updated: 2026-12-28
 visibility: internal
 summary: Every customer email, owner email and Telegram alert the platform sends — the event that triggers it, who receives it, what stops a duplicate, and the code that sends it. The one place to answer "will anyone be told when X happens?".
 tags: [notifications, email, telegram, operations]
@@ -38,6 +38,8 @@ need, and link here for the rest. When you add or change a notification, update 
 | 15 | **Error-rate breach** (scheduled check) | No | No | Yes, to the platform alert chat, at most hourly | Operational |
 | 16 | **Staff "Resend confirmation email"** | Yes: the confirmation again | No | No | Transactional |
 | 17 | **Sign-up with an email that already has an account** | Yes: "You already have an account with `<store>`", with sign-in and forgot-password (or Google) links; the screen stays neutral | No | No | Transactional |
+| 18 | **Platform alert, ongoing condition** (`#437`): site down (per host), database down, error rate | No | Yes, to the platform alert address: `[ALERT]`, an hourly reminder while it lasts, then one `[RESOLVED]` | No | Operational |
+| 19 | **Platform alert, event** (`#437`): payment refused, payment stuck, Stripe webhook missed, checkout errors | No | Yes, to the platform alert address: `[ALERT]` with the count, at most hourly per kind | No | Operational |
 
 Not sent today: **refunds** (there is no refund flow, `#606`), a **welcome email**, and any
 automatic abandoned-cart email.
@@ -50,6 +52,7 @@ automatic abandoned-cart email.
 | 9 | One row per order in `AbandonedCheckoutReminder` (unique `orderId`), claimed **before** the email is sent: a double click or a second admin gets "already sent". |
 | 10 | The rate limit and honeypot. Two genuine submissions are two messages. |
 | 15 | KV key `error-rate:last-alert-at`: at most one alert an hour per Worker. |
+| 18, 19 | KV key `alert:<condition>` in the cell's `JOB_SIGNALS` namespace: at most one email an hour per condition; an ongoing condition's key is deleted when its `[RESOLVED]` email goes. |
 
 ## Where the message goes
 
@@ -60,6 +63,10 @@ automatic abandoned-cart email.
 - **Owner Telegram**: every chat in Client Setup, **Order alerts**. Each cell's bot can only post
   to chats it has been added to.
 - **Platform alert chat**: `PLATFORM_ALERT_TELEGRAM_CHAT_ID` (Worker secret, optional).
+- **Platform alert address** (`#437`): the scheduler Worker's `ALERT_EMAIL` binding, locked to one
+  committed `destination_address` (`env-setup.md` → "Critical alerting"). It is sent by the scheduler,
+  not the app, so a site-down alert still goes when the app Worker cannot answer. It contains only
+  counts, hosts, times and a staff link.
 - **Staging** only emails `EMAIL_ALLOWED_RECIPIENTS` and Client Setup's forward-to mailboxes; every
   other recipient is skipped and logged. Every staging subject and alert starts with `[STAGING]`.
 
@@ -121,6 +128,7 @@ address and site, why the email was sent, and "Powered by MerQify".
 | 11 | `lib/inbound-email-service.ts` |
 | 13 | `lib/notifications/registration.ts`, hook in `lib/auth.ts` |
 | 15 | `lib/notifications/error-rate-alert.ts`, `app/api/jobs/check-error-rate/route.ts` |
+| 18, 19 | `workers/scheduler/src/alerts.ts` (decisions), `workers/scheduler/src/index.ts` (checks and sending), `app/api/jobs/check-alerts/route.ts` (counts), `app/api/health/live/route.ts` |
 | 17 | `lib/notifications/existing-account.ts` via `lib/existing-account-signup-service.ts`; Better Auth `onExistingUserSignUp` in `lib/auth.ts` (`#1558`) |
 | All dispatch | `lib/notifications/dispatch.ts` (send first, queue on failure) |
 | Customer email design | `lib/email/layout/`, `lib/email/templates/`, branding via `lib/email-brand-service.ts` (`#1564`) |

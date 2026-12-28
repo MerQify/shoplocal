@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.175.0"
-updated: 2026-12-22
+version: "1.176.0"
+updated: 2026-12-28
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -1663,9 +1663,9 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 MERGED
-  TO STAGING, NOT PROMOTED; `#246` (the prerequisite for `#437`) BUILT, NOT VALIDATED (27 Dec);
-  slices 2-4 NOT STARTED.**
+- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
+  `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) BUILT, NOT VALIDATED (28 Dec); slices 3-4
+  NOT STARTED.**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1681,17 +1681,25 @@ All facts in this section require live verification:
     two Document commits. Board: In Review; the issue closes at promotion. Every migration from now
     on must pass `npm run migrations:check` (rule in `CLAUDE.md`, Schema rules). The sanity guide
     is in the operator runbook's CI section. Spec `specs/2026-12-26-add-only-migrations/`.
-  - **Carry forward:** the post-ship Document commits for `#1932` (branch `docs/1932-document`)
-    are carried by `#246`'s branch, which was cut from it.
-  - **`#246` persisted Workers Logs:** worktree `E:\GitRepositories\shoplocal-wt-246`, branch
-    `feature/246-persisted-workers-logs`. Built; Validate is next, from a fresh context. Spec and
-    build notes are in `specs/2026-12-26-persisted-workers-logs/`. Workers Logs can now be read
+  - **`#246` persisted Workers Logs:** PR #1935, squash `f3fc4112` on `staging` (it also carried
+    `#1932`'s Document commits); its post-ship guide followed in PR #1936 (`fc0b4a41`). Board: In
+    Review; closes at promotion. Spec `specs/2026-12-26-persisted-workers-logs/`. Workers Logs can now be read
     back with `scripts/query-worker-logs.ts` and the local-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
     (in `secrets/merqify-*.vars` only; `env-setup.md`). The deploy token cannot query logs. `#236`'s
     burst failures were attributed to connection resets that never reached the Worker (comment on
     `#236`, which stays open). `#1934` holds the owner's sampling-rate decision.
-  - **For slice 2:** the app Worker has no `scheduled` handler, so the alert checks go on the
-    scheduler Worker (`workers/scheduler`); see the comment on `#437`.
+  - **Slice 2 (`#437`) email alerting:** worktree `E:\GitRepositories\shoplocal-wt-437` (own
+    `node_modules`; `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so
+    `rmdir` it before removing either worktree). Branch `feature/437-critical-alerting`: spec
+    `cba672a9`, build `d0dc4b6d`. Validate is next, from a fresh context. Read
+    `specs/2026-12-28-critical-alerting/build-notes.md` first.
+    - **Alerts go from each scheduler Worker** through an `ALERT_EMAIL` binding locked to
+      `info-merqifyhub@googlegroups.com` (owner's choice, 28 Dec; already a verified destination).
+    - **The 15-minute database check is gated** to ticks that wake the database anyway, so Neon
+      still sleeps.
+    - **Two owner choices on 28 Dec:** the two-level health check, and one address.
+    - **Follow-ups filed:** `#1937` (database saturation and dead-letter-queue alerts, Phase 4) and
+      `#1938` (Stripe webhook signature failures).
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
