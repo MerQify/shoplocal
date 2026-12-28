@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-27T20:32:51.641Z` · commit `f3fc4112` · `457` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-28T07:13:13.080Z` · commit `fc0b4a41` · `458` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -440,6 +440,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Multi-theme storefronts — registry, /staff/themes, modern-grocery and restaurant (plan)](specs/2026-12-25-multi-theme-storefronts/plan.md) | spec | 1.0.0 | 2026-12-25 | draft | internal | Lets a store switch between three storefront themes (classic-grocery, modern-grocery, restaurant) from /staff/themes, with a real preview, font presets and per-theme homepage settings, without touching catalogue or checkout (#1925). |
 | [Add-only migration check (plan)](specs/2026-12-26-add-only-migrations/plan.md) | spec | 1.0.0 | 2026-12-26 | draft | internal | A CI check that fails on a new migration that would break the still-running Worker or lose data, and on any edit to an applied migration, unless an approved-destructive header names an issue. |
 | [Persisted Workers Logs, proven and complete (plan)](specs/2026-12-26-persisted-workers-logs/plan.md) | spec | 1.0.0 | 2026-12-26 | draft | internal | Proves persisted Workers Logs arrive and can be read back, re-runs |
+| [Critical production alerting by email (plan)](specs/2026-12-28-critical-alerting/plan.md) | spec | 1.0.0 | 2026-12-28 | draft | internal | Phase 0 slice 2 (#437). Each scheduler Worker emails one owner address when a site stops answering, the database fails, errors spike, or checkout and payments go wrong, at most hourly per condition, with a resolved email. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
