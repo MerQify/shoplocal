@@ -6,6 +6,9 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: post-ship sanity-check guide for persisted Workers Logs (#246)** in
+  `docs/developer-portal/nfr-baseline.md`.
+
 - **Ops: persisted Workers Logs, proven and on every Worker (#246).** Phase 0 slice 2 (#1931).
   `scripts/query-worker-logs.ts` reads Workers Logs back (query, marker probe, settings check) with
   a local-only read token, `CLOUDFLARE_OBSERVABILITY_TOKEN` (`env-setup.md`). A staging probe
