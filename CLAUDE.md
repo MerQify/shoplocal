@@ -139,6 +139,11 @@ Detail and the deployed-binding traps: `docs/developer-portal/env-setup.md`.
 - Runtime secrets live in Cloudflare (`wrangler secret put`); CI secrets in GitHub environments —
   **two stores**, and setting one does not populate the other. Never commit secrets; never read
   `DIRECT_URL` at runtime.
+- **When the owner is to paste a key into a new `secrets/*.vars` file, create the file with a shell
+  command, never the Write or Edit tool.** Once the assistant has written or read a file, any later
+  change to it comes back to the session with the full new contents, so a pasted key lands in the
+  transcript. That happened at `#438` (29 Dec 2026), and the leaked org-wide Neon key had to be
+  revoked. Check a filled-in file only with commands that print a count, never its contents.
 - Before live-database work, diff `.env` and `.dev.vars` against `secrets/staging.vars` and
   `secrets/production.vars` — two files agreeing is not evidence they are right.
 - **Check the process environment too: an exported variable beats `.env`.** Before any Prisma CLI

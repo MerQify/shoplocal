@@ -311,7 +311,15 @@ Switching theme keeps your font and settings: the font applies to whichever them
 a setting the new theme does not use is kept for when you switch back.
 
 **Checking it still works (post-ship sanity check, `#1925`).** Last run: 2026-12-25 on staging after
-PR #1930 (`6a4b0f6`): steps 1-3 passed on all three staging hosts; steps 4-12 not yet run.
+PR #1930 (`6a4b0f6`): steps 1-3 passed on all three staging hosts. Steps 4-12 were run on
+2026-12-29 on `f9a960d`, in Chrome, with the owner signing in:
+- **Aheed and SriMart:** every step passed.
+- **The Meal deals strip** didn't appear, because neither staging store has live promotions, and
+  the strip only shows when there are some.
+- **Step 9** was measured in headless Chrome at 360 px with `scripts/verify-mobile-layout.ts`.
+- **One bug,** `#1952`: right after **Save theme settings**, the dropdowns briefly show the old
+  values, even though the save worked.
+- **Both stores were put back** on Classic Grocery with Poppins.
 Quick checks (no sign-in) first:
 1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `reference.reachable` is
    `true` and `commit` is the deployed merge.

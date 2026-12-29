@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.180.0"
+version: "1.181.0"
 updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -1666,8 +1666,9 @@ All facts in this section require live verification:
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
   `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
   PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
-  (29 Dec); slice 4 (`#438`) BUILT AND REHEARSED ON STAGING, NOT VALIDATED, NOT PUSHED (29 Dec).
-  The suite found `#1949` (see slice 3).**
+  (29 Dec); slice 4 (`#438`) MERGED TO STAGING AND REHEARSED, NOT PROMOTED (29 Dec). ALL FOUR
+  SLICES ARE ON STAGING. Phase 0 now needs the promotion (owner go-ahead) and the owner steps on
+  `#1931`. The suite found `#1949` (see slice 3).**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1733,20 +1734,24 @@ All facts in this section require live verification:
         together. It shows as "1 flaky", and R21 fails on CI until it's fixed.
     - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
       `E2E_DB_HOSTS` variable are set in the `staging` environment.
-    - **Owner step 3 is still owed:** add `staging-e2e / suite` to `protect-main`. It is ready now.
-    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass (`fda762c7`,
-      `ed8c5ecc`) is carried by slice 4's branch, so it reaches `staging` with `#438`'s PR.
+    - **Owner step 3 is done (29 Dec):** `protect-main` requires `staging-e2e / suite`, so every
+      promotion PR now waits for the suite to pass on that exact commit.
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass reached `staging`
+      with `#438`'s PR #1951.
     - **The e2e accounts already exist on both staging databases,** under the password in that
       file.
     - **No staging vendor has an untracked product,** so runs buy tracked stock, and cleanup puts
       it back.
     - **Follow-up:** `#1943`, saved addresses left by the cleanup.
   - **Slice 4 (`#438`) rollback and Neon restore rehearsal:**
-    - **Where it is:** branch `feature/438-rollback-rehearsal` in worktree
-      `E:\GitRepositories\shoplocal-wt-440`. It is not pushed yet.
-    - **Spec:** `specs/2026-12-29-rollback-restore-rehearsal/`. The build notes list the
-      deviations.
-    - **Next step:** Validate from a fresh context.
+    - **On `staging`:** PR #1951, squash `f9a960d4`. `deploy-staging` run 52550842288 was green,
+      including `e2e / suite`. Board: In Review; it closes at promotion.
+    - **Spec:** `specs/2026-12-29-rollback-restore-rehearsal/`. Validation was not independent,
+      and every row passed.
+    - **Its Document pass is LOCAL:** branch `docs/438-document` in
+      `E:\GitRepositories\shoplocal-wt-440`. Carry it on the next slice's branch.
+    - **Sanity guide:** the runbook subsection "Sanity check: are the tools still ready?" (also on
+      `#438`).
     - **What it is:**
       - `scripts/worker-rollback.ts` (`--status`, `--rollback`, `--forward`) works on the four app
         Workers only, over `curl`.
@@ -1760,8 +1765,9 @@ All facts in this section require live verification:
       - `secrets/neon-staging.vars` holds the ShopLocal and AFC staging keys.
       - `secrets/neon-production.vars` is for the owner's terminal only. Never read it.
       - An org-wide key was revoked. It's documented in `env-setup.md`.
-    - **Both staging Neon projects keep 6 h of history.** The production window is still the
-      owner's step on `#1931`.
+    - **Both staging Neon projects keep 6 h of history.** On 29 Dec the owner raised both
+      production projects, ShopLocal (`ep-dry-mouse`) and AFC (`ep-weathered-leaf`), to **7 days**,
+      which completes that `#1931` step.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch

@@ -1367,7 +1367,9 @@ workflow concludes `failure` if it fails. Count back to the first non-success.
 3. **Add `staging-e2e / suite` to the `protect-main` ruleset's required checks,** but only after
    this suite has merged to `staging` and its first `e2e` job there is green. **Don't do this
    before the job exists on `staging`.** A required check that nothing reports blocks every
-   promotion PR. **Ready since 29 Dec 2026:** the first green `e2e` job was run 52490136282.
+   promotion PR. **Done on 29 Dec 2026**, at the owner's request, using their merqifyhub login
+   through the API, since merqify-ai has no ruleset rights. `protect-main` now requires
+   `docs-gates`, `quality / kms`, `quality / quality` and `staging-e2e / suite`.
 
 ### Checking it still works (post-ship sanity check, `#440`)
 
@@ -1510,7 +1512,9 @@ created, and the script looked the branch up by name, found nothing, and exited.
 only on curl exits that mean the request never left (`6`, `7`, `35`).
 
 **History window:** both staging projects keep **6 hours**. A point-in-time branch can only reach
-back that far. The production window is the owner's step on #1931 (at least 7 days).
+back that far. **Production keeps 7 days**: on 29 Dec 2026 the owner raised both production
+projects, ShopLocal (`ep-dry-mouse`) and AFC (`ep-weathered-leaf`), for #1931. `uk-location-reference`
+is rebuilt from source rather than restored, so it doesn't need a longer window.
 
 **In production (owner only, Neon console):**
 1. Open the project, then Branches → the production branch → Create branch, with "Data as of" set
@@ -1541,6 +1545,40 @@ Both deploy workflows run **build, then `prisma migrate deploy`, then the route 
 
 **Last run: 29 Dec 2026**: both staging Workers rolled back and forward, and both staging Neon
 projects branched and checked. The details are in the tables above.
+
+### Sanity check: are the tools still ready? (`#438`)
+
+Run this after any change to either script or to the keys, and before relying on them in an
+incident. Run it from the main checkout, which holds `secrets/`. Steps 1–3 only read. Step 4
+creates and deletes a staging branch. Step 5 changes what staging serves, for about a minute.
+
+1. **The help text works without credentials:**
+   `npx tsx scripts/worker-rollback.ts --help` and
+   `npx tsx scripts/neon-restore-rehearsal.ts --help`.
+   *Expected:* both exit 0 and list the four Workers and the two staging targets.
+2. **Anything not on the list is refused:**
+   `npx tsx scripts/worker-rollback.ts --worker some-other --status` and
+   `npx tsx scripts/neon-restore-rehearsal.ts --target production`.
+   *Expected:* both exit 2 and say "unknown". No request is sent.
+3. **The Cloudflare token can still read deployments:**
+   `npx tsx scripts/worker-rollback.ts --worker aheed-store-staging --status`, then the same with
+   `afc-store-staging`.
+   *Expected:* exit 0, a `Current` and a `Previous` deployment, each with a commit and its secret
+   names. The current commit matches `/api/health`. **Fail** on `Cloudflare GET failed (HTTP 403)`:
+   the token lost Workers Scripts access.
+4. **The Neon keys can still branch:**
+   `npx tsx scripts/neon-restore-rehearsal.ts --target shoplocal`, then `--target afc`.
+   *Expected:* `PROOF PASSED` and `Deleted branch rehearsal-438-…`, exit 0, in well under a minute.
+   **If it says "sign in on the staging host and re-run",** sign in on that host and run it again:
+   nothing has signed in for nearly 6 hours. **Fail** on HTTP 401 or 403 from Neon: the key was
+   revoked or its scope changed (`env-setup.md`, "Neon API keys").
+5. **Rolling back works end to end.** Optional, and only when no staging PR is merging:
+   `--rollback`, then `--forward <the starting version id it printed>`, on one staging Worker.
+   *Expected:* each exits 0 with "Health confirmed", in under a minute. `--status` afterwards shows
+   the starting version at 100%.
+
+**Last run: 29 Dec 2026.** Steps 1–4 passed after PR #1951 merged. Step 5 is the rehearsal
+recorded in the tables above.
 
 ## Keeping this runbook current
 
