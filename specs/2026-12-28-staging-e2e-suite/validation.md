@@ -149,6 +149,17 @@ The fix:
 The build-time run had passed only by chance of timing. Two full runs after the fix both passed,
 19 of 19. Cleanup ran after every run.
 
+**R22, first attempt at Ship (29 Dec 2026): failed, fixed in #1945.** After #1944 merged
+(`25535158`), `deploy-staging` run 52477374116 deployed both cells, and the hosts reported the
+commit. Then `e2e / suite` failed journey 2 on all three hosts, and journeys 3 to 5 didn't run.
+Stripe's hosted page on GitHub's US runners has no "Card" button. It adds a USD/GBP toggle, a US
+billing country with ZIP, and Link opt-in, so the helper timed out waiting for "Card". The run's
+own cleanup left 0 e2e orders, and 0 `ErrorEvent` rows were logged from 08:09 UTC on. The fix
+makes `stripe-checkout.ts` independent of layout. It can't be tested locally because the US layout
+appears only from a US address. Local runs were also blocked that morning by TLS resets to every
+staging host from this machine, about 40% of connections. R22 is re-checked by the next
+post-deploy run.
+
 **Spec note.** R14's text names `e2e-staff-aheed@example.com`, but R5's own rule
 (`e2e-staff-<vendorSlug>`) with the real slug gives `e2e-staff-aheed-food-centre@example.com`. The
 artifact follows R5, which is correct (build-notes deviation 3). No spec defect affects behaviour.

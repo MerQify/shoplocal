@@ -3,15 +3,28 @@
  * R15). No other file names its host or its fields, so when Stripe changes the page, this is the
  * one place to fix.
  *
- * Measured on srimart-staging on 28 Dec 2026, in test mode (the page shows "Sandbox"):
- * - The payment form is an iframe on the hosted page. Its first button group offers Onelink,
- *   Card, Klarna and Revolut Pay, and the submit button is named exactly "Pay".
- * - Choosing "Card" reveals the fields in a nested `js.stripe.com/.../elements-inner-…` frame:
- *   `email`, `number`, `expiry`, `cvc`, `name` and `country` (preset to GB). Email was empty even
- *   though the session names the customer, so it is filled when empty.
- * - On success Stripe redirects to the shop's `success_url`, `/checkout/<orderNumber>?t=…`.
+ * Stripe lays the page out by the visitor's location, so the helper never assumes which frame
+ * holds a control. It searches every frame.
+ *
+ * Measured from the UK on srimart-staging, 28 Dec 2026, in test mode (the page shows "Sandbox"):
+ * - A button group offers Onelink, Card, Klarna and Revolut Pay. Choosing "Card" reveals the
+ *   fields in a nested `js.stripe.com/.../elements-inner-…` frame: `email`, `number`, `expiry`,
+ *   `cvc`, `name` and `country` (preset to GB). Email was empty even though the session names the
+ *   customer, so it is filled when empty.
+ *
+ * Measured from GitHub's US runners in the first post-deploy run, 29 Dec 2026:
+ * - Card is the only method, already open, so there is no "Card" button to click.
+ * - A `currency` toggle offers USD or GBP (`#currency-gbp`). The helper picks GBP so the charge
+ *   matches the order total.
+ * - The billing `country` select defaults to United States and adds a ZIP field. The helper sets
+ *   GB and fills a UK postcode.
+ * - Link's "Save my information" box (`linkOptIn`) is ticked and asks for a mobile number. The
+ *   helper unticks it.
+ * - The submit button carries `data-testid="payment-form-submit-button"`.
+ *
+ * On success Stripe redirects to the shop's `success_url`, `/checkout/<orderNumber>?t=…`.
  */
-import { expect, type Frame, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 
 export const STRIPE_CHECKOUT_URL = /^https:\/\/checkout\.stripe\.com\//;
 
@@ -21,14 +34,48 @@ export const TEST_CARD = {
   cvc: "123",
 };
 
-async function cardFrame(page: Page): Promise<Frame> {
-  await expect
-    .poll(() => page.frames().some((f) => f.url().includes("elements-inner")), { timeout: 30_000 })
-    .toBe(true);
-  for (const frame of page.frames().filter((f) => f.url().includes("elements-inner"))) {
-    if (await frame.locator('[name="number"]').count()) return frame;
+/** Postcode for the billing address when Stripe asks for one, a valid UK format. */
+const BILLING_POSTCODE = "RG1 2LU";
+
+/** The first frame in which `find` matches something, or null when none does. */
+async function inAnyFrame(page: Page, find: (frame: Frame) => Locator): Promise<Locator | null> {
+  for (const frame of page.frames()) {
+    const locator = find(frame).first();
+    if (await locator.count().catch(() => 0)) return locator;
   }
-  throw new Error("Stripe's card number field was not found in any frame");
+  return null;
+}
+
+/**
+ * The frame holding the card number field. If it hasn't appeared, a "Card" button is clicked
+ * wherever one exists (the UK layout), and the search continues.
+ */
+async function cardFrame(page: Page): Promise<Frame> {
+  let found: Frame | null = null;
+  await expect
+    .poll(
+      async () => {
+        for (const frame of page.frames()) {
+          if (
+            await frame
+              .locator('[name="number"]')
+              .count()
+              .catch(() => 0)
+          ) {
+            found = frame;
+            return true;
+          }
+        }
+        const card = await inAnyFrame(page, (f) =>
+          f.getByRole("button", { name: "Card", exact: true }),
+        );
+        if (card) await card.click({ timeout: 5_000 }).catch(() => undefined);
+        return false;
+      },
+      { timeout: 45_000, intervals: [1_000] },
+    )
+    .toBe(true);
+  return found!;
 }
 
 async function fillIfEmpty(frame: Frame, name: string, value: string): Promise<void> {
@@ -46,19 +93,37 @@ export async function payWithTestCard(
   details: { email: string; name: string; postcode?: string },
 ): Promise<string> {
   await page.waitForURL(STRIPE_CHECKOUT_URL, { timeout: 60_000 });
-  const form = page.frameLocator("iframe").first();
-  await form.getByRole("button", { name: "Card", exact: true }).click({ timeout: 30_000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+
+  const gbp = await inAnyFrame(page, (f) => f.locator("#currency-gbp"));
+  if (gbp) await gbp.check({ force: true });
 
   const frame = await cardFrame(page);
   await frame.locator('[name="number"]').waitFor({ state: "visible" });
-  await fillIfEmpty(frame, "email", details.email);
   await fillIfEmpty(frame, "number", TEST_CARD.number);
   await fillIfEmpty(frame, "expiry", TEST_CARD.expiry);
   await fillIfEmpty(frame, "cvc", TEST_CARD.cvc);
   await fillIfEmpty(frame, "name", details.name);
-  if (details.postcode) await fillIfEmpty(frame, "postalCode", details.postcode);
 
-  await form.getByRole("button", { name: "Pay", exact: true }).click();
+  const country = await inAnyFrame(page, (f) => f.locator('select[name="country"]'));
+  if (country && (await country.inputValue()) !== "GB") await country.selectOption("GB");
+  const postal = await inAnyFrame(page, (f) => f.locator('[name="postalCode"]'));
+  if (postal && (await postal.isVisible()) && (await postal.inputValue()) === "") {
+    await postal.fill(details.postcode ?? BILLING_POSTCODE);
+  }
+
+  const email = await inAnyFrame(page, (f) => f.locator('input[name="email"]'));
+  if (email && (await email.inputValue()) === "") await email.fill(details.email);
+
+  const linkOptIn = await inAnyFrame(page, (f) => f.locator('input[name="linkOptIn"]'));
+  if (linkOptIn && (await linkOptIn.isChecked())) await linkOptIn.uncheck({ force: true });
+
+  const pay =
+    (await inAnyFrame(page, (f) => f.getByTestId("payment-form-submit-button"))) ??
+    (await inAnyFrame(page, (f) => f.getByRole("button", { name: "Pay", exact: true })));
+  if (!pay) throw new Error("Stripe's Pay button was not found in any frame");
+  await pay.click();
+
   await page.waitForURL(
     (url) => !STRIPE_CHECKOUT_URL.test(url.href) && /\/checkout\/[^/?]+/.test(url.pathname),
     {
