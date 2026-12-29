@@ -943,6 +943,30 @@ to every request the Workers log.
   To rotate it, create a new one with the same two permissions, replace the value in both files,
   then delete the old one.
 
+### Neon API keys (#438)
+
+The Neon API keys live in two local, gitignored files, one per environment. Each key is
+**project-scoped**, so Neon refuses it outside its own project. This was checked on 29 Dec 2026:
+asked to list every project, each staging key was refused and named only its own.
+
+| File | Keys | Project | Read by |
+|---|---|---|---|
+| `secrets/neon-staging.vars` | `NEON_API_KEY_SHOPLOCAL_STAGING` | `bitter-rice-10528239` (`ep-damp-snow`) | `scripts/neon-restore-rehearsal.ts` |
+| | `NEON_API_KEY_AFC_STAGING` | `damp-butterfly-04422747` (`ep-shiny-thunder`) | `scripts/neon-restore-rehearsal.ts` |
+| `secrets/neon-production.vars` | `NEON_API_KEY_SHOPLOCAL_PRODUCTION`, `NEON_API_KEY_AFC_PRODUCTION` | the two production projects | **The owner only, from their own terminal.** No script the assistant runs reads it. |
+
+- **Created:** 29 Dec 2026, by the owner, in each project's Settings → API keys. An org-wide key
+  was tried first and revoked. Don't go back to one: it would put production in reach of every
+  script that holds it.
+- **Where they never go:** a Worker secret, a GitHub environment, `.env` or `.dev.vars`. No CI job
+  uses them.
+- **To rotate a key:** create a new key in the same project, replace the value in the file, then
+  revoke the old one. Paste the key into the file yourself, in an editor. A file that an assistant
+  session has open shows that session its new contents.
+- **`scripts/worker-rollback.ts`** uses no Neon key. It reads `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` from the Worker's own vars file (`merqify-staging.vars`,
+  `afc-staging.vars`, or a production file in the owner's terminal).
+
 ## Local development (`dev`)
 
 
