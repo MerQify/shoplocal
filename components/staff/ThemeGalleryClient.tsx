@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { startTransition, useActionState, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/icons/Icon";
@@ -50,6 +50,14 @@ export function ThemeGalleryClient({
     updateThemeSettings,
     initialThemeSettingsState,
   );
+
+  // #1952 — submit through onSubmit, not `action=`: React 19 resets a `<form action={fn}>` once
+  // the action settles, which put both controlled dropdowns back on their pre-save option.
+  function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
 
   const [fontPreset, setFontPreset] = useState(initialSettings.fontPreset);
   const [heroStyle, setHeroStyle] = useState(initialSettings.heroStyle);
@@ -256,7 +264,7 @@ export function ThemeGalleryClient({
           </div>
         </div>
 
-        <form action={formAction} className="space-y-6">
+        <form onSubmit={handleSaveSettings} className="space-y-6">
           <input type="hidden" name="activeThemeKey" value={initialSettings.activeThemeKey} />
 
           {/* Live style preview bar */}
