@@ -1,7 +1,8 @@
 # Themes: the settings form keeps the saved values after Save (build notes)
 
 Written at the end of Build, before the Clear. Built in the worktree
-`E:\GitRepositories\shoplocal-wt-1952`, on branch `feature/1952-theme-form-keeps-saved-values`,
+`E:\GitRepositories\shoplocal-wt-1952`, on branch `feature/1952-theme-form-reset` (corrected at
+Document: an earlier draft named it `feature/1952-theme-form-keeps-saved-values`),
 cut from `origin/staging` at `b13b6ad2`. Commits: `a4f49e13` (spec), `026c7d74` (build), then
 this build-notes commit.
 

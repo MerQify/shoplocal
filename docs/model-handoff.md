@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.182.0"
+version: "1.183.0"
 updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -1668,10 +1668,18 @@ All facts in this section require live verification:
   PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
   (29 Dec); slice 4 (`#438`) MERGED TO STAGING AND REHEARSED, NOT PROMOTED (29 Dec). ALL FOUR
   SLICES ARE ON STAGING, AND BOTH OWNER STEPS ARE DONE (29 Dec).**
-  - **What's left:** the gate. It needs 5 consecutive green staging deploys (4 so far: `33030b3`,
-    `f9a960d`, `3bb5ad1` and `b13b6ad`, the last being `#1949`'s fix), then the promotion, then a
-    production alert proof.
+  - **What's left:** the promotion, then a production alert proof. The gate needs 5 consecutive
+    green staging deploys, and there are now 5 by run conclusion: `33030b3`, `f9a960d`, `3bb5ad1`,
+    `b13b6ad` (`#1949`'s fix) and `65c750b` (`#1952`, run 52621463869).
+  - **One caveat for the owner:** the 5th run passed with **18 passed, 1 flaky**. Aheed's guest
+    checkout timed out waiting for Stripe once, then passed on retry. That's tracked as `#1958`
+    (Backlog, P10). Whether a flaky-but-green run counts toward the gate is the owner's call;
+    nothing has been decided.
   - **The plan (owner, 29 Dec):** `#1952` makes the 5th green deploy, then the promotion.
+  - **`#1952` (Themes form kept old dropdown values after Save) is on `staging`:** PR #1957, squash
+    `65c750b`, `specs/2026-12-29-theme-form-keeps-saved-values/`, In Review. The form submits through
+    `onSubmit`, so React 19's form reset no longer runs. Its SC-1 browser check needs the owner's
+    sign-in and hasn't run. `#1956` audits the other forms with the same shape.
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1736,7 +1744,8 @@ All facts in this section require live verification:
         SriMart checked out together, and that shopper got a blank page.
       - **The fix:** the transaction is retried up to 3 times (`withSerializableRetry`). If every
         attempt conflicts, the shopper gets `CHECKOUT_BUSY`'s "please try again".
-      - **Since the fix,** the suite reports 19 passed, 0 flaky.
+      - **Since the fix,** the suite reported 19 passed, 0 flaky (run 52587888046). The next run
+        (52621463869) had 1 flaky, in Aheed's journey 2: `#1958`.
       - **A trap found while building it:** a conflict inside raw SQL comes back as `P2010`, not
         `P2034`.
     - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the

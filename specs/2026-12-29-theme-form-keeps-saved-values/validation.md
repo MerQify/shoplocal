@@ -87,3 +87,17 @@ branch has expired. SC-1 on `aheed-staging` after the merge is the real-browser 
 
 **The internal docs site build wasn't run.** It was stopped for low memory during build notes.
 CI doesn't run it either. Every new `<…>` term in the edited docs is code-quoted.
+
+## Ship record: 29 Dec 2026
+
+- **R13 on CI:** PR #1957's checks were `quality / quality`, `quality / kms` and `docs-gates`, all
+  passing. `quality / quality` ran `tsc --noEmit` clean and `vitest`, with **584 files passed,
+  7 skipped** (591), including `tests/theme-settings-form.test.tsx` (4 tests). **R13 passes.**
+- **Merged** to `staging` as squash `65c750b`. `deploy-staging` run 52621463869 succeeded: quality,
+  kms, deploy, deploy-afc and `e2e / suite`. The suite had **18 passed, 1 flaky**: Aheed's journey 2
+  (guest checkout) timed out waiting for Stripe on its first try, then passed on retry. It doesn't
+  touch this slice, and it's tracked as `#1958`.
+- **`/api/health`** on `aheed-staging` and `srimart-staging`: `commit` `65c750b`, `db.ok` true,
+  `reference.reachable` true, 2 sources.
+- **SC-1 (browser, owner sign-in):** not yet run. The steps are also on `#1952`.
+
