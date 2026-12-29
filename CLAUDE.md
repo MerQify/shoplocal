@@ -76,6 +76,10 @@ Every rule here fails **silently**. Evidence: `docs/developer-portal/runtime-pit
   (`PrismaNeonHttp`), so it observed `P2002`, never raised the `"23505"` the shipped path produces,
   and printed `ALL CHECKS PASSED`. Check which adapter the script constructs against which one the
   code under test resolves, and prefer probing **both** so the predicate's other branch is real too.
+  **Raise the error the same WAY the code does, too.** A serialization conflict inside
+  `$executeRaw` comes back as `P2010` ("raw query failed", with the Postgres code nested inside).
+  The same conflict inside a model operation comes back as `P2034`. `#1949`'s first probe used a
+  raw scratch table, saw `P2010`, and would have pushed the helper to accept the wrong code.
 - **`engineType = "client"`**; runtime code imports from **`@prisma/client/wasm`**, Node scripts
   from the bare specifier. Same for `@aheed/reference-client/wasm`.
 - **Validate DB-touching code with `npm run preview`, never `npm run dev`** — `next dev` cannot load
