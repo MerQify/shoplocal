@@ -1331,10 +1331,36 @@ rewritten (`CLAUDE.md`, "Windows shell").
 5. `Wait for every staging host…` failing means a host never reported the commit. Check that
    host's deploy job and its `/api/health` first, before suspecting the suite.
 6. **Journey 2 is "flaky" on SriMart or Aheed, because the first attempt never reached Stripe.**
-   That is `#1949`, not the suite. The two hosts share one database, and their checkouts run
-   together. `placeOrder`'s serializable transaction then aborts one checkout ("write conflict or
-   a deadlock"), and that shopper sees a blank page. The retry passes. Each occurrence logs an
-   `ErrorEvent` on `POST /checkout`.
+   Until `#1949` this happened on every run, and it should not happen any more. The two hosts
+   share one database, and their checkouts run together. `placeOrder`'s serializable transaction
+   aborted one of them ("write conflict or a deadlock"), and that shopper saw a blank page.
+   - **Since `#1949`** (staging `b13b6ad`, 29 Dec 2026), `placeOrder` retries the transaction up
+     to 3 times. If every attempt conflicts, the shopper sees "Lots of people are checking out
+     right now…".
+   - **The first run after the fix** reported **19 passed, 0 flaky**, with no new "write
+     conflict" `ErrorEvent`.
+   - **If it comes back,** check the run's Workers Logs for `[serializable-retry]` lines, which
+     show how many retries happened. Then count `ErrorEvent`s whose message contains "write
+     conflict". A message saying "Lots of people are checking out" means all 3 attempts lost.
+
+**Checking the #1949 retry still works** (post-ship sanity check, `#1949`):
+1. **Quick:** the latest `deploy-staging` run's `e2e / suite` log ends `N passed` with no
+   `flaky` or `Retry #` line:
+   `gh run view --job <e2e job id> --log | grep -E "passed|flaky|Retry #"`.
+   *Expected:* `19 passed`, and no `flaky`.
+2. **Quick:** a read-only count of `ErrorEvent` rows with `message ILIKE '%write conflict%'`
+   since that run started, on the shared-cell staging database (`ep-damp-snow`).
+   *Expected:* `0`.
+3. **Live, optional:** `npx tsx scripts/verify-serializable-retry.ts --env-file <file>` against a
+   non-deployed database, such as a throwaway branch of the ShopLocal staging Neon project that
+   you delete afterwards.
+   *Expected:* the real code `P2034`, a `[serializable-retry] … attempt 1 of 3 conflicted` line,
+   then `withSerializableRetry retried a live conflict and committed: attempts = 2`, and
+   `ALL CHECKS PASSED`.
+
+Last run: 29 Dec 2026 after PR #1954 (`b13b6ad`, deploy run 52587888046). Steps 1 and 2 passed:
+19 passed, 0 flaky, and 0 write-conflict events, against 4 earlier that day. Step 3 passed twice
+at Build and Validate, on throwaway branches.
 
 **Counting green deploys in a row** (the Phase 0 gate, `#1931`):
 
@@ -1377,8 +1403,10 @@ Last run: 2026-12-29, on `staging` = `33030b36` (deploy run 52490136282), also p
 - Steps 1–3 passed: the suite reported 18 passed and 1 flaky.
 - Step 4 was checked with a read-only database count instead of the staff page: 0 e2e orders on
   both staging databases.
-- Step 5 waits for owner step 3.
-- The one flaky test is `#1949`, a real checkout bug the suite found (see "Reading a red run").
+- Step 5 waits for owner step 3. Owner step 3 was done on 29 Dec, so it applies to the next
+  promotion PR.
+- The one flaky test was `#1949`, a real checkout bug the suite found. It was fixed on staging in
+  `b13b6ad`, and the run after the fix was 19 passed, 0 flaky (see "Reading a red run").
 
 1. **The secret and variable exist.**
    `gh api repos/MerQify/shoplocal/environments/staging/secrets -q '.secrets[].name'` and the same

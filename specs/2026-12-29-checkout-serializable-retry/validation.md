@@ -81,6 +81,6 @@ with no `/clear`.
 | R9 | Pass | `tests/serializable-retry.test.ts` passes 14/14. |
 | R10 | Pass | `orders.test.ts`: 1 conflict gives 2 calls, 1 order and the payment run once. 3 conflicts give `CHECKOUT_BUSY`, 0 orders and the payment run 0 times. |
 | R11 | Pass | This ran on a throwaway branch of the ShopLocal staging project, `verify-1949-20261229T182149`, which was deleted afterwards; the `.env` dev branch has expired. The real adapter's code was **`P2034`**, accepted. A live conflict inside `withSerializableRetry(prisma).$transaction` was retried after 50 ms and committed on attempt 2. `ALL CHECKS PASSED`, exit 0. |
-| R12 | Pending Ship | This needs the post-merge `deploy-staging` run. |
+| R12 | Pass | After PR #1954 merged (`b13b6ad`), `deploy-staging` run 52587888046 passed every job. The `e2e / suite` log says **`19 passed`**, with no `flaky` and no `Retry #`. A read-only count on `ep-damp-snow` since 18:39 UTC found **0** write-conflict ErrorEvents (and 0 of any kind), against 4 earlier on 29 Dec. All three hosts are on `b13b6ad` with the database and reference database healthy. |
 | R13 | Pass | The CHANGELOG diff names `#1949`. |
-| R14 | Pass locally; CI pending | Lint, typecheck, format and the tests above pass. `gates` is confirmed at Ship. |
+| R14 | Pass | Lint, typecheck, format and the tests above pass. On PR #1954, `quality`, `kms` and `docs-gates` passed. |
