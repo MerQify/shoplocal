@@ -1478,7 +1478,7 @@ starting version at 100% (`--status`).
 - **Secrets:** each rolled-back version carried exactly the same secret names as the version it
   replaced: 25 on `aheed-store-staging` and 26 on `afc-store-staging`.
   **Not tested:** whether a secret whose value was changed between two versions comes back at its
-  old value. After rolling back across a rotation, check whatever uses that secret.
+  old value (`#1950`). After rolling back across a rotation, check whatever uses that secret.
 - **Each release made exactly one deployment.** The deploy workflow's `wrangler secret put` steps
   didn't add deployments of their own, so "previous deployment" really was the previous release.
 

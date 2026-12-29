@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.179.0"
+version: "1.180.0"
 updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -1666,7 +1666,8 @@ All facts in this section require live verification:
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
   `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
   PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
-  (29 Dec); slice 4 NOT STARTED. The suite found `#1949` (see slice 3).**
+  (29 Dec); slice 4 (`#438`) BUILT AND REHEARSED ON STAGING, NOT VALIDATED, NOT PUSHED (29 Dec).
+  The suite found `#1949` (see slice 3).**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1733,13 +1734,34 @@ All facts in this section require live verification:
     - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
       `E2E_DB_HOSTS` variable are set in the `staging` environment.
     - **Owner step 3 is still owed:** add `staging-e2e / suite` to `protect-main`. It is ready now.
-    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. Branch `docs/440-document` holds this
-      Document pass, local only, to carry into the next slice.
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass (`fda762c7`,
+      `ed8c5ecc`) is carried by slice 4's branch, so it reaches `staging` with `#438`'s PR.
     - **The e2e accounts already exist on both staging databases,** under the password in that
       file.
     - **No staging vendor has an untracked product,** so runs buy tracked stock, and cleanup puts
       it back.
     - **Follow-up:** `#1943`, saved addresses left by the cleanup.
+  - **Slice 4 (`#438`) rollback and Neon restore rehearsal:**
+    - **Where it is:** branch `feature/438-rollback-rehearsal` in worktree
+      `E:\GitRepositories\shoplocal-wt-440`. It is not pushed yet.
+    - **Spec:** `specs/2026-12-29-rollback-restore-rehearsal/`. The build notes list the
+      deviations.
+    - **Next step:** Validate from a fresh context.
+    - **What it is:**
+      - `scripts/worker-rollback.ts` (`--status`, `--rollback`, `--forward`) works on the four app
+        Workers only, over `curl`.
+      - `scripts/neon-restore-rehearsal.ts --target shoplocal|afc` works on staging only, and
+        never restores in place.
+    - **Run them from the main checkout,** which holds `secrets/`.
+    - **Rehearsed on 29 Dec.** Rollbacks took 29 s and 17 s, and Neon branches took 7 s and 19 s.
+      A release from before the last migration ran on today's schema. The runbook section is
+      "Rollback and restore (#438)".
+    - **Neon keys (owner decision, 29 Dec):** they're project-scoped.
+      - `secrets/neon-staging.vars` holds the ShopLocal and AFC staging keys.
+      - `secrets/neon-production.vars` is for the owner's terminal only. Never read it.
+      - An org-wide key was revoked. It's documented in `env-setup.md`.
+    - **Both staging Neon projects keep 6 h of history.** The production window is still the
+      owner's step on `#1931`.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
