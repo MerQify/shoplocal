@@ -94,8 +94,10 @@ export async function payWithTestCard(
   page: Page,
   details: { email: string; name: string; postcode?: string },
 ): Promise<string> {
+  // No `networkidle` wait here: Stripe's page keeps polling, so it never goes idle and the wait
+  // (which has no timeout of its own) held every attempt until the test timed out. `cardFrame`
+  // polls for the form instead.
   await page.waitForURL(STRIPE_CHECKOUT_URL, { timeout: 60_000 });
-  await page.waitForLoadState("networkidle").catch(() => undefined);
 
   const frame = await cardFrame(page);
   await frame.locator('[name="number"]').waitFor({ state: "visible" });

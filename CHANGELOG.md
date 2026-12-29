@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: the staging suite no longer waits for Stripe's page to go quiet (#1945).** The third
+  post-deploy run hung on every attempt at a `networkidle` wait. Stripe's page keeps polling, so it
+  never goes idle, and the wait has no timeout of its own. The trace showed the stall. The card-form
+  poll already waits for what's needed.
+
 - **Ops: the staging suite leaves Stripe's currency toggle alone (#1945).** The second
   post-deploy run reached Stripe's US page but failed on the hidden GBP radio, which Stripe
   re-renders. Adaptive Pricing keeps the session in GBP whatever is shown, so the helper no longer
