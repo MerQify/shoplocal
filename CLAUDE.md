@@ -307,6 +307,11 @@ Policy: `specs/tech-stack.md`. Failures: `docs/developer-portal/runtime-pitfalls
 - **A `useEffect` that closes a UI element on `pathname` change must NOT list that element's `open`
   state in its dependencies** — opening it re-triggers the effect and closes it immediately. Call
   the close function unconditionally and silence the specific lint rule instead.
+- **React 19 resets a `<form action={fn}>` once the action settles, and a controlled `<select>`
+  does not survive it.** It reverts to its server-rendered or first option, while state (and the
+  text that reads it) shows the new value (`#1952`). Every check stays green. To keep what the user
+  sees, submit through `onSubmit` (`preventDefault()`, then `startTransition(() => formAction(fd))`).
+  Detail: `runtime-pitfalls.md`. Other forms with this shape: `#1956`.
 
 ## Windows shell & local development
 
