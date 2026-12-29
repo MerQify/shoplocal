@@ -54,3 +54,41 @@ their own vars files, but an exported variable must not be what decides the targ
 3. Open https://aheed-staging.merqify.com, add any product to the basket and open the basket.
    *Expected:* the shop and basket work normally. Nothing in this slice changes what a shopper
    sees.
+
+## Run 1: 29 Dec 2026 (not independent)
+
+**This run is not independent.** It ran in the same session that built the slice, on Opus 5.5,
+with no `/clear` and no switch to Sonnet 5, as the owner chose for #440. Its results are a check
+by the builder, not a fresh reader's verdict.
+
+**Pre-flight checks:**
+- **Lint, `format:check` and `tsc --noEmit`** all exit 0.
+- **`npm run build`** exits 0, and `check-client-syntax` passes for 201 files.
+- **`npx vitest run --maxWorkers=4`:** 8383 passed and 1 failed. A second full run also had 1
+  failure, but in a different file: `halal-claims` on one run and `image-library-client` on the
+  other. Each failing test took 4–5 s, which is the loaded-machine pattern in `CLAUDE.md`. Run on
+  their own, both files pass (12/12), and the branch touches neither.
+
+| Req | Result | Evidence |
+|-----|--------|----------|
+| R1 | Pass | `--help` exits 0. A missing mode and a missing `--worker` each exit 2. |
+| R2 | Pass | `aheed-store` and `some-other` both exit 2, and the tests assert no runner calls. The table has exactly the four rows from R2. `process.env` appears only in two comments that say it's never read. |
+| R3 | Pass | `curl-json.ts` has no `process.env`. The tests show the token is on stdin only and absent from args and output, and that a missing `CLOUDFLARE_ACCOUNT_ID` exits with zero calls. |
+| R4 | Pass | Both scripts import `lib/curl-json`. `query-worker-logs.ts` has no diff. The retry test passes, and there are 4 attempts (1 plus 3 retries). |
+| R5 | Pass | `--status` runs on both staging Workers and exits 0, printing the current and previous deployments, commits and secret names. The leak grep finds 0. |
+| R6 | Pass | The tests cover: v1 picked, not v2; refusals for no previous deployment, a split deployment and a matching commit, each with 0 POSTs; and exactly one POST carrying the rollback message. Live rollbacks ran on 29 Dec. |
+| R7 | Pass | The tests show a foreign id gives 0 POSTs and exits non-zero, and a valid id gives one POST with the forward message. Live forwards ran on 29 Dec. |
+| R8 | Pass | Tests cover the poll succeeding, `db.ok` false not being accepted, and the 15-minute timeout message. The live runs printed both times (runbook table). |
+| R9 | Pass | `--help` exits 0, `--target production` exits 2, and no `--project`, `--url` or `--database` argument is parsed. |
+| R10 | Pass | The script never names a production vars file. The production-host refusal goes through `productionHostsUnder`. The tests show a non-project host and a production host are both refused before the POST. |
+| R11 | Pass | The tests check `parent_timestamp` is the newest row minus 60 s, one `read_only` endpoint, and that a T outside the window is refused with the exact message. The live re-runs at about 15:05 UTC passed for shoplocal (11.1 s) and afc (10.3 s). This also includes the stricter "older rows present" check, which is recorded as a deviation. |
+| R12 | Pass | The tests show the branch is deleted after a failed proof and after a database error, nothing is deleted when the create fails, and only allowed requests are sent. No restore, reset or default-branch path can be sent. The grep hits for those words are comments and usage text, not request paths. |
+| R13 | Pass | The tests show no leaks. The grep finds 0 hits in both live re-run outputs. |
+| R14 | Pass | Both test files pass 42/42, every named case has its own `it`, and no `fetch(` or `spawnSync` call appears. |
+| R15 | Pass | The runbook table has both Workers, each well under 15 minutes. `--status` now shows `08f3b360` (#782) and `794ca991` (#587) at 100%, the recorded starting versions. Health on both hosts reports `33030b3`, which is `origin/staging`, with `db.ok: true`. |
+| R16 | Pass | The runbook's Neon table has both targets. Branch lists now: ShopLocal has `staging` only, and AFC has `staging` only, with 0 `rehearsal-438-` branches. |
+| R17 | Pass | The secret names and `db.ok` results are stated as observed facts, in the past tense, together with the old-code-on-newer-schema step. |
+| R18 | Pass | There's exactly one heading, with all four decision rows, the failed-migration section, owner commands for both production Workers, the tables, and `Last run: 29 Dec 2026`. |
+| R19 | Pass | Both files are named, with their keys, projects and readers, and `napi_` appears 0 times. |
+| R20 | Pass | The CHANGELOG diff against `origin/staging` names `#438`. |
+| R21 | Pass locally; CI pending | Lint, typecheck, tests (see the pre-flight above), `format:check`, `kms:validate` (0 failing) and the `kms/site-internal` build all pass. **`gates` on the PR has not run yet**, and is confirmed at Ship. |
