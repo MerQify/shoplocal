@@ -76,6 +76,10 @@ Every rule here fails **silently**. Evidence: `docs/developer-portal/runtime-pit
   (`PrismaNeonHttp`), so it observed `P2002`, never raised the `"23505"` the shipped path produces,
   and printed `ALL CHECKS PASSED`. Check which adapter the script constructs against which one the
   code under test resolves, and prefer probing **both** so the predicate's other branch is real too.
+  **Raise the error the same WAY the code does, too.** A serialization conflict inside
+  `$executeRaw` comes back as `P2010` ("raw query failed", with the Postgres code nested inside).
+  The same conflict inside a model operation comes back as `P2034`. `#1949`'s first probe used a
+  raw scratch table, saw `P2010`, and would have pushed the helper to accept the wrong code.
 - **`engineType = "client"`**; runtime code imports from **`@prisma/client/wasm`**, Node scripts
   from the bare specifier. Same for `@aheed/reference-client/wasm`.
 - **Validate DB-touching code with `npm run preview`, never `npm run dev`** — `next dev` cannot load
@@ -303,6 +307,11 @@ Policy: `specs/tech-stack.md`. Failures: `docs/developer-portal/runtime-pitfalls
 - **A `useEffect` that closes a UI element on `pathname` change must NOT list that element's `open`
   state in its dependencies** — opening it re-triggers the effect and closes it immediately. Call
   the close function unconditionally and silence the specific lint rule instead.
+- **React 19 resets a `<form action={fn}>` once the action settles, and a controlled `<select>`
+  does not survive it.** It reverts to its server-rendered or first option, while state (and the
+  text that reads it) shows the new value (`#1952`). Every check stays green. To keep what the user
+  sees, submit through `onSubmit` (`preventDefault()`, then `startTransition(() => formAction(fd))`).
+  Detail: `runtime-pitfalls.md`. Other forms with this shape: `#1956`.
 
 ## Windows shell & local development
 
