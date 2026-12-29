@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: Themes settings keep the saved values on screen after Save (#1952).** On
+  `/staff/themes`, "Theme settings saved." appeared, but the Font preset and Hero style dropdowns
+  jumped back to their old values. The save itself always worked.
+  - **The cause:** React 19 resets a `<form action={fn}>` once the action settles, and the reset
+    moved the controlled dropdowns back to their first-render option.
+  - **The fix:** the form now submits through `onSubmit` (`formAction` inside `startTransition`),
+    so no reset runs. A failed save also keeps the admin's edits now.
+  - **Tested** by `tests/theme-settings-form.test.tsx`, which fails on the old component.
+  - Other forms with the same pattern are checked in #1956.
+
 - **Fix: two checkouts at once no longer leave one shopper on a blank page (#1949).** On a shared
   cell database, `placeOrder`'s `Serializable` transaction could lose a serialization conflict
   (`P2034`/`40001`). The server action then threw, and the shopper saw a blank page. The

@@ -317,8 +317,9 @@ PR #1930 (`6a4b0f6`): steps 1-3 passed on all three staging hosts. Steps 4-12 we
 - **The Meal deals strip** didn't appear, because neither staging store has live promotions, and
   the strip only shows when there are some.
 - **Step 9** was measured in headless Chrome at 360 px with `scripts/verify-mobile-layout.ts`.
-- **One bug,** `#1952`: right after **Save theme settings**, the dropdowns briefly show the old
-  values, even though the save worked.
+- **One bug,** `#1952`: right after **Save theme settings**, the dropdowns showed the old values,
+  even though the save worked. It is fixed by `#1952`: the form now keeps the saved values on
+  screen.
 - **Both stores were put back** on Classic Grocery with Poppins.
 Quick checks (no sign-in) first:
 1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `reference.reachable` is
@@ -339,7 +340,9 @@ Then signed in as a store admin:
    header (**All categories** plus every category), the hero, a shop-by-category grid and the trust
    strip. The form now shows Hero style and three section toggles.
 7. Set Hero style to **Compact**, untick **Deals strip**, choose **Inter**, **Save theme settings** →
-   after a reload: a compact banner, no deals strip, and body text in Inter.
+   straight away, without a reload, "Theme settings saved." and the dropdowns still show
+   **Compact** and **Inter** (`#1952`). The storefront then has a compact banner, no deals strip,
+   and body text in Inter.
 8. **Apply theme** on Restaurant & Takeaway → a menu-section bar (**Full menu** plus sections),
    large menu-section cards and a **Meal deals** strip. Add an in-stock product to the basket and
    open checkout → it loads as normal (stop before paying, or use a Stripe test card).
