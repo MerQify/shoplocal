@@ -221,3 +221,13 @@ jobs:
         run: node scripts/verify-staging-health.mjs https://staging.aheedfoodcentre.co.uk
         env:
           AFC_DIRECT_URL: ${{ secrets.AFC_DIRECT_URL }}
+
+  # #440 — the staging regression suite, after both deploys. A red run does not roll anything back;
+  # it is the record ("green deploys in a row", #1931) and the early warning before a promotion PR,
+  # whose own `staging-e2e / suite` check is what blocks the merge.
+  e2e:
+    needs: [deploy, deploy-afc]
+    uses: ./.github/workflows/staging-e2e.yml
+    with:
+      expected_commit: ${{ github.sha }}
+    secrets: inherit

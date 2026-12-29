@@ -4,8 +4,8 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.3.2"
-updated: 2026-12-18
+version: "1.4.0"
+updated: 2026-12-28
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
@@ -1228,6 +1228,150 @@ trading, and a hand edit that drops a line takes a live storefront offline.
 implementation note. The short version is that Worker Custom Domains cannot be wildcards, and a
 wildcard route plus Universal SSL each cover only one subdomain label, while
 `staging.aheedfoodcentre.nocaped.com` is two deep.
+
+## Staging regression suite (#440)
+
+Five critical journeys, run by Playwright in Chromium, on all three staging hosts:
+
+- `aheed-staging.merqify.com`
+- `srimart-staging.merqify.com`
+- `staging.aheedfoodcentre.co.uk`
+
+The journeys are:
+1. search and add to basket
+2. guest checkout paid on Stripe's test-mode page
+3. signed-in checkout, then the order under the account
+4. guest order lookup, found and refused
+5. staff finding the order and moving it on one step
+
+On SriMart only, Aheed's staff account is also refused SriMart's order queue.
+
+The spec is `specs/2026-12-28-staging-e2e-suite/`. The target list is `e2e/hosts.ts`, and anything
+not in it is refused, every production host included.
+
+### What runs, where and when
+
+One reusable workflow, `.github/workflows/staging-e2e.yml` (job `suite`), has two callers:
+
+- **After every staging deploy:** job `e2e` in `deploy-staging.yml`, after `deploy` and
+  `deploy-afc`. A red run rolls nothing back. It is the record, and the early warning.
+- **On every promotion PR into `main`:** job `staging-e2e` in `gates.yml`. Its check is
+  **`staging-e2e / suite`**, required by the `protect-main` ruleset. It's skipped on PRs into
+  `staging`, because the staging hosts don't run a feature branch's code.
+
+Each run does the following, in order:
+1. Waits up to 20 minutes for all three hosts' `/api/health` to report the expected commit.
+2. Creates or reconciles the e2e accounts (`scripts/e2e-accounts.ts`).
+3. Deletes earlier e2e orders (`scripts/e2e-cleanup.ts`).
+4. Runs the suite.
+5. Deletes this run's orders, even after a failure.
+6. Uploads the Playwright report as the `playwright-report` artifact.
+
+Runs share one concurrency group, `staging-e2e`, so a deploy run and a promotion run never touch
+each other's orders.
+
+**What the suite writes, and only on staging:**
+- **Accounts:** `e2e-customer@example.com`, plus `e2e-staff-<vendorSlug>@example.com` with a
+  `STAFF` role. No account gets `ADMIN`, and the demo accounts are never touched.
+- **Orders:** guest orders use `e2e-guest-<runId>@example.com`, and signed-in orders belong to the
+  e2e customer. All of them are deleted after the run.
+- **Stock:** a `TRACKED` product's stock is added back, except for orders already `CANCELLED`,
+  whose stock the app itself restored.
+- **Addresses:** saved addresses on the e2e customer's account are kept.
+- **Stripe:** test-mode payments stay in Stripe.
+
+Both scripts, and the setup step's database read, refuse a database host that isn't in
+`E2E_DB_HOSTS` (`scripts/lib/e2e-db-guard.ts`). There is no override.
+
+### Running it locally
+
+Set these variables, then run `npm run e2e`. Never paste their values anywhere.
+
+| Variable | Where it comes from |
+|---|---|
+| `E2E_ACCOUNT_PASSWORD` | `secrets/e2e-staging.vars` in the main checkout, the same value as the `staging` environment secret |
+| `E2E_DB_HOSTS` | the same file. It lists the two staging database hosts, comma-separated |
+| `DIRECT_URL` | `secrets/merqify-staging.vars` (shared cell) |
+| `AFC_DIRECT_URL` | `secrets/afc-staging.vars` (Aheed Food Centre cell) |
+
+Before running, check each variable's host one at a time (`CLAUDE.md`, "Config & secrets"), then
+run these steps in order:
+
+```bash
+npx playwright install chromium        # once per machine
+npx tsx scripts/e2e-accounts.ts add --db-env DIRECT_URL
+npx tsx scripts/e2e-accounts.ts add --db-env AFC_DIRECT_URL
+npx tsx scripts/e2e-cleanup.ts --db-env DIRECT_URL
+npx tsx scripts/e2e-cleanup.ts --db-env AFC_DIRECT_URL
+npm run e2e
+npx tsx scripts/e2e-cleanup.ts --db-env DIRECT_URL      # always, after the run
+npx tsx scripts/e2e-cleanup.ts --db-env AFC_DIRECT_URL
+```
+
+In Git Bash, prefix commands with `MSYS_NO_PATHCONV=1`. Otherwise path-looking arguments get
+rewritten (`CLAUDE.md`, "Windows shell").
+
+### Reading a red run
+
+1. Open the failed run, then the `suite` job. The `github` reporter annotates the failing test,
+   and the log names the host project (`[aheed]`, `[srimart]` or `[afc]`).
+2. Download the `playwright-report` artifact and open `index.html`. A test that failed and was
+   retried carries a trace (`trace: on-first-retry`). Open it to see each step's page.
+3. A failure in the Stripe steps that started on a date when nothing in this repository changed
+   usually means Stripe changed its hosted page. Every Stripe selector is in
+   `e2e/support/stripe-checkout.ts`.
+4. `Require the suite's secret and variable` failing means the `staging` environment lost
+   `E2E_ACCOUNT_PASSWORD` or `E2E_DB_HOSTS`. That's an owner fix (below).
+5. `Wait for every staging host…` failing means a host never reported the commit. Check that
+   host's deploy job and its `/api/health` first, before suspecting the suite.
+
+**Counting green deploys in a row** (the Phase 0 gate, `#1931`):
+
+```bash
+gh run list --workflow deploy-staging.yml --branch staging --limit 10 \
+  --json databaseId,headSha,conclusion,createdAt
+```
+
+The newest runs whose `conclusion` is `success` all have a green `e2e / suite` job, because the
+workflow concludes `failure` if it fails. Count back to the first non-success.
+
+### Owner steps (merqify-ai has no admin rights on environments or rulesets)
+
+1. **Set the secret `E2E_ACCOUNT_PASSWORD`** in the GitHub `staging` environment, from
+   `secrets/e2e-staging.vars`. Run this in your own terminal, from the main checkout (`E:\GitRepositories\shoplocal`),
+   signed in as merqifyhub, so the value
+   never appears in a chat:
+   `node -e "process.stdout.write(require('fs').readFileSync('secrets/e2e-staging.vars','utf8').match(/^E2E_ACCOUNT_PASSWORD=\"(.*)\"$/m)[1])" | gh secret set E2E_ACCOUNT_PASSWORD --env staging --repo MerQify/shoplocal`
+2. **Set the variable `E2E_DB_HOSTS`** in the same environment, to the value of the same name in
+   that file. It holds hostnames only, not secrets:
+   `gh variable set E2E_DB_HOSTS --env staging --repo MerQify/shoplocal --body "<the two hosts>"`
+3. **Add `staging-e2e / suite` to the `protect-main` ruleset's required checks,** but only after
+   this suite has merged to `staging` and its first `e2e` job there is green. **Don't do this
+   before the job exists on `staging`.** A required check that nothing reports blocks every
+   promotion PR.
+
+### Checking it still works (post-ship sanity check, `#440`)
+
+Last run: not yet run on staging.
+
+1. **The secret and variable exist.**
+   `gh api repos/MerQify/shoplocal/environments/staging/secrets -q '.secrets[].name'` and the same
+   with `/variables -q '.variables[].name'`.
+   *Expected:* `E2E_ACCOUNT_PASSWORD` among the secrets, and `E2E_DB_HOSTS` among the variables.
+2. **The newest staging deploy ran the suite.**
+   `gh run list --workflow deploy-staging.yml --branch staging --limit 1`, then
+   `gh run view <id> --json jobs -q '.jobs[] | "\(.name) \(.conclusion)"'`.
+   *Expected:* a job `e2e / suite` with conclusion `success`.
+3. **Its report was uploaded.** `gh run view <id> --json artifacts -q '.artifacts[].name'`, or the
+   run's Artifacts list.
+   *Expected:* `playwright-report`.
+4. **It left no e2e orders behind.** As a staff user on `aheed-staging.merqify.com` and
+   `staging.aheedfoodcentre.co.uk`, open `/staff/orders?status=all&q=e2e-` (the search matches
+   order emails).
+   *Expected:* no order. **Fail** if an `e2e-…@example.com` order is listed after the run finished.
+5. **The promotion PR is gated** (after owner step 3). Open the next "Promote … to production" PR.
+   *Expected:* `staging-e2e / suite` is listed as a required check. While it runs or fails, the
+   merge is blocked.
 
 ## Keeping this runbook current
 

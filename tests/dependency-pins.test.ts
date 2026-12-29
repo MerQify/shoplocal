@@ -88,6 +88,10 @@ const PINNED: Record<string, string> = {
   "@iconify-json/lucide": "1.2.122",
   "@iconify-json/ph": "1.2.2",
   "@iconify-json/noto": "1.2.9",
+  // #440 — the staging regression suite. Exact-pinned because each Playwright release is tied to
+  // one browser build (`npx playwright install` fetches the version this package names), and a
+  // floating range would change the browser the promotion gate runs in without a reviewable diff.
+  "@playwright/test": "1.66.1",
 };
 
 /** Anything that lets npm resolve to something other than the literal. */
