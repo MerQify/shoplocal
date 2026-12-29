@@ -6,6 +6,17 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Fix: two checkouts at once no longer leave one shopper on a blank page (#1949).** On a shared
+  cell database, `placeOrder`'s `Serializable` transaction could lose a serialization conflict
+  (`P2034`/`40001`). The server action then threw, and the shopper saw a blank page. The
+  staging suite found it as "1 flaky" on every run.
+  - **The fix:** the transaction is now retried up to 3 times, with a short jittered pause. Only
+    the transaction is retried: the Stripe session is still created once, after commit.
+  - **If every attempt conflicts,** the shopper sees "Lots of people are checking out right now.
+    Please try again — you haven't been charged."
+  - **Proven** with the real WebSocket adapter (`scripts/verify-serializable-retry.ts`), which
+    raises `P2034`.
+
 - **Docs: Phase 0 post-ship record (#438, #440, #1925, #1931).** Covers:
   - the rollback runbook's sanity guide, and production Neon history now 7 days
   - `protect-main` now requiring `staging-e2e / suite`
