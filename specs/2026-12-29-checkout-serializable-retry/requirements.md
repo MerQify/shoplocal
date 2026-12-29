@@ -68,12 +68,15 @@ R10. **A `placeOrder` test with a fake client covers two cases:**
 R11. **`scripts/verify-serializable-retry.ts` exists.** Against a non-production database (it
 refuses hosts listed by `scripts/lib/protected-hosts.ts`), using the `PrismaNeon` WebSocket adapter
 that `getPrismaWs()` uses:
-1. it creates a scratch table
-2. it causes a real serialization conflict between two concurrent `Serializable` interactive
-   transactions
-3. it prints the losing error's `code` and asserts `isSerializationConflict` accepts it
-4. it re-runs the losing side through `runSerializableWithRetry` and asserts it commits
-5. it drops the scratch table, even after a failure
+1. it causes a real serialization conflict between two concurrent `Serializable` interactive
+   transactions that read and update the same `VendorConfig` row through **model operations**,
+   writing back the value already stored
+2. it prints the losing error's `code` and asserts `isSerializationConflict` accepts it
+3. it re-runs the losing side through `runSerializableWithRetry` and asserts it commits
+
+*Changed at Build, 29 Dec 2026:* the first draft used a raw-SQL scratch table. A conflict inside
+`$executeRaw` is reported as `P2010` ("raw query failed"), not `P2034`, so that version proved
+nothing about `placeOrder`, which conflicts inside model operations. See `build-notes.md`.
 
 It exits 0 only if every assertion passed.
 

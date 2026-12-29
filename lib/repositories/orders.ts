@@ -29,6 +29,7 @@ import {
   type TimelineEntry,
 } from "@/lib/order-status";
 import { Prisma } from "@prisma/client";
+import { withSerializableRetry } from "./serializable-retry";
 import type { CancellationMessage, CancellationReason } from "@prisma/client/wasm";
 import type { CancellationNotice } from "@/lib/order-notifications/next-step";
 import {
@@ -79,6 +80,10 @@ import {
  * point needs a live request (see the spec's R9a).
  */
 
+/** #1949 — shown when every checkout attempt lost a serialization conflict. */
+export const CHECKOUT_BUSY_MESSAGE =
+  "Lots of people are checking out right now. Please try again — you haven't been charged.";
+
 export class CheckoutError extends Error {
   constructor(
     readonly code:
@@ -94,7 +99,9 @@ export class CheckoutError extends Error {
       | "SLOT_FULL"
       | "SLOT_CLOSED"
       | "STORE_CLOSED"
-      | "BELOW_PAYMENT_MINIMUM",
+      | "BELOW_PAYMENT_MINIMUM"
+      // #1949 — every attempt lost a serialization conflict; nothing was written or charged.
+      | "CHECKOUT_BUSY",
     message: string,
     /**
      * #988 — why a `DISCOUNT_CODE` refusal happened, so the caller can tell an unknown code (which
@@ -220,7 +227,15 @@ export async function placeOrder(
 
   const payments = getPaymentService();
 
-  const created = await prisma.$transaction(
+  // #1949 — two checkouts on one cell database can conflict under Serializable. The loser is rolled
+  // back in full and run again, up to MAX_ATTEMPTS times. Only this transaction is retried: the
+  // payment session below runs once, after a commit, so a retry can never open two sessions.
+  const retrying = withSerializableRetry(prisma, {
+    label: "placeOrder",
+    onExhausted: () => new CheckoutError("CHECKOUT_BUSY", CHECKOUT_BUSY_MESSAGE),
+  });
+
+  const created = await retrying.$transaction(
     async (tx) => {
       // #1605 — a dated closure / changed-hours override (#1060), read for the order's day. The slot
       // list applies the same rules (`lib/slot-closure.ts`), so a grid loaded before staff saved the
