@@ -73,7 +73,7 @@ spec, the artifact and this file.
   version 1.4.0. `tech-stack.md` goes to 1.9.0.
 - **Tests.** `tests/e2e-staging-suite.test.ts` has 28 tests, covering R3, R5, R6, R7, R8 and R9.
 - **Not `#440`, carried here.** `specs/2026-12-28-critical-alerting/validation.md:170` quoted the
-  Google group's display name "MerqifyHub Enquiries", which failed `tests/company-name.test.ts`.
+  Google group's display name (an old spelling of the company name), which failed `tests/company-name.test.ts`.
   I reworded it to "the owner's Google Groups enquiries list".
 
 **Live evidence from Build.** This isn't validation, which must be re-run from a fresh context.

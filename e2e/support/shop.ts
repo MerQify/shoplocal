@@ -78,8 +78,20 @@ export async function submitCheckout(
     await page.getByRole("textbox", { name: "Postcode" }).fill(host.fulfilment.postcode);
   }
 
-  const slots = page.locator('input[name="fulfilmentSlotId"]:not([disabled])');
-  if (await slots.count()) await slots.first().check();
+  // The slot picker loads after the method is chosen, so counting its radios straight away can
+  // find none and skip it. Validation on 29 Dec 2026 saw exactly that on the AFC host: checkout was
+  // refused with "Please select one of these options". Wait for the page to settle, then require a
+  // slot whenever the picker is shown.
+  await page.waitForLoadState("networkidle");
+  if (await page.getByRole("heading", { name: /Choose a Time/i }).count()) {
+    const slot = page.locator('input[name="fulfilmentSlotId"]:not([disabled])').first();
+    await expect(slot).toBeAttached({ timeout: 15_000 });
+    // The radio is visually hidden (`sr-only`) and the sticky header can cover its label, so a
+    // normal click retries until it times out. Checking it directly is safe: the assertion below
+    // proves the selection registered.
+    await slot.check({ force: true });
+    await expect(slot).toBeChecked();
+  }
 
   await page.getByRole("button", { name: "Continue to payment" }).click();
 }

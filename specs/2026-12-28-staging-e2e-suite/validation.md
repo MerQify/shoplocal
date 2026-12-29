@@ -94,3 +94,61 @@ staging values live in `secrets/merqify-staging.vars` (shared cell) and `secrets
 1. Open the next "Promote … to production" PR and look at its checks.
    *Expected:* a check named **staging-e2e / suite**, which is required. While it runs, or if it
    fails, the merge button is blocked. **Fail** if the PR can merge without it.
+
+## Run 1: Validate, 29 Dec 2026
+
+**This validation is not independent.** It ran in the same Opus session that built the slice, with
+no Clear. That was the owner's choice when asked at the start of Validate.
+
+**Pre-flight.** All on `feature/440-staging-e2e`, from the worktree `E:\GitRepositories\shoplocal-wt-440`.
+- `npm run lint` exits 0.
+- `npm run format:check` passes.
+- `npx tsc --noEmit` is clean.
+- `npm run build` passes, and `check-client-syntax` reports 201 client files.
+- `npx vitest run --maxWorkers=4`, first run: 1 failure, `tests/company-name.test.ts`. The cause
+  was `build-notes.md:76`, which quoted the Google group's display name. **Fixed** by rewording it.
+- After that fix and the R11 fix below, the run was repeated from the top: 580 files passed, 8342
+  tests, 0 failed.
+
+| Req | Result | Evidence |
+|-----|--------|----------|
+| R1 | Pass | `1.66.1` declared bare. The dependency-pins tests for it pass. `tech-stack.md:166` names it. |
+| R2 | Pass | `testDir "e2e"`. No `webkit`, `firefox` or `webServer` (the only grep hit is a comment saying there isn't one). Setup and journey projects per host, with `dependencies`. Retries and trace as specified. Reporters `list`, `html`, and `github` in CI. `--list` shows 19 tests in 3 files. All three output paths are gitignored. |
+| R3 | Pass | 7 host tests pass, including the four production hosts refused. `assertStagingHost` is called in the config. |
+| R4 | Pass | 0 vitest test names under `e2e/`. A planted type error in `e2e/hosts.ts` was reported by `tsc` (reverted). eslint lints `e2e/` and `playwright.config.ts`. |
+| R5 | Pass | 4 roster tests pass. The imports are `e2e/hosts` (data) and a type-only `demo-roster` import. |
+| R6 | Pass | 2 tests pass. An empty `E2E_ACCOUNT_PASSWORD` exits 1, names the variable, and nothing is connected. `demoAuthOptions` is reused. |
+| R7 | Pass | 4 cleanup tests pass. The query narrows by prefix and suffix, then `isE2eOrder`'s exact pattern decides each row. |
+| R8 | Pass | 7 guard tests pass. Live negative: a staging host absent from `E2E_DB_HOSTS` was refused with exit 1, "Nothing was connected or written". No bypass flag exists. |
+| R9 | Pass, with the build-notes deviation | Setup passed on all three hosts. UI sign-in: `signIn(` is called only in `cross-vendor.spec.ts`, and `saveSignedInState(` only in the setup file. The validation row's `/login` grep doesn't apply (build-notes deviation 6). |
+| R10–R14 | Pass, after a fix | See "R11 fix" below. Final run: 19 passed, 0 skipped, 0 flaky, 1.2 minutes. A second confirmation run gave the same result. |
+| R15 | Pass | Only `e2e/support/stripe-checkout.ts` contains `checkout.stripe.com`. `mode: "serial"` is set in the journeys file. |
+| R16 | Pass | Read item by item. actionlint 1.7.12 (binary release, `-shellcheck=` off) found no errors in all three workflows. |
+| R17 | Pass | The diff adds only the `e2e` job, with `needs: [deploy, deploy-afc]`, `expected_commit: github.sha` and `secrets: inherit`. |
+| R18 | Pass locally; CI half at Ship | The diff adds only the `staging-e2e` job with `if: github.base_ref == 'main'`. **Unverified here:** that the check shows as skipped on the PR into `staging`. That needs the PR. |
+| R19 | Pass | Accounts added and cleanup run on both databases, each exiting 0. Then `npm run e2e`: 19 passed. |
+| R20 | Pass | After cleanup, a read-only count of e2e-marked orders is **0** on both databases. |
+| R21 | Pass | 0 `ErrorEvent` rows on both databases in the run window (01:27:53 to 01:29:08 UTC). Also 0 across the whole session window, 01:15 to about 01:35 UTC, which includes the two failed runs. |
+| R22 | **Unverified, at Ship** | It needs the merge to `staging` and owner steps 1 and 2 (the secret and variable). |
+| R23 | Pass | The section has everything R23 asks for: the check name appears 3 times, and the step-3 condition is present. The only password-like line reads the value from the file and contains no value. |
+| R24 | Pass | `kms:validate` has 0 failing. `check-generated` is current. `kms:coverage` baseline matches. `kms/site-internal` was rebuilt after the last docs edit, with 461 pages indexed. |
+| R25 | Pass | `[Unreleased]` has the `#440` entry. |
+| R26 | Pass | See pre-flight. |
+
+**R11 fix (`/fix`, in `e2e/support/shop.ts`).** Run 1 failed journey 3 on the AFC host. Checkout
+was refused with "Please select one of these options", because the slot picker loads after the
+method is chosen, so the helper had counted 0 slots and skipped choosing one. Run 2 then waited
+correctly, but the hidden (`sr-only`) radio couldn't be clicked under the sticky header.
+
+The fix:
+1. Wait for `networkidle`.
+2. When the "Choose a Time" heading is present, require a slot.
+3. Check it with `force: true`.
+4. Assert `toBeChecked()`.
+
+The build-time run had passed only by chance of timing. Two full runs after the fix both passed,
+19 of 19. Cleanup ran after every run.
+
+**Spec note.** R14's text names `e2e-staff-aheed@example.com`, but R5's own rule
+(`e2e-staff-<vendorSlug>`) with the real slug gives `e2e-staff-aheed-food-centre@example.com`. The
+artifact follows R5, which is correct (build-notes deviation 3). No spec defect affects behaviour.
