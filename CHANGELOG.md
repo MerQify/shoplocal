@@ -6,6 +6,14 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: Phase 0 post-ship record (#438, #440, #1925, #1931).** Covers:
+  - the rollback runbook's sanity guide, and production Neon history now 7 days
+  - `protect-main` now requiring `staging-e2e / suite`
+  - #1925's staging checks 4–12, run on 29 Dec, which found bug #1952
+  - a CLAUDE.md rule: a secrets file the owner will fill is created with the shell, never the
+    assistant's file tools
+  - the roadmap row and handoff for #438
+
 - **Ops: rollback and Neon restore, rehearsed and timed on staging (#438).** This is Phase 0
   slice 4.
   - **`scripts/worker-rollback.ts`** rolls an app Worker back to the previous deployment, or
