@@ -1320,10 +1320,21 @@ rewritten (`CLAUDE.md`, "Windows shell").
 3. A failure in the Stripe steps that started on a date when nothing in this repository changed
    usually means Stripe changed its hosted page. Every Stripe selector is in
    `e2e/support/stripe-checkout.ts`.
+   - **Stripe shows GitHub's runners a different page from a local run.** The runners are in the
+     US, so they get a US-dollar toggle, a US billing country with ZIP, and Link opt-in, and no
+     "Card" button (`#1945`). A Stripe fix that passes locally proves nothing about CI. Check it
+     against the run's trace.
+   - **Never wait for `networkidle` on Stripe's page.** It keeps polling, and the wait has no
+     timeout of its own, so it hangs until the test times out.
 4. `Require the suite's secret and variable` failing means the `staging` environment lost
    `E2E_ACCOUNT_PASSWORD` or `E2E_DB_HOSTS`. That's an owner fix (below).
 5. `Wait for every staging host…` failing means a host never reported the commit. Check that
    host's deploy job and its `/api/health` first, before suspecting the suite.
+6. **Journey 2 is "flaky" on SriMart or Aheed, because the first attempt never reached Stripe.**
+   That is `#1949`, not the suite. The two hosts share one database, and their checkouts run
+   together. `placeOrder`'s serializable transaction then aborts one checkout ("write conflict or
+   a deadlock"), and that shopper sees a blank page. The retry passes. Each occurrence logs an
+   `ErrorEvent` on `POST /checkout`.
 
 **Counting green deploys in a row** (the Phase 0 gate, `#1931`):
 
@@ -1340,19 +1351,32 @@ workflow concludes `failure` if it fails. Count back to the first non-success.
 1. **Set the secret `E2E_ACCOUNT_PASSWORD`** in the GitHub `staging` environment, from
    `secrets/e2e-staging.vars`. Run this in your own terminal, from the main checkout (`E:\GitRepositories\shoplocal`),
    signed in as merqifyhub, so the value
-   never appears in a chat:
-   `node -e "process.stdout.write(require('fs').readFileSync('secrets/e2e-staging.vars','utf8').match(/^E2E_ACCOUNT_PASSWORD=\"(.*)\"$/m)[1])" | gh secret set E2E_ACCOUNT_PASSWORD --env staging --repo MerQify/shoplocal`
+   never appears in a chat. In Windows PowerShell, use `--body` and not a pipe, because 5.1 can
+   add a line ending to piped input. The first command prints only the length:
+   ```powershell
+   $pw = [regex]::Match((Get-Content secrets\e2e-staging.vars -Raw), '(?m)^E2E_ACCOUNT_PASSWORD="(.*)"\r?$').Groups[1].Value
+   $pw.Length
+   gh secret set E2E_ACCOUNT_PASSWORD --env staging --repo MerQify/shoplocal --body $pw
+   Remove-Variable pw
+   ```
+   Done on 29 Dec 2026.
 2. **Set the variable `E2E_DB_HOSTS`** in the same environment, to the value of the same name in
    that file. It holds hostnames only, not secrets:
-   `gh variable set E2E_DB_HOSTS --env staging --repo MerQify/shoplocal --body "<the two hosts>"`
+   `gh variable set E2E_DB_HOSTS --env staging --repo MerQify/shoplocal --body "<the two hosts>"`.
+   Done on 29 Dec 2026.
 3. **Add `staging-e2e / suite` to the `protect-main` ruleset's required checks,** but only after
    this suite has merged to `staging` and its first `e2e` job there is green. **Don't do this
    before the job exists on `staging`.** A required check that nothing reports blocks every
-   promotion PR.
+   promotion PR. **Ready since 29 Dec 2026:** the first green `e2e` job was run 52490136282.
 
 ### Checking it still works (post-ship sanity check, `#440`)
 
-Last run: not yet run on staging.
+Last run: 2026-12-29, on `staging` = `33030b36` (deploy run 52490136282), also posted on `#440`.
+- Steps 1–3 passed: the suite reported 18 passed and 1 flaky.
+- Step 4 was checked with a read-only database count instead of the staff page: 0 e2e orders on
+  both staging databases.
+- Step 5 waits for owner step 3.
+- The one flaky test is `#1949`, a real checkout bug the suite found (see "Reading a red run").
 
 1. **The secret and variable exist.**
    `gh api repos/MerQify/shoplocal/environments/staging/secrets -q '.secrets[].name'` and the same
@@ -1362,7 +1386,8 @@ Last run: not yet run on staging.
    `gh run list --workflow deploy-staging.yml --branch staging --limit 1`, then
    `gh run view <id> --json jobs -q '.jobs[] | "\(.name) \(.conclusion)"'`.
    *Expected:* a job `e2e / suite` with conclusion `success`.
-3. **Its report was uploaded.** `gh run view <id> --json artifacts -q '.artifacts[].name'`, or the
+3. **Its report was uploaded.**
+   `gh api repos/MerQify/shoplocal/actions/runs/<id>/artifacts -q '.artifacts[].name'`, or the
    run's Artifacts list.
    *Expected:* `playwright-report`.
 4. **It left no e2e orders behind.** As a staff user on `aheed-staging.merqify.com` and
