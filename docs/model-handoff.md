@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.181.0"
+version: "1.182.0"
 updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -1667,8 +1667,11 @@ All facts in this section require live verification:
   `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
   PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
   (29 Dec); slice 4 (`#438`) MERGED TO STAGING AND REHEARSED, NOT PROMOTED (29 Dec). ALL FOUR
-  SLICES ARE ON STAGING. Phase 0 now needs the promotion (owner go-ahead) and the owner steps on
-  `#1931`. The suite found `#1949` (see slice 3).**
+  SLICES ARE ON STAGING, AND BOTH OWNER STEPS ARE DONE (29 Dec).**
+  - **What's left:** the gate. It needs 5 consecutive green staging deploys (4 so far: `33030b3`,
+    `f9a960d`, `3bb5ad1` and `b13b6ad`, the last being `#1949`'s fix), then the promotion, then a
+    production alert proof.
+  - **The plan (owner, 29 Dec):** `#1952` makes the 5th green deploy, then the promotion.
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1727,11 +1730,15 @@ All facts in this section require live verification:
     - **Stripe looks different on CI.** GitHub's runners are in the US, so Stripe shows them its US
       layout, and a Stripe fix that passes locally proves nothing there. Never wait for
       `networkidle` on Stripe's page.
-    - **The suite found `#1949`, a real checkout bug** (Backlog, P10, needs `/propose`).
-      - Two checkouts at the same moment on one cell database: `placeOrder`'s `Serializable`
-        transaction aborts one of them with no retry, and that shopper gets a blank page.
-      - It happens once per CI run on the shared cell, because Aheed and SriMart check out
-        together. It shows as "1 flaky", and R21 fails on CI until it's fixed.
+    - **The suite found `#1949`, a real checkout bug. It is fixed on `staging`** (PR #1954,
+      `b13b6ad`, `specs/2026-12-29-checkout-serializable-retry/`; In Review).
+      - **The bug:** `placeOrder`'s `Serializable` transaction lost a write conflict when Aheed and
+        SriMart checked out together, and that shopper got a blank page.
+      - **The fix:** the transaction is retried up to 3 times (`withSerializableRetry`). If every
+        attempt conflicts, the shopper gets `CHECKOUT_BUSY`'s "please try again".
+      - **Since the fix,** the suite reports 19 passed, 0 flaky.
+      - **A trap found while building it:** a conflict inside raw SQL comes back as `P2010`, not
+        `P2034`.
     - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
       `E2E_DB_HOSTS` variable are set in the `staging` environment.
     - **Owner step 3 is done (29 Dec):** `protect-main` requires `staging-e2e / suite`, so every
