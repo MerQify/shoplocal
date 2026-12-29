@@ -46,3 +46,41 @@ one at a time in the process environment, and print the host only (`CLAUDE.md`).
 2. On `aheed-staging.merqify.com`, add an item to the basket and go through checkout to Stripe's
    page. Stop there.
    *Expected:* Stripe's payment page opens as normal. **Fail** if the page is blank.
+
+## Run 1: 29 Dec 2026 (not independent)
+
+**This run is not independent.** It ran in the same session that built the slice, on Opus 5.5,
+with no `/clear`.
+
+**Pre-flight checks:**
+- **Lint, `format:check` and `tsc`** all exit 0.
+- **`npm run build`** exits 0, with 201 client files parsing on Safari 15.4.
+- **`vitest --maxWorkers=4`:** 8400 passed and 1 failed. The failure was `halal-claims`, the same
+  test that failed under load at #438's validation. It passes alone, and it is unrelated.
+
+**A false alarm that led to a real fix (`e90fd6c2`):**
+- **What I suspected:** that `withSerializableRetry` called `$transaction` detached from the
+  client, and so lost `this`.
+- **What was actually true:** a new class-based test passed against the old code. A parenthesised
+  call keeps its receiver, so there was no bug.
+- **What was kept:** the explicit `.apply(client, args)` and the test, as a guard against a future
+  refactor.
+- **The real gap it exposed:** the probe had never run the exact path `placeOrder` takes,
+  `withSerializableRetry(prisma).$transaction` on a real client. Check 3 now does.
+
+| Req | Result | Evidence |
+|-----|--------|----------|
+| R1 | Pass | `MAX_ATTEMPTS = 3`, `SerializationRetryExhausted`, `isSerializationConflict` and `runSerializableWithRetry` are all exported, along with `withSerializableRetry` and `pauseBefore`. |
+| R2 | Pass | Tests: `P2034` and `40001` return true; `P2002`, `23505`, a plain `Error`, `undefined`, `null` and the string `"40001"` return false. |
+| R3 | Pass | Tests: 1, 2 and 3 calls; `SerializationRetryExhausted`; a non-conflict error re-thrown by identity; the pause bounds over 4 random values; `[100, 200]` with `random = 0.5`. |
+| R4 | Pass | The test shows 3 lines (2 retries and 1 give-up), each starting `[serializable-retry] placeOrder: attempt`, with no buyer email. Live, the probe printed `[serializable-retry] verify-1949: attempt 1 of 3 conflicted; retrying in 50ms`. |
+| R5 | Pass | The purity and client-injection tests pass unchanged. |
+| R6 | Pass | `retrying.$transaction(` replaces `prisma.$transaction(`. The options (`Serializable`, 5000, 10000) are unchanged, and the payment block comes after it, outside. R10 shows the payment step runs once after a retry. |
+| R7 | Pass | `"CHECKOUT_BUSY"` is in the union, and `CHECKOUT_BUSY_MESSAGE` is the exact text, thrown via `onExhausted`. |
+| R8 | Pass | `tests/place-order-code-throttle.test.ts` shows the action returns `{ error: CHECKOUT_BUSY_MESSAGE }` with no redirect. |
+| R9 | Pass | `tests/serializable-retry.test.ts` passes 14/14. |
+| R10 | Pass | `orders.test.ts`: 1 conflict gives 2 calls, 1 order and the payment run once. 3 conflicts give `CHECKOUT_BUSY`, 0 orders and the payment run 0 times. |
+| R11 | Pass | This ran on a throwaway branch of the ShopLocal staging project, `verify-1949-20261229T182149`, which was deleted afterwards; the `.env` dev branch has expired. The real adapter's code was **`P2034`**, accepted. A live conflict inside `withSerializableRetry(prisma).$transaction` was retried after 50 ms and committed on attempt 2. `ALL CHECKS PASSED`, exit 0. |
+| R12 | Pending Ship | This needs the post-merge `deploy-staging` run. |
+| R13 | Pass | The CHANGELOG diff names `#1949`. |
+| R14 | Pass locally; CI pending | Lint, typecheck, format and the tests above pass. `gates` is confirmed at Ship. |
