@@ -1510,7 +1510,9 @@ created, and the script looked the branch up by name, found nothing, and exited.
 only on curl exits that mean the request never left (`6`, `7`, `35`).
 
 **History window:** both staging projects keep **6 hours**. A point-in-time branch can only reach
-back that far. The production window is the owner's step on #1931 (at least 7 days).
+back that far. **Production keeps 7 days**: on 29 Dec 2026 the owner raised both production
+projects, ShopLocal (`ep-dry-mouse`) and AFC (`ep-weathered-leaf`), for #1931. `uk-location-reference`
+is rebuilt from source rather than restored, so it doesn't need a longer window.
 
 **In production (owner only, Neon console):**
 1. Open the project, then Branches → the production branch → Create branch, with "Data as of" set

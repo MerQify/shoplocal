@@ -1764,8 +1764,9 @@ All facts in this section require live verification:
       - `secrets/neon-staging.vars` holds the ShopLocal and AFC staging keys.
       - `secrets/neon-production.vars` is for the owner's terminal only. Never read it.
       - An org-wide key was revoked. It's documented in `env-setup.md`.
-    - **Both staging Neon projects keep 6 h of history.** The production window is still the
-      owner's step on `#1931`.
+    - **Both staging Neon projects keep 6 h of history.** On 29 Dec the owner raised both
+      production projects, ShopLocal (`ep-dry-mouse`) and AFC (`ep-weathered-leaf`), to **7 days**,
+      which completes that `#1931` step.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch
