@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.178.0"
-updated: 2026-12-28
+version: "1.180.0"
+updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -1665,8 +1665,9 @@ All facts in this section require live verification:
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
   `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
-  PROMOTED (28 Dec); slice 3 (`#440`) BUILT, NOT VALIDATED, NOT PUSHED (28 Dec); slice 4 NOT
-  STARTED.**
+  PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
+  (29 Dec); slice 4 (`#438`) BUILT AND REHEARSED ON STAGING, NOT VALIDATED, NOT PUSHED (29 Dec).
+  The suite found `#1949` (see slice 3).**
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
@@ -1712,24 +1713,55 @@ All facts in this section require live verification:
     - **Worktree** `E:\GitRepositories\shoplocal-wt-437` (branch `docs/437-document`):
       `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so `rmdir` it before
       removing either worktree.
-  - **Slice 3 (`#440`) staging regression suite:** worktree `E:\GitRepositories\shoplocal-wt-440`,
-    branch `feature/440-staging-e2e`. It's built on `docs/437-document`, so its PR carries that
-    branch's two commits too. Spec `specs/2026-12-28-staging-e2e-suite/`; read `build-notes.md`
-    first.
+  - **Slice 3 (`#440`) staging regression suite:**
+    - **On `staging`:** PR #1944, squash `25535158`. It also carried `#437`'s two Document commits.
+    - **CI fixes for Stripe, issue `#1945`:** PRs #1946, #1947 and #1948. The last is `33030b36`.
+    - **Board:** `#440` and `#1945` are In Review, and both close at promotion.
+    - **Spec:** `specs/2026-12-28-staging-e2e-suite/`. `validation.md` has Run 1, which was not
+      independent, and the R22 iterations.
+    - **Runbook:** the "Staging regression suite (#440)" section, including how to read a red run.
     - **What it is:** Playwright, five journeys on the three staging hosts. It runs after every
-      staging deploy and on PRs into `main`, as `staging-e2e / suite`.
-    - **Live run at Build:** 19 passed. That wasn't independent validation.
-    - **Owner steps:**
-      1. **Before the first CI run:** set the `E2E_ACCOUNT_PASSWORD` secret and the `E2E_DB_HOSTS`
-         variable in the GitHub `staging` environment, from `secrets/e2e-staging.vars` in the main
-         checkout. The commands are in the runbook section.
-      2. **Only once its `e2e` job is green on `staging`:** add `staging-e2e / suite` to
-         `protect-main`.
+      staging deploy, as the `e2e` job, and on PRs into `main`, as `staging-e2e / suite`.
+    - **First green post-deploy run:** 52490136282, with 18 passed and 1 flaky.
+    - **Stripe looks different on CI.** GitHub's runners are in the US, so Stripe shows them its US
+      layout, and a Stripe fix that passes locally proves nothing there. Never wait for
+      `networkidle` on Stripe's page.
+    - **The suite found `#1949`, a real checkout bug** (Backlog, P10, needs `/propose`).
+      - Two checkouts at the same moment on one cell database: `placeOrder`'s `Serializable`
+        transaction aborts one of them with no retry, and that shopper gets a blank page.
+      - It happens once per CI run on the shared cell, because Aheed and SriMart check out
+        together. It shows as "1 flaky", and R21 fails on CI until it's fixed.
+    - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
+      `E2E_DB_HOSTS` variable are set in the `staging` environment.
+    - **Owner step 3 is still owed:** add `staging-e2e / suite` to `protect-main`. It is ready now.
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass (`fda762c7`,
+      `ed8c5ecc`) is carried by slice 4's branch, so it reaches `staging` with `#438`'s PR.
     - **The e2e accounts already exist on both staging databases,** under the password in that
       file.
     - **No staging vendor has an untracked product,** so runs buy tracked stock, and cleanup puts
       it back.
     - **Follow-up:** `#1943`, saved addresses left by the cleanup.
+  - **Slice 4 (`#438`) rollback and Neon restore rehearsal:**
+    - **Where it is:** branch `feature/438-rollback-rehearsal` in worktree
+      `E:\GitRepositories\shoplocal-wt-440`. It is not pushed yet.
+    - **Spec:** `specs/2026-12-29-rollback-restore-rehearsal/`. The build notes list the
+      deviations.
+    - **Next step:** Validate from a fresh context.
+    - **What it is:**
+      - `scripts/worker-rollback.ts` (`--status`, `--rollback`, `--forward`) works on the four app
+        Workers only, over `curl`.
+      - `scripts/neon-restore-rehearsal.ts --target shoplocal|afc` works on staging only, and
+        never restores in place.
+    - **Run them from the main checkout,** which holds `secrets/`.
+    - **Rehearsed on 29 Dec.** Rollbacks took 29 s and 17 s, and Neon branches took 7 s and 19 s.
+      A release from before the last migration ran on today's schema. The runbook section is
+      "Rollback and restore (#438)".
+    - **Neon keys (owner decision, 29 Dec):** they're project-scoped.
+      - `secrets/neon-staging.vars` holds the ShopLocal and AFC staging keys.
+      - `secrets/neon-production.vars` is for the owner's terminal only. Never read it.
+      - An org-wide key was revoked. It's documented in `env-setup.md`.
+    - **Both staging Neon projects keep 6 h of history.** The production window is still the
+      owner's step on `#1931`.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch

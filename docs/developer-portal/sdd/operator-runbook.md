@@ -1320,10 +1320,21 @@ rewritten (`CLAUDE.md`, "Windows shell").
 3. A failure in the Stripe steps that started on a date when nothing in this repository changed
    usually means Stripe changed its hosted page. Every Stripe selector is in
    `e2e/support/stripe-checkout.ts`.
+   - **Stripe shows GitHub's runners a different page from a local run.** The runners are in the
+     US, so they get a US-dollar toggle, a US billing country with ZIP, and Link opt-in, and no
+     "Card" button (`#1945`). A Stripe fix that passes locally proves nothing about CI. Check it
+     against the run's trace.
+   - **Never wait for `networkidle` on Stripe's page.** It keeps polling, and the wait has no
+     timeout of its own, so it hangs until the test times out.
 4. `Require the suite's secret and variable` failing means the `staging` environment lost
    `E2E_ACCOUNT_PASSWORD` or `E2E_DB_HOSTS`. That's an owner fix (below).
 5. `Wait for every staging host…` failing means a host never reported the commit. Check that
    host's deploy job and its `/api/health` first, before suspecting the suite.
+6. **Journey 2 is "flaky" on SriMart or Aheed, because the first attempt never reached Stripe.**
+   That is `#1949`, not the suite. The two hosts share one database, and their checkouts run
+   together. `placeOrder`'s serializable transaction then aborts one checkout ("write conflict or
+   a deadlock"), and that shopper sees a blank page. The retry passes. Each occurrence logs an
+   `ErrorEvent` on `POST /checkout`.
 
 **Counting green deploys in a row** (the Phase 0 gate, `#1931`):
 
@@ -1340,19 +1351,32 @@ workflow concludes `failure` if it fails. Count back to the first non-success.
 1. **Set the secret `E2E_ACCOUNT_PASSWORD`** in the GitHub `staging` environment, from
    `secrets/e2e-staging.vars`. Run this in your own terminal, from the main checkout (`E:\GitRepositories\shoplocal`),
    signed in as merqifyhub, so the value
-   never appears in a chat:
-   `node -e "process.stdout.write(require('fs').readFileSync('secrets/e2e-staging.vars','utf8').match(/^E2E_ACCOUNT_PASSWORD=\"(.*)\"$/m)[1])" | gh secret set E2E_ACCOUNT_PASSWORD --env staging --repo MerQify/shoplocal`
+   never appears in a chat. In Windows PowerShell, use `--body` and not a pipe, because 5.1 can
+   add a line ending to piped input. The first command prints only the length:
+   ```powershell
+   $pw = [regex]::Match((Get-Content secrets\e2e-staging.vars -Raw), '(?m)^E2E_ACCOUNT_PASSWORD="(.*)"\r?$').Groups[1].Value
+   $pw.Length
+   gh secret set E2E_ACCOUNT_PASSWORD --env staging --repo MerQify/shoplocal --body $pw
+   Remove-Variable pw
+   ```
+   Done on 29 Dec 2026.
 2. **Set the variable `E2E_DB_HOSTS`** in the same environment, to the value of the same name in
    that file. It holds hostnames only, not secrets:
-   `gh variable set E2E_DB_HOSTS --env staging --repo MerQify/shoplocal --body "<the two hosts>"`
+   `gh variable set E2E_DB_HOSTS --env staging --repo MerQify/shoplocal --body "<the two hosts>"`.
+   Done on 29 Dec 2026.
 3. **Add `staging-e2e / suite` to the `protect-main` ruleset's required checks,** but only after
    this suite has merged to `staging` and its first `e2e` job there is green. **Don't do this
    before the job exists on `staging`.** A required check that nothing reports blocks every
-   promotion PR.
+   promotion PR. **Ready since 29 Dec 2026:** the first green `e2e` job was run 52490136282.
 
 ### Checking it still works (post-ship sanity check, `#440`)
 
-Last run: not yet run on staging.
+Last run: 2026-12-29, on `staging` = `33030b36` (deploy run 52490136282), also posted on `#440`.
+- Steps 1–3 passed: the suite reported 18 passed and 1 flaky.
+- Step 4 was checked with a read-only database count instead of the staff page: 0 e2e orders on
+  both staging databases.
+- Step 5 waits for owner step 3.
+- The one flaky test is `#1949`, a real checkout bug the suite found (see "Reading a red run").
 
 1. **The secret and variable exist.**
    `gh api repos/MerQify/shoplocal/environments/staging/secrets -q '.secrets[].name'` and the same
@@ -1362,7 +1386,8 @@ Last run: not yet run on staging.
    `gh run list --workflow deploy-staging.yml --branch staging --limit 1`, then
    `gh run view <id> --json jobs -q '.jobs[] | "\(.name) \(.conclusion)"'`.
    *Expected:* a job `e2e / suite` with conclusion `success`.
-3. **Its report was uploaded.** `gh run view <id> --json artifacts -q '.artifacts[].name'`, or the
+3. **Its report was uploaded.**
+   `gh api repos/MerQify/shoplocal/actions/runs/<id>/artifacts -q '.artifacts[].name'`, or the
    run's Artifacts list.
    *Expected:* `playwright-report`.
 4. **It left no e2e orders behind.** As a staff user on `aheed-staging.merqify.com` and
@@ -1372,6 +1397,150 @@ Last run: not yet run on staging.
 5. **The promotion PR is gated** (after owner step 3). Open the next "Promote … to production" PR.
    *Expected:* `staging-e2e / suite` is listed as a required check. While it runs or fails, the
    merge is blocked.
+
+## Rollback and restore (#438)
+
+What to do when a deploy goes bad. Both procedures were rehearsed and timed on staging on
+29 Dec 2026, and the numbers below are what happened, not estimates. Spec:
+`specs/2026-12-29-rollback-restore-rehearsal/`.
+
+### Which one: roll back, restore, or fix forward
+
+| What went wrong | Do this | Why |
+|---|---|---|
+| A bad deploy whose schema change was add-only, or had no schema change | **Roll back the application** (`worker-rollback.ts --rollback`) | The previous code runs fine on the newer schema. The add-only migration check (#1932) is what keeps that true, and it was seen to hold on 29 Dec: a release from before the 25 Dec migration served healthily on today's schema. |
+| A bad migration that only added (a column, table or index) | **Fix forward**: a new PR, through staging | Rolling back the code leaves the added columns unused and harmless. Removing them is itself a destructive migration, which #1932 makes an owner decision. |
+| Data lost or corrupted (a bad script, a wrong `UPDATE`, rows deleted) | **Restore from a point-in-time Neon branch.** Owner only. | A rollback restores code, not data. Branch the database as of just before the damage, compare, and copy back what's needed. Restore a whole branch in place only if the owner decides to. |
+| A wrong config value or secret (a key rotated, a URL mistyped) | **Fix the secret** (`wrangler secret put` or the dashboard). Don't roll back. | A rollback wouldn't fix it: the 29 Dec rollbacks kept the same secret names (see below). |
+
+Rolling back changes only the app Worker. The scheduler and inbound-email Workers of each cell
+deploy separately, and roll back the same way in the Cloudflare dashboard (Workers → the Worker →
+Deployments). They weren't rehearsed.
+
+### Application rollback
+
+`scripts/worker-rollback.ts` runs over `curl`, because `wrangler` can't reach Cloudflare's API from
+the owner's machine. Run it from the main checkout, which holds `secrets/`:
+
+1. **See what you'd roll back to:**
+   `npx tsx scripts/worker-rollback.ts --worker <worker> --status`.
+   It prints the current and previous deployments, each version's commit, and its secret names.
+   **Note the current version id: it's your way back.**
+2. **Roll back:** `npx tsx scripts/worker-rollback.ts --worker <worker> --rollback`.
+   It deploys the version the previous deployment served at 100%. It then waits until
+   `/api/health` reports that version's commit with `db.ok: true`, and prints the times.
+3. **Return, or move to any recent version:**
+   `npx tsx scripts/worker-rollback.ts --worker <worker> --forward <version-id>`.
+
+**Which Workers:** `aheed-store-staging`, `afc-store-staging`, `aheed-store-production` and
+`afc-store-production`, each tied to its own `secrets/*.vars` file. The script refuses any other.
+
+**After a rollback, the next merge to that branch deploys forward again as normal.** A rollback is
+a stop-gap until the fix is merged, not a state to leave in place.
+
+**Production is the owner's, from their own terminal.** These commands are for when the owner
+decides to roll back:
+
+```
+! npx tsx scripts/worker-rollback.ts --worker aheed-store-production --status
+! npx tsx scripts/worker-rollback.ts --worker aheed-store-production --rollback
+! npx tsx scripts/worker-rollback.ts --worker afc-store-production --status
+! npx tsx scripts/worker-rollback.ts --worker afc-store-production --rollback
+```
+
+The Cloudflare dashboard does the same: Workers → the Worker → Deployments → Rollback. It doesn't
+confirm health afterwards, so check `/api/health` yourself.
+
+#### Measured on staging, 29 Dec 2026
+
+The times are from script start. A real incident also includes the time it takes to decide.
+
+| Worker | From → to | Starting version | Script start → deploy | Deploy → health confirmed | Total |
+|---|---|---|---|---|---|
+| `aheed-store-staging` | `33030b3` → `694ee1f` (rollback) | `08f3b360` (#782) | 15.5 s | 13.6 s | **29.1 s** |
+| `aheed-store-staging` | `694ee1f` → `33030b3` (forward) | | 3.0 s | 12.8 s | 15.8 s |
+| `afc-store-staging` | `33030b3` → `694ee1f` (rollback) | `794ca991` (#587) | 4.1 s | 13.0 s | **17.1 s** |
+| `afc-store-staging` | `694ee1f` → `33030b3` (forward) | | 4.7 s | 11.4 s | 16.0 s |
+| `aheed-store-staging` | `33030b3` → `2defae5`, from before the 25 Dec migration | | 2.8 s | 12.3 s | 15.0 s |
+| `aheed-store-staging` | `2defae5` → `33030b3` (return) | | 3.0 s | 13.0 s | 16.0 s |
+
+Every rollback was well inside the 15-minute target. Afterwards, both Workers served their
+starting version at 100% (`--status`).
+
+**What was observed:**
+
+- **Health while rolled back:** `aheed-staging` and `srimart-staging` both served `694ee1f` with
+  `db.ok: true` and the reference database reachable. `staging.aheedfoodcentre.co.uk` did the same.
+- **Old code on a newer schema:** no migration separates `694ee1f` from `33030b3`, so the extra
+  step to `2defae5` was added to test this. `2defae5` is the last staging release before
+  `20261225120000_multi_theme_storefronts`, an add-only migration. It served on today's schema with
+  `db.ok: true`, the reference database reachable, and `HTTP 200` on both shops' home pages.
+- **Secrets:** each rolled-back version carried exactly the same secret names as the version it
+  replaced: 25 on `aheed-store-staging` and 26 on `afc-store-staging`.
+  **Not tested:** whether a secret whose value was changed between two versions comes back at its
+  old value (`#1950`). After rolling back across a rotation, check whatever uses that secret.
+- **Each release made exactly one deployment.** The deploy workflow's `wrangler secret put` steps
+  didn't add deployments of their own, so "previous deployment" really was the previous release.
+
+### Neon point-in-time restore
+
+`scripts/neon-restore-rehearsal.ts --target shoplocal|afc` proves on staging that a branch taken
+as of a past moment holds the past. It works only on the two staging projects, which are written
+into the script, and uses the project-scoped keys in `secrets/neon-staging.vars`. It:
+
+1. finds the newest `Session` row
+2. branches the database as of 60 seconds before that row
+3. checks the row is absent on the branch, that nothing newer is there, and that older rows are
+4. deletes the branch
+
+It never restores, resets, or writes to the live database.
+
+#### Measured on staging, 29 Dec 2026
+
+| Target | History retention | Branch point T | Read project | Read parent | Create branch | Branch ready | Prove | Delete | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| `shoplocal` (`bitter-rice-10528239`) | 21 600 s (6 h) | 2026-12-29 09:30:02 UTC | 1.0 s | 0.6 s | 0.6 s | 3.8 s | 0.8 s | 0.7 s | **7.4 s** |
+| `afc` (`damp-butterfly-04422747`) | 21 600 s (6 h) | 2026-12-29 09:29:52 UTC | 3.3 s | 1.7 s | 0.6 s | 9.1 s | 1.2 s | 3.1 s | **18.9 s** |
+
+On each branch, the newest parent row was absent and no `Session` row was newer than T. There were
+84 (ShopLocal) and 50 (AFC) older rows. Each branch was deleted afterwards.
+
+One earlier ShopLocal run stopped safely. Its branch POST hit `curl: (35)`, so nothing was
+created, and the script looked the branch up by name, found nothing, and exited. POSTs now retry
+only on curl exits that mean the request never left (`6`, `7`, `35`).
+
+**History window:** both staging projects keep **6 hours**. A point-in-time branch can only reach
+back that far. The production window is the owner's step on #1931 (at least 7 days).
+
+**In production (owner only, Neon console):**
+1. Open the project, then Branches → the production branch → Create branch, with "Data as of" set
+   to a time just before the damage.
+2. Connect to that branch read-only and compare it with production. Copy back only what's needed.
+3. Use **Restore** on the production branch itself only as a deliberate owner decision. Before
+   confirming, read what the console says it keeps of the current state.
+4. Delete the comparison branch afterwards.
+
+### A failed migration
+
+Both deploy workflows run **build, then `prisma migrate deploy`, then the route check, then
+`wrangler deploy`**. Each cell has its own job.
+
+- **What it looks like:** the "migrate" step goes red, and every step after it is skipped.
+  **The Worker isn't deployed, so the previous version keeps serving traffic.** `/api/health` still
+  shows the old commit.
+- **The schema:** assume a failed migration **may be partly applied**. Nothing here has confirmed
+  that Prisma runs each one in a transaction. It leaves a row in `_prisma_migrations` with no
+  `finished_at`, and later deploys refuse to run until it's resolved (`P3009`). Before resolving,
+  compare the migration's SQL with the database's actual state.
+- **Read the state, read-only:** check `DIRECT_URL` and `DATABASE_URL` in the process environment
+  one at a time first (`CLAUDE.md`). Then run `npx prisma migrate status` with the target
+  environment's `DIRECT_URL`, and read its datasource host before trusting the answer.
+- **Resolving it is an owner step:** fix the migration in a new PR, then
+  `prisma migrate resolve --rolled-back <name>` against that database, then redeploy. On
+  production, the owner runs this as a `! …` command.
+
+**Last run: 29 Dec 2026**: both staging Workers rolled back and forward, and both staging Neon
+projects branched and checked. The details are in the tables above.
 
 ## Keeping this runbook current
 

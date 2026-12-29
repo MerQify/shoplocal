@@ -125,11 +125,11 @@ no Clear. That was the owner's choice when asked at the start of Validate.
 | R15 | Pass | Only `e2e/support/stripe-checkout.ts` contains `checkout.stripe.com`. `mode: "serial"` is set in the journeys file. |
 | R16 | Pass | Read item by item. actionlint 1.7.12 (binary release, `-shellcheck=` off) found no errors in all three workflows. |
 | R17 | Pass | The diff adds only the `e2e` job, with `needs: [deploy, deploy-afc]`, `expected_commit: github.sha` and `secrets: inherit`. |
-| R18 | Pass locally; CI half at Ship | The diff adds only the `staging-e2e` job with `if: github.base_ref == 'main'`. **Unverified here:** that the check shows as skipped on the PR into `staging`. That needs the PR. |
+| R18 | Pass | The diff adds only the `staging-e2e` job with `if: github.base_ref == 'main'`. CI half, verified at Ship: `staging-e2e` showed as skipping on PRs #1944, #1946, #1947 and #1948. |
 | R19 | Pass | Accounts added and cleanup run on both databases, each exiting 0. Then `npm run e2e`: 19 passed. |
 | R20 | Pass | After cleanup, a read-only count of e2e-marked orders is **0** on both databases. |
-| R21 | Pass | 0 `ErrorEvent` rows on both databases in the run window (01:27:53 to 01:29:08 UTC). Also 0 across the whole session window, 01:15 to about 01:35 UTC, which includes the two failed runs. |
-| R22 | **Unverified, at Ship** | It needs the merge to `staging` and owner steps 1 and 2 (the secret and variable). |
+| R21 | Pass locally; **fails on CI until #1949** | Each CI run logs one checkout conflict on the shared-cell database (see "R22" below). Locally: 0 `ErrorEvent` rows on both databases in the run window (01:27:53 to 01:29:08 UTC). Also 0 across the whole session window, 01:15 to about 01:35 UTC, which includes the two failed runs. |
+| R22 | Pass at Ship, after #1945 | Deploy run 52490136282: `e2e / suite` success. See "R22" below. |
 | R23 | Pass | The section has everything R23 asks for: the check name appears 3 times, and the step-3 condition is present. The only password-like line reads the value from the file and contains no value. |
 | R24 | Pass | `kms:validate` has 0 failing. `check-generated` is current. `kms:coverage` baseline matches. `kms/site-internal` was rebuilt after the last docs edit, with 461 pages indexed. |
 | R25 | Pass | `[Unreleased]` has the `#440` entry. |
@@ -159,6 +159,28 @@ makes `stripe-checkout.ts` independent of layout. It can't be tested locally bec
 appears only from a US address. Local runs were also blocked that morning by TLS resets to every
 staging host from this machine, about 40% of connections. R22 is re-checked by the next
 post-deploy run.
+
+**R22: passed on the fourth deploy (29 Dec 2026).** Three fixes were needed, all in
+`e2e/support/stripe-checkout.ts`:
+
+| PR | Merge | Deploy run | Fix | Result |
+|----|-------|------------|-----|--------|
+| #1946 | `3633da91` | 52482559384 | layout-independent search across frames | Reached Stripe, then failed forcing the hidden GBP radio, which Stripe re-renders |
+| #1947 | `694ee1fa` | 52486041002 | the currency toggle is left alone: Adaptive Pricing keeps the session's `currency` and `amount_total` in GBP | Every attempt hung at `waitForLoadState("networkidle")`, which the trace showed. Stripe never goes idle, and the wait has no timeout |
+| #1948 | `33030b36` | 52490136282 | the `networkidle` wait is removed | **`e2e / suite` success**: 18 passed, 1 flaky, 0 failed, in 3.8 minutes |
+
+All three hosts' `/api/health` report `33030b3`, with `db.ok` and `reference.reachable` true and
+2 sources. A read-only count afterwards found 0 e2e orders on both databases.
+
+**The flaky test is a real product bug, `#1949`.** It was SriMart's journey 2, first attempt:
+checkout never reached Stripe and the page rendered blank, and the retry passed. The shared-cell
+database logged one `ErrorEvent` per CI run, at 08:45, 09:06 and 09:31 UTC. Each was
+`POST /checkout` → `prisma.*.create()`: "Transaction failed due to a write conflict or a deadlock".
+The AFC database logged 0. The Aheed and SriMart hosts share that database and check out at the
+same moment. `placeOrder` (`lib/repositories/orders.ts:725`) is `Serializable` and has no retry,
+so one checkout is aborted. R21 (0 `ErrorEvent` rows during a run) therefore **fails on CI runs**
+until `#1949` is fixed. It passed in Run 1 only because local timing didn't collide. That's a
+product defect the suite surfaced, not a suite defect.
 
 **Spec note.** R14's text names `e2e-staff-aheed@example.com`, but R5's own rule
 (`e2e-staff-<vendorSlug>`) with the real slug gives `e2e-staff-aheed-food-centre@example.com`. The

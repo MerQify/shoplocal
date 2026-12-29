@@ -6,6 +6,21 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: rollback and Neon restore, rehearsed and timed on staging (#438).** This is Phase 0
+  slice 4.
+  - **`scripts/worker-rollback.ts`** rolls an app Worker back to the previous deployment, or
+    forward to a named version, over Cloudflare's API using `curl`, then waits for `/api/health`
+    to confirm the commit.
+  - **`scripts/neon-restore-rehearsal.ts`** branches a staging Neon project at a past point in
+    time, proves the branch holds the past, and always deletes it. It never restores in place.
+  - **Measured on 29 Dec:** rollbacks took 29 s (ShopLocal) and 17 s (AFC), against a 15-minute
+    target. Neon branches took 7 s and 19 s. A release from before the last migration ran
+    healthily on today's schema.
+  - **The runbook** gains "Rollback and restore (#438)": when to roll back, restore, or fix
+    forward, and what a failed migration looks like.
+  - **The Neon keys** are project-scoped, in `secrets/neon-staging.vars` and
+    `secrets/neon-production.vars` (`env-setup.md`).
+
 - **Ops: the staging suite no longer waits for Stripe's page to go quiet (#1945).** The third
   post-deploy run hung on every attempt at a `networkidle` wait. Stripe's page keeps polling, so it
   never goes idle, and the wait has no timeout of its own. The trace showed the stall. The card-form
