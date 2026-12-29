@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-29T16:31:13.039Z` · commit `14666cbc` · `460` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-29T17:52:19.843Z` · commit `39eab7f1` · `461` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -442,6 +442,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Persisted Workers Logs, proven and complete (plan)](specs/2026-12-26-persisted-workers-logs/plan.md) | spec | 1.0.0 | 2026-12-26 | draft | internal | Proves persisted Workers Logs arrive and can be read back, re-runs |
 | [Critical production alerting by email (plan)](specs/2026-12-28-critical-alerting/plan.md) | spec | 1.0.0 | 2026-12-28 | draft | internal | Phase 0 slice 2 (#437). Each scheduler Worker emails one owner address when a site stops answering, the database fails, errors spike, or checkout and payments go wrong, at most hourly per condition, with a resolved email. |
 | [Staging regression suite: five Playwright journeys on the three staging hosts, gating promotion (plan)](specs/2026-12-28-staging-e2e-suite/plan.md) | spec | 1.0.0 | 2026-12-28 | draft | internal | Phase 0 slice 3 (#440). Adds a Playwright harness with five critical journeys, run on all three staging hosts after every staging deploy and again as a required check on the promotion PR into main. |
+| [Checkout: retry a serialization conflict instead of showing a blank page (plan)](specs/2026-12-29-checkout-serializable-retry/plan.md) | spec | 1.0.0 | 2026-12-29 | draft | internal | #1949. placeOrder retries its Serializable transaction up to 3 times on a serialization conflict (P2034/40001). If every attempt conflicts, the shopper sees a 'please try again' message instead of a blank page. |
 | [Rollback and Neon restore, rehearsed and timed on staging (plan)](specs/2026-12-29-rollback-restore-rehearsal/plan.md) | spec | 1.0.0 | 2026-12-29 | draft | internal | Phase 0 slice 4 (#438). Two scripts, a Worker rollback over Cloudflare's API and a non-destructive Neon point-in-time branch, rehearsed and timed on both staging cells, plus the runbook that says when to roll back, restore, or do neither. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
