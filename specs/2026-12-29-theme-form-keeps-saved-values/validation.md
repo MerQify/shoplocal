@@ -59,3 +59,31 @@ check is the real-browser proof: React's reset behaviour in a real browser, with
 5. Back on `/staff/themes`, put the font, hero style, checkboxes and active theme back to what you
    noted, and save.
    *Expected:* "Theme settings saved.", with the dropdowns showing the restored values.
+
+## Run 1: 29 Dec 2026 (not independent)
+
+This run was done in the same session that built the slice, without a Clear, under the owner's
+rule for context below ~60%, and on Opus rather than Sonnet. It checked the artifact on disk
+(`4f5eb2c2`) against each row, not against the build notes.
+
+| Req | Result | Evidence |
+|-----|--------|----------|
+| R1 | Pass | `<form onSubmit={handleSaveSettings}` (no `action=`). The handler calls `event.preventDefault()`, `new FormData(event.currentTarget)` and `startTransition(() => formAction(formData))`, with `startTransition` imported from `react`. |
+| R2 | Pass | `useActionState(updateThemeSettings, initialThemeSettingsState)` is unchanged. R5, R8 and R9 pass. |
+| R3 | Pass | `posts the same fields as before` passes: `activeThemeKey`, `fontPreset=INTER`, `heroStyle=COMPACT_BANNER`, `showTrustStrip` absent, `showDietaryBadges`/`showPromoStrip` = `on`. |
+| R4 | Pass, with a spec note | Only `components/staff/ThemeGalleryClient.tsx` and the generated `app/(admin)/staff/runbook/docs.ts` are listed. The row says `docs.ts`'s diff must "only add this slice's index entry". It also carries the updated `content` of the two docs R10 required editing (the admin guide, plus the runtime-pitfalls entry), because `docs.ts` embeds every doc's text. That's a wording defect in the row, not a code deviation: the generated diff matches the doc edits exactly. |
+| R5 | Pass | `shows the saved values after a successful save, with no reset` passes: `INTER` / `COMPACT_BANNER` after `Theme settings saved.`, starting from `DM_SANS` / `FULL_BLEED`, with the real component. |
+| R6 | Pass | The same `it` asserts `showTrustStrip` is unticked (and `showDietaryBadges` still ticked) after the save. |
+| R7 | Pass | Re-run in this validation: the pre-fix component (`git show origin/staging:…`) gave `Tests 2 failed | 2 passed (4)`, `Received: "POPPINS"` for R5 and R8. Restored with `git checkout --`, and the tree was clean. |
+| R8 | Pass | `keeps the admin's edits after a failed save` passes. |
+| R9 | Pass | `shows Saving… on a disabled button while the save is pending` passes. |
+| R10 | Pass | Lines 320-321 say `#1952` is fixed. Step 7 (line 342 on) expects Compact and Inter "straight away, without a reload". |
+| R11 | Pass | `npm run sdd:preclear` exits 0, and SC-1 has an `*Expected:*` line on every step. |
+| R12 | Pass | `git diff origin/staging -- CHANGELOG.md` shows the `#1952` entry. |
+| R13 | Partly verified | `lint` exits 0, `format:check` is clean, `kms:validate` has 0 failing and `kms:coverage` matches its baseline. **Not verified locally:** `typecheck` and the full `vitest`. The worktree's `node_modules` is a junction to a checkout whose branch lacks `@playwright/test` and whose Prisma client comes from another schema, and the dev Neon branch has expired (see `build-notes.md`). The slice's own files typecheck and pass. **CI decides:** see `gh pr checks` at Ship. |
+
+**Real-browser check:** not done locally. `npm run preview` needs a live database, and the dev
+branch has expired. SC-1 on `aheed-staging` after the merge is the real-browser proof.
+
+**The internal docs site build wasn't run.** It was stopped for low memory during build notes.
+CI doesn't run it either. Every new `<…>` term in the edited docs is code-quoted.
