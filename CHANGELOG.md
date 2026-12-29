@@ -6,11 +6,15 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: the staging suite leaves Stripe's currency toggle alone (#1945).** The second
+  post-deploy run reached Stripe's US page but failed on the hidden GBP radio, which Stripe
+  re-renders. Adaptive Pricing keeps the session in GBP whatever is shown, so the helper no longer
+  touches it. Unticking Link falls back to clicking its label.
 - **Ops: the staging suite pays on Stripe's US layout too (#1945).** The first post-deploy run
   failed journey 2 on all three hosts. GitHub's runners are in the US, and Stripe showed them a
   different page: no "Card" button, a USD/GBP toggle, a US billing country with ZIP, and Link
   opt-in. `e2e/support/stripe-checkout.ts` now searches every frame, clicks "Card" only when it
-  exists, picks GBP, sets the billing country to GB, and unticks Link. The suite runs with the
+  exists, sets the billing country to GB, and unticks Link. The suite runs with the
   en-GB locale and London time.
 
 - **Ops: a staging regression suite now gates every promotion (#440).** Phase 0 slice 3
