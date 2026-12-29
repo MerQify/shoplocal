@@ -1542,6 +1542,40 @@ Both deploy workflows run **build, then `prisma migrate deploy`, then the route 
 **Last run: 29 Dec 2026**: both staging Workers rolled back and forward, and both staging Neon
 projects branched and checked. The details are in the tables above.
 
+### Sanity check: are the tools still ready? (`#438`)
+
+Run this after any change to either script or to the keys, and before relying on them in an
+incident. Run it from the main checkout, which holds `secrets/`. Steps 1–3 only read. Step 4
+creates and deletes a staging branch. Step 5 changes what staging serves, for about a minute.
+
+1. **The help text works without credentials:**
+   `npx tsx scripts/worker-rollback.ts --help` and
+   `npx tsx scripts/neon-restore-rehearsal.ts --help`.
+   *Expected:* both exit 0 and list the four Workers and the two staging targets.
+2. **Anything not on the list is refused:**
+   `npx tsx scripts/worker-rollback.ts --worker some-other --status` and
+   `npx tsx scripts/neon-restore-rehearsal.ts --target production`.
+   *Expected:* both exit 2 and say "unknown". No request is sent.
+3. **The Cloudflare token can still read deployments:**
+   `npx tsx scripts/worker-rollback.ts --worker aheed-store-staging --status`, then the same with
+   `afc-store-staging`.
+   *Expected:* exit 0, a `Current` and a `Previous` deployment, each with a commit and its secret
+   names. The current commit matches `/api/health`. **Fail** on `Cloudflare GET failed (HTTP 403)`:
+   the token lost Workers Scripts access.
+4. **The Neon keys can still branch:**
+   `npx tsx scripts/neon-restore-rehearsal.ts --target shoplocal`, then `--target afc`.
+   *Expected:* `PROOF PASSED` and `Deleted branch rehearsal-438-…`, exit 0, in well under a minute.
+   **If it says "sign in on the staging host and re-run",** sign in on that host and run it again:
+   nothing has signed in for nearly 6 hours. **Fail** on HTTP 401 or 403 from Neon: the key was
+   revoked or its scope changed (`env-setup.md`, "Neon API keys").
+5. **Rolling back works end to end.** Optional, and only when no staging PR is merging:
+   `--rollback`, then `--forward <the starting version id it printed>`, on one staging Worker.
+   *Expected:* each exits 0 with "Health confirmed", in under a minute. `--status` afterwards shows
+   the starting version at 100%.
+
+**Last run: 29 Dec 2026.** Steps 1–4 passed after PR #1951 merged. Step 5 is the rehearsal
+recorded in the tables above.
+
 ## Keeping this runbook current
 
 This document should evolve the same way the process it describes does — mechanically-checked

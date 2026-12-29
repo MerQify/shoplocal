@@ -91,4 +91,4 @@ by the builder, not a fresh reader's verdict.
 | R18 | Pass | There's exactly one heading, with all four decision rows, the failed-migration section, owner commands for both production Workers, the tables, and `Last run: 29 Dec 2026`. |
 | R19 | Pass | Both files are named, with their keys, projects and readers, and `napi_` appears 0 times. |
 | R20 | Pass | The CHANGELOG diff against `origin/staging` names `#438`. |
-| R21 | Pass locally; CI pending | Lint, typecheck, tests (see the pre-flight above), `format:check`, `kms:validate` (0 failing) and the `kms/site-internal` build all pass. **`gates` on the PR has not run yet**, and is confirmed at Ship. |
+| R21 | Pass | Lint, typecheck, tests (see the pre-flight above), `format:check`, `kms:validate` (0 failing) and the `kms/site-internal` build all pass. **CI at Ship:** on PR #1951, `quality`, `kms` and `docs-gates` passed. The post-merge `deploy-staging` run 52550842288 passed every job, including `e2e / suite`. |
