@@ -6,6 +6,13 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Ops: the staging suite pays on Stripe's US layout too (#1945).** The first post-deploy run
+  failed journey 2 on all three hosts. GitHub's runners are in the US, and Stripe showed them a
+  different page: no "Card" button, a USD/GBP toggle, a US billing country with ZIP, and Link
+  opt-in. `e2e/support/stripe-checkout.ts` now searches every frame, clicks "Card" only when it
+  exists, picks GBP, sets the billing country to GB, and unticks Link. The suite runs with the
+  en-GB locale and London time.
+
 - **Ops: a staging regression suite now gates every promotion (#440).** Phase 0 slice 3
   (#1931). Playwright 1.66.1 (exact pin), Chromium only, runs five journeys on
   `aheed-staging.merqify.com`, `srimart-staging.merqify.com` and `staging.aheedfoodcentre.co.uk`:

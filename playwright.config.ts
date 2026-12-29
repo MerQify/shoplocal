@@ -27,6 +27,11 @@ export default defineConfig({
   ],
   use: {
     ...devices["Desktop Chrome"],
+    // GitHub's runners are in the US. A UK locale keeps pages that read the browser's language
+    // (Stripe's included) close to what a UK shopper sees. Stripe still picks its layout by IP,
+    // which `e2e/support/stripe-checkout.ts` handles.
+    locale: "en-GB",
+    timezoneId: "Europe/London",
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
