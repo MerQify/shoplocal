@@ -166,7 +166,8 @@ than waiting for CI to catch it; the fix is `kms:coverage -- --update`, kept sco
 directory you actually added — `#490`/`#1197`'s `prisma/manifests/` found this; **a local-only
 `misc: baseline 0, measured 1` is the gitignored scratch note under `misc/`, which CI never sees —
 `ls misc` before calling it a regression**, `local-dev-playbook.md` `#1045`, misdiagnosed as a stray
-root file at `#1305`) · `sdd:audit` ·
+root file at `#1305`; the same goes for `playwright-report/` and `test-results/` after a local
+`npm run e2e`, `#440`) · `sdd:audit` ·
 `sdd:preclear` ·
 `branches:count` · `branches:prune` (dry run; `-- --apply` deletes — see `/prune-branches`).
 After editing `docs/` or `specs/`, also run `kms:assemble:internal` **and** a real Next build in
