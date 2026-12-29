@@ -1734,7 +1734,8 @@ All facts in this section require live verification:
         together. It shows as "1 flaky", and R21 fails on CI until it's fixed.
     - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
       `E2E_DB_HOSTS` variable are set in the `staging` environment.
-    - **Owner step 3 is still owed:** add `staging-e2e / suite` to `protect-main`. It is ready now.
+    - **Owner step 3 is done (29 Dec):** `protect-main` requires `staging-e2e / suite`, so every
+      promotion PR now waits for the suite to pass on that exact commit.
     - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass reached `staging`
       with `#438`'s PR #1951.
     - **The e2e accounts already exist on both staging databases,** under the password in that

@@ -1367,7 +1367,9 @@ workflow concludes `failure` if it fails. Count back to the first non-success.
 3. **Add `staging-e2e / suite` to the `protect-main` ruleset's required checks,** but only after
    this suite has merged to `staging` and its first `e2e` job there is green. **Don't do this
    before the job exists on `staging`.** A required check that nothing reports blocks every
-   promotion PR. **Ready since 29 Dec 2026:** the first green `e2e` job was run 52490136282.
+   promotion PR. **Done on 29 Dec 2026**, at the owner's request, using their merqifyhub login
+   through the API, since merqify-ai has no ruleset rights. `protect-main` now requires
+   `docs-gates`, `quality / kms`, `quality / quality` and `staging-e2e / suite`.
 
 ### Checking it still works (post-ship sanity check, `#440`)
 
