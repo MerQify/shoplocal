@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 29 Dec 2026 promotion** (`releases/2026-12-29-65c750b.md`, release
+  issue #1959).
+
+- **Docs: staging records for #1949 and #1952** (roadmap rows, handoff 1.183.0, sanity guides, a
+  CLAUDE.md rule on React 19's form reset) before the 29 Dec promotion.
+
 - **Fix: Themes settings keep the saved values on screen after Save (#1952).** On
   `/staff/themes`, "Theme settings saved." appeared, but the Font preset and Hero style dropdowns
   jumped back to their old values. The save itself always worked.
