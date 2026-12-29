@@ -132,6 +132,23 @@ describe("log lines (R4)", () => {
   });
 });
 
+describe("withSerializableRetry keeps `this` (a regression guard)", () => {
+  it("calls $transaction as a method of the client, like PrismaClient needs", async () => {
+    const h = harness();
+    // A class method that reads `this`, the way PrismaClient's $transaction does.
+    class Client {
+      private readonly marker = "bound";
+      async $transaction(fn: () => Promise<string>) {
+        if (this?.marker !== "bound") throw new TypeError("detached: `this` is not the client");
+        return fn();
+      }
+    }
+    await expect(
+      withSerializableRetry(new Client(), h.options).$transaction(async () => "ok"),
+    ).resolves.toBe("ok");
+  });
+});
+
 describe("withSerializableRetry (the client form)", () => {
   it("passes the same arguments to the client's $transaction on every attempt", async () => {
     const h = harness();

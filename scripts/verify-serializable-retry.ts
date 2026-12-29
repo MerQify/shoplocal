@@ -5,7 +5,7 @@ import { parseEnvFile } from "./lib/env-file";
 import { assertNotDeployedDatabase } from "./lib/protected-hosts";
 import {
   isSerializationConflict,
-  runSerializableWithRetry,
+  withSerializableRetry,
 } from "../lib/repositories/serializable-retry";
 
 /**
@@ -21,7 +21,9 @@ import {
  * 1. opens two `Serializable` interactive transactions that both read one `VendorConfig` row,
  *    then both update it: the first commits, and Postgres aborts the second (SQLSTATE 40001)
  * 2. checks `isSerializationConflict` accepts the code the adapter actually raised
- * 3. runs the losing update again through `runSerializableWithRetry`, which must commit
+ * 3. causes a second live conflict whose losing side runs inside
+ *    `withSerializableRetry(prisma).$transaction`, the exact call `placeOrder` makes on a real
+ *    client: its first attempt must lose and its retry must commit (2 attempts)
  *
  * **Model operations, not raw SQL, on purpose.** `placeOrder` conflicts inside `order.create`
  * and friends, which Prisma reports as `P2034`. A conflict inside `$executeRaw` is wrapped as
@@ -102,14 +104,37 @@ async function main(): Promise<number> {
     );
 
     // The losing side again, through the helper: it must commit now that nothing contends.
-    await runSerializableWithRetry(
-      () =>
-        prisma.$transaction(async (tx) => {
-          await tx.vendorConfig.update({ where: { id: row.id }, data: same });
-        }, serializable),
-      { label: "verify-1949" },
+    // A LIVE conflict, with the losing side inside withSerializableRetry on the REAL client: the
+    // exact call placeOrder makes. Its first attempt must lose, and the retry must commit.
+    const read2 = [deferred(), deferred()];
+    const winnerCommitted = deferred();
+    let attempts = 0;
+    const winner = prisma
+      .$transaction(async (tx) => {
+        await tx.vendorConfig.findUnique({ where: { id: row.id } });
+        read2[0].resolve();
+        await read2[1].promise;
+        await tx.vendorConfig.update({ where: { id: row.id }, data: same });
+      }, serializable)
+      .then(() => winnerCommitted.resolve());
+    const loser = withSerializableRetry(prisma, {
+      label: "verify-1949",
+      warn: (line) => console.log(line),
+    }).$transaction(async (tx) => {
+      attempts += 1;
+      await tx.vendorConfig.findUnique({ where: { id: row.id } });
+      read2[1].resolve();
+      await read2[0].promise;
+      await winnerCommitted.promise;
+      await tx.vendorConfig.update({ where: { id: row.id }, data: same });
+    }, serializable);
+    await winner;
+    await loser;
+    check(
+      "withSerializableRetry retried a live conflict and committed",
+      attempts === 2,
+      `attempts = ${attempts}`,
     );
-    check("the retried update committed", true);
   } catch (e) {
     check("probe ran", false, e instanceof Error ? e.message.slice(0, 200) : String(e));
   } finally {

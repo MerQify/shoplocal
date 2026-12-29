@@ -73,7 +73,9 @@ export function withSerializableRetry<C extends { $transaction: (...args: never[
 ): Pick<C, "$transaction"> {
   const $transaction = (...args: Parameters<C["$transaction"]>) =>
     runSerializableWithRetry(
-      () => (client.$transaction as (...a: unknown[]) => Promise<unknown>)(...args),
+      // Explicitly ON the client: PrismaClient's `$transaction` is a method that reads `this`.
+      // (The earlier parenthesised call kept `this` too; this form just can't lose it in a refactor.)
+      () => (client.$transaction as (...a: unknown[]) => Promise<unknown>).apply(client, args),
       options,
     ).catch((error: unknown) => {
       if (error instanceof SerializationRetryExhausted && options.onExhausted)
