@@ -14,8 +14,10 @@
  *
  * Measured from GitHub's US runners in the first post-deploy run, 29 Dec 2026:
  * - Card is the only method, already open, so there is no "Card" button to click.
- * - A `currency` toggle offers USD or GBP (`#currency-gbp`). The helper picks GBP so the charge
- *   matches the order total.
+ * - A `currency` toggle offers USD or GBP. The helper leaves it alone. With Adaptive Pricing the
+ *   session's `currency` and `amount_total`, which the shop's payment check reads, stay in GBP
+ *   whatever is shown. Forcing the hidden GBP radio failed ("Clicking the checkbox did not change
+ *   its state") because Stripe re-renders the page when the currency changes.
  * - The billing `country` select defaults to United States and adds a ZIP field. The helper sets
  *   GB and fills a UK postcode.
  * - Link's "Save my information" box (`linkOptIn`) is ticked and asks for a mobile number. The
@@ -95,9 +97,6 @@ export async function payWithTestCard(
   await page.waitForURL(STRIPE_CHECKOUT_URL, { timeout: 60_000 });
   await page.waitForLoadState("networkidle").catch(() => undefined);
 
-  const gbp = await inAnyFrame(page, (f) => f.locator("#currency-gbp"));
-  if (gbp) await gbp.check({ force: true });
-
   const frame = await cardFrame(page);
   await frame.locator('[name="number"]').waitFor({ state: "visible" });
   await fillIfEmpty(frame, "number", TEST_CARD.number);
@@ -116,7 +115,16 @@ export async function payWithTestCard(
   if (email && (await email.inputValue()) === "") await email.fill(details.email);
 
   const linkOptIn = await inAnyFrame(page, (f) => f.locator('input[name="linkOptIn"]'));
-  if (linkOptIn && (await linkOptIn.isChecked())) await linkOptIn.uncheck({ force: true });
+  if (linkOptIn && (await linkOptIn.isChecked())) {
+    // The input is visually hidden, so a forced click can miss. Its label is what a shopper
+    // clicks, and that is the fallback.
+    await linkOptIn.uncheck({ force: true }).catch(async () => {
+      const id = await linkOptIn.getAttribute("id");
+      const label = id ? await inAnyFrame(page, (f) => f.locator(`label[for="${id}"]`)) : null;
+      if (label) await label.click();
+    });
+    await expect.poll(() => linkOptIn.isChecked(), { timeout: 10_000 }).toBe(false);
+  }
 
   const pay =
     (await inAnyFrame(page, (f) => f.getByTestId("payment-form-submit-button"))) ??
