@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.184.0"
+version: "1.185.0"
 updated: 2026-12-30
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -45,11 +45,18 @@ reconciliation. If overall project state did not materially change, leave this f
   (`#1949`), and all four Phase 0 safety-net slices (`#1932`, `#246`, `#437`, `#440`/`#1945`,
   `#438`); the roadmap row lists every slice. The one migration was additive. Every store still
   reads `classic-grocery` / `POPPINS`, so shoppers see no change until an admin picks a theme.
-  Production alert emails are now live: an email to the owner is a real signal. `staging` and
-  `main` are level (staging `947162a` holds only the release docs). Owner-only checks not reported
-  yet: no alert email in the 30 minutes after the deploy, and Classic Grocery shown Active on
-  production `/staff/themes`. Follow-ups: `#1926`-`#1929`, `#1956`, `#1958`, `#1899`, `#1900`,
-  then `#1880`. Rewards stay off in production by the owner's choice (23 Dec).
+  Production alert emails are now live: an email to the owner is a real signal. Owner-only checks
+  not reported yet: no alert email in the 30 minutes after the deploy, and Classic Grocery shown
+  Active on production `/staff/themes`. Rewards stay off in production by the owner's choice
+  (23 Dec).
+
+  **`staging` is ahead of production by `#1958`** (PR #1966, `b67a185`, 30 Dec;
+  `specs/2026-12-30-commit-conflict-retry/`), plus the release close-out docs (#1963). The
+  29 Dec "Stripe flake" was a real checkout bug: a serialization conflict raised at `COMMIT`
+  escaped `#1949`'s retry, because Prisma reports it with the code in `cause.originalCode`
+  (CLAUDE.md, Database). Production still has that bug, though it is rare: it needs two checkouts
+  at once on one cell. So `#1958` is worth promoting soon. No migration. Follow-ups: `#1964`,
+  `#1926`-`#1929`, `#1956`, `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
@@ -1664,10 +1671,17 @@ All facts in this section require live verification:
   SLICES (`#1932`, `#246`, `#437`, `#440`, `#438`) PROMOTED TO PRODUCTION 30 Dec 2026 (PR #1961,
   `12804ac`).**
   - **What's left:** only the production alert proof, the last step of umbrella `#1931` (still
-    open, In Progress). Production commands need the owner. The gate's consecutive green staging
-    deploys reached 7 before the promotion (`33030b3`, `f9a960d`, `3bb5ad1`, `b13b6ad`, `65c750b`,
-    `07f79b7`, `947162a`); one (`65c750b`) had 1 flaky, tracked as `#1958` (Backlog), and the owner
-    chose on 29 Dec to promote and investigate it afterwards.
+    open, In Progress). **Owner decision, 30 Dec: no production drill.** `#1931` closes when a
+    production scheduler first logs `alerts=ran` after real activity (an error or a payment), with
+    no `alert check failed`. The evidence so far and that condition are on `#1931`. Until then every
+    tick logs `alerts=skipped`, which is by design (#437 R5: the database check opens only when the
+    database is awake), not a fault. **Rehearsal rule (owner):** alert rehearsals on staging, AFC
+    staging included, are fine; production is rehearsed only in an owner-agreed window outside the
+    stores' opening hours. Separately, #1552's Telegram error-rate alert is on for the AFC cell
+    (`PLATFORM_ALERT_TELEGRAM_CHAT_ID` set on `afc-store-production` and `afc-store-staging`), and
+    off for aheed and srimart.
+  - The gate's consecutive green staging deploys reached 7 before the promotion. The one flaky run,
+    `65c750b`, was `#1958`, now fixed on staging (above).
   - **`#1952` (Themes form kept old dropdown values after Save) is in production**
     (`specs/2026-12-29-theme-form-keeps-saved-values/`); its browser check RC-17 passed on staging.
     `#1956` audits the other forms with the same shape.

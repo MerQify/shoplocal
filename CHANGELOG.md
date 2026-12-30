@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: #1958 shipped to staging** (#1958). The checkout-retry sanity check in the operator runbook
+  covers conflicts at COMMIT and searches `ErrorEvent` for `TransactionWriteConflict` too; the slice
+  records its Ship run, and the roadmap records the staging merge.
+
 - **Checkout retries a serialization conflict raised at COMMIT** (#1958). When two checkouts
   collide at commit, the adapter reports the conflict as a raw `DriverAdapterError` with `40001` in
   `cause.originalCode`, not `.code`, so #1949's retry missed it and the shopper got an error page.

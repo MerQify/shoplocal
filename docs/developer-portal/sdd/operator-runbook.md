@@ -1342,25 +1342,53 @@ rewritten (`CLAUDE.md`, "Windows shell").
    - **If it comes back,** check the run's Workers Logs for `[serializable-retry]` lines, which
      show how many retries happened. Then count `ErrorEvent`s whose message contains "write
      conflict". A message saying "Lots of people are checking out" means all 3 attempts lost.
+   - **It came back once, after `#1949`** (29 Dec 2026, Aheed, `#1958`): the first attempt timed
+     out waiting for Stripe. The Workers Logs had **no** `[serializable-retry]` line, but an
+     `Unhandled request error` for `POST /checkout`: a `DriverAdapterError` with
+     `cause.originalCode` `40001`, thrown at `COMMIT`. The retry only checked `.code`, so a
+     conflict raised at commit escaped it. **Since `#1958`** (staging `b67a185`, 30 Dec 2026),
+     the check reads `cause.originalCode` too (`runtime-pitfalls.md`). If a flaky journey 2 has
+     an `Unhandled request error` in its window, read that event's `error` field: it names the
+     code.
 
-**Checking the #1949 retry still works** (post-ship sanity check, `#1949`):
+**Checking the checkout retry still works** (post-ship sanity check, `#1949` and `#1958`):
 1. **Quick:** the latest `deploy-staging` run's `e2e / suite` log ends `N passed` with no
    `flaky` or `Retry #` line:
    `gh run view --job <e2e job id> --log | grep -E "passed|flaky|Retry #"`.
    *Expected:* `19 passed`, and no `flaky`.
-2. **Quick:** a read-only count of `ErrorEvent` rows with `message ILIKE '%write conflict%'`
-   since that run started, on the shared-cell staging database (`ep-damp-snow`).
+2. **Quick:** a read-only count of `ErrorEvent` rows whose `message` contains `write conflict`
+   **or** `TransactionWriteConflict` (case-insensitive) since that run started, on the shared-cell
+   staging database (`ep-damp-snow`). A conflict at `COMMIT` is recorded with the message
+   `TransactionWriteConflict` only, so a `'%write conflict%'` filter alone never counts it
+   (`#1958`).
    *Expected:* `0`.
-3. **Live, optional:** `npx tsx scripts/verify-serializable-retry.ts --env-file <file>` against a
-   non-deployed database, such as a throwaway branch of the ShopLocal staging Neon project that
-   you delete afterwards.
-   *Expected:* the real code `P2034`, a `[serializable-retry] … attempt 1 of 3 conflicted` line,
-   then `withSerializableRetry retried a live conflict and committed: attempts = 2`, and
-   `ALL CHECKS PASSED`.
+3. **Quick (`#1958`):** query the persisted Workers Logs of `aheed-store-staging` and
+   `afc-store-staging` over the `e2e / suite` job's window, filtering `$metadata.message` for
+   `Unhandled request error`, then for `serializable-retry`. `scripts/query-worker-logs.ts
+   --contains` can't do this, because it matches the request URL (`#1941`); filter on
+   `$metadata.message` through the Workers observability query API.
+   *Expected:* no `Unhandled request error` whose `error.cause.originalCode` is `40001`. A
+   `[serializable-retry] placeOrder: attempt 1 of 3 conflicted` line is fine: it means a
+   collision happened and was retried.
+4. **Live, optional:** run `scripts/verify-serializable-retry.ts` against a non-deployed
+   database, such as a throwaway branch of the ShopLocal staging Neon project
+   (`bitter-rice-10528239`; its project-scoped key returns 404 on `/projects`, so address the
+   project id directly) that you delete afterwards. Run it **from the main checkout** (its
+   deployed-host refusal reads `secrets/*.vars` there), with a current Prisma client:
+   `npx tsx <worktree>/scripts/verify-serializable-retry.ts --env-file <file>`.
+   *Expected:* the statement-time code `P2034`; then
+   `Commit-time case … name=DriverAdapterError code=undefined cause.originalCode=40001 thrown by the commit`;
+   each case's `withSerializableRetry … committed: attempts = 2`; and `ALL CHECKS PASSED`, exit 0.
+   `note: $disconnect() did not finish within 5 s` is expected (`#1964`).
 
-Last run: 29 Dec 2026 after PR #1954 (`b13b6ad`, deploy run 52587888046). Steps 1 and 2 passed:
-19 passed, 0 flaky, and 0 write-conflict events, against 4 earlier that day. Step 3 passed twice
-at Build and Validate, on throwaway branches.
+Last run: 30 Dec 2026 after PR #1966 (`b67a185`, deploy run 52783186248). Steps 1 and 3 passed:
+19 passed, 0 flaky; no `Unhandled request error` on either staging Worker from 15:50 to 15:54Z;
+and one real retry, `[serializable-retry] placeOrder: attempt 1 of 3 conflicted; retrying in
+103ms` on `aheed-store-staging` at 15:52:24Z. The two shops' checkouts collided, and the retry
+caught it. Step 2 passed: 0 events since 15:50Z. All-time there are exactly two
+`TransactionWriteConflict` events, both on `/checkout` before the fix (29 Dec 22:05:01Z, the
+`#1958` run, and 30 Dec 11:17:20Z). Step 4 passed at Build and at Validate, on throwaway
+branches.
 
 **Counting green deploys in a row** (the Phase 0 gate, `#1931`):
 
