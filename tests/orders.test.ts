@@ -46,6 +46,7 @@ const ORDER_CREATED_AT = new Date("2026-10-28T12:00:00.000Z");
 const {
   placeOrder,
   CheckoutError,
+  CHECKOUT_BUSY_MESSAGE,
   toProvenance,
   findOrderForViewer,
   cancelConfirmedOrder,
@@ -1975,5 +1976,50 @@ describe("cancelConfirmedOrder — the customer-facing choices (#1691 R12)", () 
       cancellationMessage: "CUSTOM",
       customerMessage: "We'll call you tomorrow.",
     });
+  });
+});
+
+describe("placeOrder — a serialization conflict is retried (#1949 R10)", () => {
+  /** fakePrisma whose $transaction loses a serialization conflict `conflicts` times first. */
+  function conflictingPrisma(conflicts: number) {
+    type Tx = { $transaction: (fn: unknown, opts?: unknown) => Promise<unknown> };
+    const p = fakePrisma() as unknown as Tx;
+    const real = p.$transaction;
+    let calls = 0;
+    p.$transaction = async (fn, opts) => {
+      calls += 1;
+      if (calls <= conflicts)
+        throw Object.assign(new Error("Transaction failed due to a write conflict"), {
+          code: "P2034",
+        });
+      return real(fn, opts);
+    };
+    return { prisma: p as unknown as ReturnType<typeof fakePrisma>, calls: () => calls };
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+
+  it("conflicts once, then commits: one order, and the payment session runs once", async () => {
+    const { prisma, calls } = conflictingPrisma(1);
+    await expect(placeOrder(prisma, VENDOR, input())).resolves.toMatchObject({
+      orderNumber: expect.any(String),
+    });
+    expect(calls()).toBe(2);
+    expect(created.order).toHaveLength(1);
+    expect(paymentStub.calls).toBe(1);
+  });
+
+  it("conflicts on every attempt: CHECKOUT_BUSY, and the payment session never runs", async () => {
+    const { prisma, calls } = conflictingPrisma(3);
+    await expect(placeOrder(prisma, VENDOR, input())).rejects.toMatchObject({
+      name: "CheckoutError",
+      code: "CHECKOUT_BUSY",
+      message: CHECKOUT_BUSY_MESSAGE,
+    });
+    expect(calls()).toBe(3);
+    expect(created.order).toHaveLength(0);
+    expect(paymentStub.calls).toBe(0);
   });
 });

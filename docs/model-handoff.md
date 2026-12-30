@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.175.0"
-updated: 2026-12-22
+version: "1.183.0"
+updated: 2026-12-29
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -39,53 +39,20 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
-- **2026-12-22: one release in progress, to be promoted together (owner).** Production is on
-  `747368a` (PR #1870). `staging` (`e23b110`) carries `#1871`, `#1872`/`#1876`, `#1889`, `#1891`,
-  `#1893`, `#1894`, `#1896` (migration `20261221120000_ending_soon_max_deals`), `#1897` and `#1902`
-  (migration `20261222120000_referral_offer_settings`).
+- **2026-12-26: production is on `19c967c`** (promotion PR #1922, 23 Dec, release
+  `releases/2026-12-23-036ddd2.md`, issue `#1920`, still open). It carries Ending Soon, the Offers
+  widget, no-stacking discount codes, bundle Quick View, the editable referral offer, consistent
+  shopper cards and festive bonus rewards; the roadmap row lists every issue. Its migrations were
+  additive. Rewards are not switched on in production, by the owner's choice (23 Dec), so that is
+  not a gap. Not confirmed since 22 Dec: whether staff updated the "Aheed Rewards" promotion text
+  (it said "in 30 days"). Staff should check each AI bonus picture for stray text.
 
-  **`#1908` (festive rewards, PR #1909, `3c1c5eb`) joined the same release with the owner's
-  approval;** it adds migration `20261222140000_festive_rewards`. Silver and Gold now apply per order
-  and only inside an admin-set bonus period. No period is set on any database yet, so until an admin
-  adds one every order earns the base rate.
-
-  **`#1910` (festive bonus card in Ending Soon, no migration, PR #1911, `32c5e01`) joined the same
-  release (owner, 22 Dec)** so it is live for Christmas. The card appears only while a bonus period
-  runs. AFC staging already has an "X'Mas" period to 26 Dec; the other staging stores and both
-  production databases have none.
-
-  **`#1913` (bonus period pictures, "special occasions" wording, staff preview, PR #1914,
-  `42194f2`) joined the same release (owner, 23 Dec)** with migration
-  `20261223120000_bonus_period_image` (additive, owner-approved merge; applied on dev and both
-  staging databases). An AI picture can still contain stray text or objects: staff should check each
-  one (validation needed two prompt fixes).
-
-  **`#1915` (See rewards on the bonus card opens `/account/loyalty`, PR #1916, `f7713b9`) and
-  `#1917` (the bonus picture fills its box, `object-cover`, PR #1918, `3eaa72d`; an owner-directed
-  quick fix with no spec folder, the full test run left to CI) joined the same release (owner, 23
-  Dec).** Neither has a migration.
-
-  **The owner added `#1904` (consistent shopper cards, no migration) to this same release;** it is
-  on staging too (PR #1905), and so is `#1906` (Ending Soon tab and panel on the home page only, PR
-  #1907). `staging` is now `3eaa72d`. All four migrations (with `#1913`'s) are additive and applied on dev and both
-  staging databases.
-
-  A pre-production review on 22 Dec gave a **Go**:
-  - a real coded order passed through `placeOrder` on preview;
-  - every live promotion on both production databases is code-free, so the release leaves it
-    unchanged;
-  - the only live codes are referral codes.
-
-  Still open before promotion:
-  - the gate-5 release notes docs PR (`npm run release:notes`; it touches only `releases/`, the
-    CHANGELOG and the index);
-  - the staging browser checks (`#1872`, `#1896`, `#1897`, `#1902`, `#1904`, `#1906`, `#1908`,
-    `#1910`, `#1913`, `#1915`, `#1917`);
-  - staff to update the store's "Aheed Rewards" promotion text (it still says "in 30 days"), and to
-    add a Christmas bonus period if the bonus should be live;
-  - the owner's approval: **given 23 Dec** ("looks good now promote the changes to prod") after the
-    owner checked staging.
-  Follow-ups: `#1899`, `#1900`, then `#1880`.
+  **`staging` is `6a4b0f6`: production plus `#1925` storefront themes** (PR #1930,
+  `specs/2026-12-25-multi-theme-storefronts/`). Migration `20261225120000_multi_theme_storefronts` is
+  additive and ran on both staging databases; every store reads `classic-grocery` / `POPPINS`, so
+  nothing changes until an admin picks a theme. The owner's browser checks (steps 4-12 in the admin
+  guide's Themes section) have not run. Promotion needs the owner. Follow-ups: `#1926`-`#1929`,
+  `#1899`, `#1900`, then `#1880`.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
@@ -1695,6 +1662,128 @@ mistake them for backlog.
 ## In-Flight Work
 
 All facts in this section require live verification:
+
+- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
+  `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
+  PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
+  (29 Dec); slice 4 (`#438`) MERGED TO STAGING AND REHEARSED, NOT PROMOTED (29 Dec). ALL FOUR
+  SLICES ARE ON STAGING, AND BOTH OWNER STEPS ARE DONE (29 Dec).**
+  - **What's left:** the promotion, then a production alert proof. The gate needs 5 consecutive
+    green staging deploys, and there are now 5 by run conclusion: `33030b3`, `f9a960d`, `3bb5ad1`,
+    `b13b6ad` (`#1949`'s fix) and `65c750b` (`#1952`, run 52621463869).
+  - **One caveat for the owner:** the 5th run passed with **18 passed, 1 flaky**. Aheed's guest
+    checkout timed out waiting for Stripe once, then passed on retry. That's tracked as `#1958`
+    (Backlog, P10). Whether a flaky-but-green run counts toward the gate is the owner's call;
+    nothing has been decided.
+  - **The plan (owner, 29 Dec):** `#1952` makes the 5th green deploy, then the promotion.
+  - **`#1952` (Themes form kept old dropdown values after Save) is on `staging`:** PR #1957, squash
+    `65c750b`, `specs/2026-12-29-theme-form-keeps-saved-values/`, In Review. The form submits through
+    `onSubmit`, so React 19's form reset no longer runs. Its SC-1 browser check needs the owner's
+    sign-in and hasn't run. `#1956` audits the other forms with the same shape.
+  - **The plan:** the architecture is a Claude Docs doc
+    (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
+    Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
+    that changes what live stores run on (module registry, profiles, labels, hosts) starts until
+    Phase 0's gate passes.
+  - **The slices, in order:**
+    1. `#1932` add-only migration check
+    2. `#437` email alerts, after `#246`; they run on the scheduler Worker, not the app Worker
+    3. `#440` Playwright suite on the three staging hosts, with a full Stripe test payment, gating
+       promotion
+    4. `#438` rollback and Neon restore rehearsal
+  - **Slice 1 (`#1932`):** PR #1933, squash `eab4d1c8` on `staging`, which also carried `#1925`'s
+    two Document commits. Board: In Review; the issue closes at promotion. Every migration from now
+    on must pass `npm run migrations:check` (rule in `CLAUDE.md`, Schema rules). The sanity guide
+    is in the operator runbook's CI section. Spec `specs/2026-12-26-add-only-migrations/`.
+  - **`#246` persisted Workers Logs:** PR #1935, squash `f3fc4112` on `staging` (it also carried
+    `#1932`'s Document commits); its post-ship guide followed in PR #1936 (`fc0b4a41`). Board: In
+    Review; closes at promotion. Spec `specs/2026-12-26-persisted-workers-logs/`. Workers Logs can now be read
+    back with `scripts/query-worker-logs.ts` and the local-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
+    (in `secrets/merqify-*.vars` only; `env-setup.md`). The deploy token cannot query logs. `#236`'s
+    burst failures were attributed to connection resets that never reached the Worker (comment on
+    `#236`, which stays open). `#1934` holds the owner's sampling-rate decision.
+  - **Slice 2 (`#437`) email alerting:** PR #1939 (squash `39958d02`) plus the rehearsal follow-up
+    PR #1942 (`c5074794`) on `staging`. Board: In Review; it closes at promotion. Spec
+    `specs/2026-12-28-critical-alerting/` (validation Run 2 has the live evidence; it was not
+    independent).
+    - **Rehearsed on staging, 28 Dec:** the error-rate and site-down alerts and both resolved
+      emails were sent within 5 minutes (`scripts/verify-alerting.ts --apply` / `--site-down`), and
+      the owner confirmed all four in the inbox. **Still owed:** the production run of the sanity
+      guide after promotion (`nfr-baseline.md` "Sanity check: alerting after a deploy").
+    - **Wrangler can't reach the Cloudflare API from the dev machine** (its bundled fetch fails;
+      curl works). The rehearsal script uses curl and the staging deploy token: KV writes, and a
+      Workers settings PATCH with secrets as `inherit`.
+    - **Alerts go from each scheduler Worker** through an `ALERT_EMAIL` binding locked to
+      `info-merqifyhub@googlegroups.com` (owner's choice, 28 Dec; already a verified destination).
+    - **The 15-minute database check is gated** to ticks that wake the database anyway, so Neon
+      still sleeps.
+    - **Two owner choices on 28 Dec:** the two-level health check, and one address.
+    - **Follow-ups filed:** `#1937` (database saturation and dead-letter-queue alerts, Phase 4) and
+      `#1938` (Stripe webhook signature failures). Found at Ship: `#1940` (a flaky
+      `image-library-client` test that blocked `deploy-staging` once) and `#1941`
+      (`query-worker-logs.ts --contains` matches the URL, not the message).
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-437` (branch `docs/437-document`):
+      `kms/site-internal/node_modules` is a junction to the `#246` worktree's, so `rmdir` it before
+      removing either worktree.
+  - **Slice 3 (`#440`) staging regression suite:**
+    - **On `staging`:** PR #1944, squash `25535158`. It also carried `#437`'s two Document commits.
+    - **CI fixes for Stripe, issue `#1945`:** PRs #1946, #1947 and #1948. The last is `33030b36`.
+    - **Board:** `#440` and `#1945` are In Review, and both close at promotion.
+    - **Spec:** `specs/2026-12-28-staging-e2e-suite/`. `validation.md` has Run 1, which was not
+      independent, and the R22 iterations.
+    - **Runbook:** the "Staging regression suite (#440)" section, including how to read a red run.
+    - **What it is:** Playwright, five journeys on the three staging hosts. It runs after every
+      staging deploy, as the `e2e` job, and on PRs into `main`, as `staging-e2e / suite`.
+    - **First green post-deploy run:** 52490136282, with 18 passed and 1 flaky.
+    - **Stripe looks different on CI.** GitHub's runners are in the US, so Stripe shows them its US
+      layout, and a Stripe fix that passes locally proves nothing there. Never wait for
+      `networkidle` on Stripe's page.
+    - **The suite found `#1949`, a real checkout bug. It is fixed on `staging`** (PR #1954,
+      `b13b6ad`, `specs/2026-12-29-checkout-serializable-retry/`; In Review).
+      - **The bug:** `placeOrder`'s `Serializable` transaction lost a write conflict when Aheed and
+        SriMart checked out together, and that shopper got a blank page.
+      - **The fix:** the transaction is retried up to 3 times (`withSerializableRetry`). If every
+        attempt conflicts, the shopper gets `CHECKOUT_BUSY`'s "please try again".
+      - **Since the fix,** the suite reported 19 passed, 0 flaky (run 52587888046). The next run
+        (52621463869) had 1 flaky, in Aheed's journey 2: `#1958`.
+      - **A trap found while building it:** a conflict inside raw SQL comes back as `P2010`, not
+        `P2034`.
+    - **Owner steps 1 and 2 are done** (29 Dec): the `E2E_ACCOUNT_PASSWORD` secret and the
+      `E2E_DB_HOSTS` variable are set in the `staging` environment.
+    - **Owner step 3 is done (29 Dec):** `protect-main` requires `staging-e2e / suite`, so every
+      promotion PR now waits for the suite to pass on that exact commit.
+    - **Worktree** `E:\GitRepositories\shoplocal-wt-440`. This Document pass reached `staging`
+      with `#438`'s PR #1951.
+    - **The e2e accounts already exist on both staging databases,** under the password in that
+      file.
+    - **No staging vendor has an untracked product,** so runs buy tracked stock, and cleanup puts
+      it back.
+    - **Follow-up:** `#1943`, saved addresses left by the cleanup.
+  - **Slice 4 (`#438`) rollback and Neon restore rehearsal:**
+    - **On `staging`:** PR #1951, squash `f9a960d4`. `deploy-staging` run 52550842288 was green,
+      including `e2e / suite`. Board: In Review; it closes at promotion.
+    - **Spec:** `specs/2026-12-29-rollback-restore-rehearsal/`. Validation was not independent,
+      and every row passed.
+    - **Its Document pass is LOCAL:** branch `docs/438-document` in
+      `E:\GitRepositories\shoplocal-wt-440`. Carry it on the next slice's branch.
+    - **Sanity guide:** the runbook subsection "Sanity check: are the tools still ready?" (also on
+      `#438`).
+    - **What it is:**
+      - `scripts/worker-rollback.ts` (`--status`, `--rollback`, `--forward`) works on the four app
+        Workers only, over `curl`.
+      - `scripts/neon-restore-rehearsal.ts --target shoplocal|afc` works on staging only, and
+        never restores in place.
+    - **Run them from the main checkout,** which holds `secrets/`.
+    - **Rehearsed on 29 Dec.** Rollbacks took 29 s and 17 s, and Neon branches took 7 s and 19 s.
+      A release from before the last migration ran on today's schema. The runbook section is
+      "Rollback and restore (#438)".
+    - **Neon keys (owner decision, 29 Dec):** they're project-scoped.
+      - `secrets/neon-staging.vars` holds the ShopLocal and AFC staging keys.
+      - `secrets/neon-production.vars` is for the owner's terminal only. Never read it.
+      - An org-wide key was revoked. It's documented in `env-setup.md`.
+    - **Both staging Neon projects keep 6 h of history.** On 29 Dec the owner raised both
+      production projects, ShopLocal (`ep-dry-mouse`) and AFC (`ep-weathered-leaf`), to **7 days**,
+      which completes that `#1931` step.
 
 - **P10 `#1441` — slot booking cut-off — BUILT, NOT VALIDATED, NOT PUSHED (2026-11-06).**
   - **Where it is:** worktree `E:\GitRepositories\aheed-online-store-orders`, branch

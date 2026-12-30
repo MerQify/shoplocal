@@ -4,8 +4,8 @@ title: Tech Stack
 audience: [dev]
 type: doc
 status: approved
-version: "1.8.0"
-updated: 2026-11-06
+version: "1.9.0"
+updated: 2026-12-28
 visibility: internal
 summary: Technical guardrails for the Aheed Online Store — application, data, auth, storage, payments, email, hosting, caching, compliance, and testing choices, with the ADRs that govern where they differ from the original proposal.
 tags: [tech-stack, guardrails]
@@ -163,6 +163,12 @@ pages require final review by Aheed's solicitor.
 ## Testing & quality
 
 - **Vitest** as the test runner (TS/Next.js stack).
+- **Playwright** (`@playwright/test` **1.66.1 exact**, Apache-2.0, `#440`). Chromium only, for the
+  staging regression suite in `e2e/`: five critical journeys on the three staging hosts, run after
+  every staging deploy and required on every promotion PR (`staging-e2e / suite`). Exact-pinned in
+  `tests/dependency-pins.test.ts` because each release fixes the browser build the gate runs in.
+  Vitest excludes `e2e/`, and the suite never runs against production or a local build. Runbook:
+  `docs/developer-portal/sdd/operator-runbook.md`, "Staging regression suite (#440)".
 - **ESLint** + **Prettier** — linting and formatting; a lint rule bans raw hex/px in components and
   raw SQL / `Json` domain columns in review.
 - **Husky** git hooks via `core.hooksPath hooks` — local gate enforcement.

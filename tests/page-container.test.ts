@@ -64,6 +64,8 @@ const EXPECTED: Record<string, { width: string; padY: string }> = {
   "app/(admin)/staff/enquiries/page.tsx": { width: "wide", padY: "default" },
   "app/(admin)/staff/team/page.tsx": { width: "wide", padY: "default" },
   "app/(admin)/staff/storefront/page.tsx": { width: "wide", padY: "default" },
+  "app/(admin)/staff/themes/page.tsx": { width: "wide", padY: "default" },
+  "app/(admin)/staff/themes/preview/[themeKey]/page.tsx": { width: "wide", padY: "default" },
   // #1319 — the platform admin's home: a metrics strip and a card grid, like the hub.
   "app/(admin)/staff/platform/page.tsx": { width: "wide", padY: "default" },
   "app/(admin)/staff/platform/vendors/page.tsx": { width: "wide", padY: "default" },

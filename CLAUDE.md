@@ -76,6 +76,10 @@ Every rule here fails **silently**. Evidence: `docs/developer-portal/runtime-pit
   (`PrismaNeonHttp`), so it observed `P2002`, never raised the `"23505"` the shipped path produces,
   and printed `ALL CHECKS PASSED`. Check which adapter the script constructs against which one the
   code under test resolves, and prefer probing **both** so the predicate's other branch is real too.
+  **Raise the error the same WAY the code does, too.** A serialization conflict inside
+  `$executeRaw` comes back as `P2010` ("raw query failed", with the Postgres code nested inside).
+  The same conflict inside a model operation comes back as `P2034`. `#1949`'s first probe used a
+  raw scratch table, saw `P2010`, and would have pushed the helper to accept the wrong code.
 - **`engineType = "client"`**; runtime code imports from **`@prisma/client/wasm`**, Node scripts
   from the bare specifier. Same for `@aheed/reference-client/wasm`.
 - **Validate DB-touching code with `npm run preview`, never `npm run dev`** — `next dev` cannot load
@@ -100,6 +104,13 @@ Modelling rules, the raw-SQL exception, the migration procedure: `specs/architec
   `20261122120000_…` on the same day. Before opening the PR, fetch `origin/staging` and compare
   `prisma/migrations/` names; if yours collides and has never been applied anywhere, rename it to a
   later timestamp (never rename one that has reached `staging`).
+- **Every migration only adds — `npm run migrations:check` fails CI otherwise** (`#1932`). The old
+  Worker serves every store against the new schema between `migrate deploy` and the Worker deploy,
+  so no `DROP` (except ordinary indexes), column type change, `SET NOT NULL`, required column
+  without a default, rename, or row deletion. Use expand and contract across two releases. A
+  genuinely destructive migration carries `-- approved-destructive: #NNN <reason>`, and the
+  **owner approves it on that issue** first. Editing or deleting an applied migration also fails
+  (hashes in `scripts/migration-baseline.json`); never add a new migration to that baseline.
 - **But `migrate dev --create-only` currently REFUSES on dev, and its only offer destroys data.**
   `20260820200500_p8_image_needs_review` was edited after it was applied, so `migrate dev` demands a
   schema reset and names `migrate reset` — which drops every row in the dev database. **Never accept
@@ -132,6 +143,11 @@ Detail and the deployed-binding traps: `docs/developer-portal/env-setup.md`.
 - Runtime secrets live in Cloudflare (`wrangler secret put`); CI secrets in GitHub environments —
   **two stores**, and setting one does not populate the other. Never commit secrets; never read
   `DIRECT_URL` at runtime.
+- **When the owner is to paste a key into a new `secrets/*.vars` file, create the file with a shell
+  command, never the Write or Edit tool.** Once the assistant has written or read a file, any later
+  change to it comes back to the session with the full new contents, so a pasted key lands in the
+  transcript. That happened at `#438` (29 Dec 2026), and the leaked org-wide Neon key had to be
+  revoked. Check a filled-in file only with commands that print a count, never its contents.
 - Before live-database work, diff `.env` and `.dev.vars` against `secrets/staging.vars` and
   `secrets/production.vars` — two files agreeing is not evidence they are right.
 - **Check the process environment too: an exported variable beats `.env`.** Before any Prisma CLI
@@ -159,7 +175,8 @@ than waiting for CI to catch it; the fix is `kms:coverage -- --update`, kept sco
 directory you actually added — `#490`/`#1197`'s `prisma/manifests/` found this; **a local-only
 `misc: baseline 0, measured 1` is the gitignored scratch note under `misc/`, which CI never sees —
 `ls misc` before calling it a regression**, `local-dev-playbook.md` `#1045`, misdiagnosed as a stray
-root file at `#1305`) · `sdd:audit` ·
+root file at `#1305`; the same goes for `playwright-report/` and `test-results/` after a local
+`npm run e2e`, `#440`) · `sdd:audit` ·
 `sdd:preclear` ·
 `branches:count` · `branches:prune` (dry run; `-- --apply` deletes — see `/prune-branches`).
 After editing `docs/` or `specs/`, also run `kms:assemble:internal` **and** a real Next build in
@@ -290,6 +307,11 @@ Policy: `specs/tech-stack.md`. Failures: `docs/developer-portal/runtime-pitfalls
 - **A `useEffect` that closes a UI element on `pathname` change must NOT list that element's `open`
   state in its dependencies** — opening it re-triggers the effect and closes it immediately. Call
   the close function unconditionally and silence the specific lint rule instead.
+- **React 19 resets a `<form action={fn}>` once the action settles, and a controlled `<select>`
+  does not survive it.** It reverts to its server-rendered or first option, while state (and the
+  text that reads it) shows the new value (`#1952`). Every check stays green. To keep what the user
+  sees, submit through `onSubmit` (`preventDefault()`, then `startTransition(() => formAction(fd))`).
+  Detail: `runtime-pitfalls.md`. Other forms with this shape: `#1956`.
 
 ## Windows shell & local development
 

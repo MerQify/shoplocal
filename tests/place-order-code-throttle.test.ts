@@ -158,3 +158,16 @@ describe("placeOrderAction — throttle fails open (#988 R24)", () => {
     expect(String(vi.mocked(console.error).mock.calls[0][0])).toMatch(/^Discount throttle:/);
   });
 });
+
+describe("placeOrderAction — a busy checkout shows a message, not a blank page (#1949 R8)", () => {
+  it("returns CHECKOUT_BUSY's message as { error } and does not redirect", async () => {
+    const { CHECKOUT_BUSY_MESSAGE } = await import("@/lib/repositories/orders");
+    m.createOrder.mockRejectedValueOnce(new CheckoutError("CHECKOUT_BUSY", CHECKOUT_BUSY_MESSAGE));
+
+    const state = await placeOrderAction({ error: null }, collectionForm(null));
+
+    expect(state).toEqual({ error: CHECKOUT_BUSY_MESSAGE });
+    expect(m.redirect).not.toHaveBeenCalled();
+    expect(recordUnknownDiscountCode).not.toHaveBeenCalled();
+  });
+});

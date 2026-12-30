@@ -266,6 +266,93 @@ Then signed in, on a store with loyalty on:
 7. Put it back to £5.00, £20.00 and 100 → "Saved." again, and the card shows £5.00 / £20.00 / 100
    after a reload.
 
+## Themes — `/staff/themes`
+
+**Purpose:** Choose how your storefront looks: its header bar, its homepage design and its font.
+Your products, categories, prices, promotions, delivery rules, customer accounts and checkout stay
+exactly the same whichever theme you pick.
+
+**Who can access:** Store admins only
+
+**What you can do:** See every available theme, preview a theme's homepage with your own store's
+data and colours, apply a theme in one click, switch back at any time, choose a font, and change the
+settings the active theme uses. The three themes are:
+
+- **Classic Grocery**: the storefront every store starts with.
+- **Modern Grocery**: a bar of category links under the header. The homepage has a large
+  hero, your dietary badges, a deals strip built from your live promotions, a shop-by-category
+  grid and a trust strip.
+- **Restaurant & Takeaway**: a bar of menu-section links under the header. The homepage has a compact
+  ordering hero, your dietary badges, a meal-deal strip from your live promotions, your categories
+  as large menu-section cards, and a service strip.
+
+**Typical workflow:** Click **Preview** on a theme to see its homepage with your store's own
+categories, promotions and colours, then click **Apply theme**. Then choose the font and any
+settings below the gallery and click **Save theme settings**. To go back, apply the previous theme.
+
+**Important fields and filters:** **Industry filter** (`All themes`, `Grocery`, `Restaurant`)
+narrows the gallery. **Font preset** chooses the storefront typeface (`Poppins`, `Plus Jakarta
+Sans`, `Inter`, `DM Sans`, or `Playfair Display` headings with `DM Sans`). **Hero style**
+(Modern Grocery only) chooses the homepage banner: your headline beside a carousel of your live
+promotions, one full-width banner, or a compact one. With the split hero the separate deals strip
+is not shown, because the carousel already carries those promotions. **Homepage sections** (Modern Grocery and
+Restaurant only) show or hide the deals strip, the dietary badges and the trust or service strip.
+The form shows only the settings your active theme uses.
+
+**Common mistakes and limitations:** The preview shows the homepage only, not the header and footer.
+To see the phone layout, open the preview link on your phone while signed in. Product cards,
+category pages and product pages look the same in every theme. The Restaurant theme is a layout:
+it does not add item options (such as size or extras), "as soon as possible" ordering or a pause
+button. Brand colours, logo and square mark are edited on `/staff/storefront`, and applying a theme
+keeps them.
+
+**What happens after changes are saved:** Shoppers see the new theme or settings straight away.
+Switching theme keeps your font and settings: the font applies to whichever theme is active, and
+a setting the new theme does not use is kept for when you switch back.
+
+**Checking it still works (post-ship sanity check, `#1925`).** Last run: 2026-12-25 on staging after
+PR #1930 (`6a4b0f6`): steps 1-3 passed on all three staging hosts. Steps 4-12 were run on
+2026-12-29 on `f9a960d`, in Chrome, with the owner signing in:
+- **Aheed and SriMart:** every step passed.
+- **The Meal deals strip** didn't appear, because neither staging store has live promotions, and
+  the strip only shows when there are some.
+- **Step 9** was measured in headless Chrome at 360 px with `scripts/verify-mobile-layout.ts`.
+- **One bug,** `#1952`: right after **Save theme settings**, the dropdowns showed the old values,
+  even though the save worked. It is fixed by `#1952`: the form now keeps the saved values on
+  screen.
+- **Both stores were put back** on Classic Grocery with Poppins.
+Quick checks (no sign-in) first:
+1. Health: `curl -s https://<store-host>/api/health` → `db.ok` is `true`, `reference.reachable` is
+   `true` and `commit` is the deployed merge.
+2. `curl -s https://<store-host>/ | grep -oE 'data-(theme|font)="[A-Za-z_-]*"' | sort -u` →
+   `data-font="POPPINS"` and `data-theme="classic-grocery"` until an admin changes them. This also
+   proves the theme migration ran on that host's database.
+3. `curl -sS -i https://<store-host>/staff/themes | head -1` signed out → `307`, with
+   `Location: /login`.
+
+Then signed in as a store admin:
+4. Open `/staff/themes` → three cards (Classic Grocery, Modern Grocery, Restaurant & Takeaway).
+   Classic shows **Active** and no **Apply theme** button, the industry filter narrows the cards,
+   and the settings form shows **Font preset** only.
+5. **Preview** Modern Grocery → its homepage with your categories, promotions and colours, plus the
+   preview toolbar. `/staff/themes/preview/not-a-theme` → 404.
+6. **Apply theme** on Modern Grocery → in a private window the homepage has a category bar under the
+   header (**All categories** plus every category), the hero, a shop-by-category grid and the trust
+   strip. The form now shows Hero style and three section toggles.
+7. Set Hero style to **Compact**, untick **Deals strip**, choose **Inter**, **Save theme settings** →
+   straight away, without a reload, "Theme settings saved." and the dropdowns still show
+   **Compact** and **Inter** (`#1952`). The storefront then has a compact banner, no deals strip,
+   and body text in Inter.
+8. **Apply theme** on Restaurant & Takeaway → a menu-section bar (**Full menu** plus sections),
+   large menu-section cards and a **Meal deals** strip. Add an in-stock product to the basket and
+   open checkout → it loads as normal (stop before paying, or use a Stripe test card).
+9. At 360px wide → no sideways page scroll; the category or menu bar scrolls sideways on its own.
+10. Signed in as staff (not admin), open `/staff/themes` → the refusal panel, not a blank page.
+11. Repeat 6 and 8 on a second store with different colours → its own colours, and no wording it
+    has not configured.
+12. **Put it back:** apply Classic Grocery and choose Poppins on every store you changed → step 2
+    shows `classic-grocery` and `POPPINS` again.
+
 ## Storefront — `/staff/storefront`
 
 **Purpose:** Your shop's own identity — its branding colours, logo and homepage copy — the delivery

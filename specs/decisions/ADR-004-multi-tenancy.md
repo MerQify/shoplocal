@@ -410,8 +410,12 @@ exceptions are allowlisted **with reasons** in that file: `countOtherVendorData`
 vendor from the `Product` row inside their own transaction rather than taking it.
 `findInboundAddress` (`#1217`) is allowlisted for the same reason as a host lookup: the receiving
 email address is itself the vendor key, so there is no vendor to scope by yet. Its only caller is
-`/api/inbound-email/resolve`, which is authenticated by `INBOUND_EMAIL_TOKEN`. The allowlist in
-the test file is the authority; this paragraph has drifted from it before.
+`/api/inbound-email/resolve`, which is authenticated by `INBOUND_EMAIL_TOKEN`.
+`countAlertSignals` (`#437`) is cell-wide by definition: a production alert is about the whole
+cell, and the payment refusals it counts include ones with no vendor at all. It returns counts
+only, never rows. Its only caller is `/api/jobs/check-alerts`, which is authenticated by
+`JOB_INVOCATION_TOKEN`. The allowlist in the test file is the authority; this paragraph has drifted
+from it before.
 
 `tests/repository-purity.test.ts` (P8.1b, closing #252) asserts the *location* half: no file in
 `lib/repositories/` may contain a value import of `next/headers`, `@/lib/tenant`, `@/lib/auth` or

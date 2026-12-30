@@ -4,8 +4,8 @@ title: NFR Baseline — measured performance against the Gate-3 targets
 audience: [dev]
 type: doc
 status: approved
-version: "1.4.0"
-updated: 2026-09-05
+version: "1.7.1"
+updated: 2026-12-28
 visibility: internal
 summary: Measurements against mission.md's LCP and API p95 targets, plus the index/query review behind them — including a 4.7x LCP breach from a 1.9 MB vendor logo — a re-measurement of the query paths at roughly 2,000 products rather than 22, and a further re-measurement of storefront search after #564 tokenised it and after #569 roughly tripled the facet probe count.
 tags: [nfr, performance, observability, lcp, indexes, p7, p9]
@@ -256,8 +256,9 @@ slowed to a 723 ms p50.
 **Attributed:** the failure mode is concurrency-dependent, not rate-dependent. Sequential
 throughput is not the constraint.
 
-**Not attributed:** whether those 3 failures originated **in the Worker** or **in the client's own
-socket pool**. A client-observed `fetch failed` with no HTTP status is exactly the shape both
+**Not attributed (superseded 2026-12-26 by
+[Re-run with server-side records](#re-run-with-server-side-records-2026-12-26-246) below):** whether
+those 3 failures originated **in the Worker** or **in the client's own socket pool**. A client-observed `fetch failed` with no HTTP status is exactly the shape both
 produce, and nothing measured here separates them. Node's undici keeps a bounded per-origin
 connection pool, so a 20-way burst from one process is as plausible a cause as anything server-side.
 
@@ -272,7 +273,106 @@ symptom — "This page couldn't load" with a wedged renderer — is a client/ren
 server-side mutation path handling 30 back-to-back writes cleanly points at the render/revalidation
 path rather than at cart writes, which is a genuine narrowing but not a proof.
 
+### Re-run with server-side records (2026-12-26, #246)
+
+Pattern C again, this time with persisted Workers Logs to join against. The test ran on
+`aheed-staging.merqify.com` (Worker `aheed-store-staging`), deployed commit `eab4d1c` per
+`/api/health`. Product `/products/moringa-8864` (`39943e7e-903c-4998-ab84-56e8e01599e7`), with the
+`addToCart` action id `709a7676e2c0a5f36130855ac44f2e46b590ad0b3b` recovered from that build's
+product-page chunk as before. The command:
+
+```bash
+MSYS_NO_PATHCONV=1 npx tsx scripts/cart-burst.ts --env-file secrets/merqify-staging.vars \
+  --base-url https://aheed-staging.merqify.com --product-path /products/moringa-8864 \
+  --product-id 39943e7e-903c-4998-ab84-56e8e01599e7 \
+  --action-id 709a7676e2c0a5f36130855ac44f2e46b590ad0b3b
+```
+
+Each invocation sends 20 sequential control GETs to `/api/health`, one add to get a guest cookie,
+then 3 bursts of 20 simultaneous adds sharing that cookie. Every request is tagged
+`?burst=<marker>-…`. After 90 s each request is joined to its own log record. Two invocations ran,
+markers `cb3b9192d762f9` and `cb7b98143b052c`:
+
+| Invocation | Run | Attempts | Client failures | `OK` | `CLIENT_FAILED_SERVER_OK` | `CLIENT_FAILED_SERVER_ERROR` | `CLIENT_FAILED_NO_RECORD` | `CLIENT_OK_NO_RECORD` | Success p50 / max |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | r1 | 20 | **3** | 17 | 0 | 0 | **3** | 0 | 2,247 / 2,644 ms |
+| 1 | r2 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 721 / 2,426 ms |
+| 1 | r3 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 555 / 3,955 ms |
+| 2 | r1 | 20 | **5** | 15 | 0 | 0 | **5** | 0 | 951 / 2,683 ms |
+| 2 | r2 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 780 / 2,136 ms |
+| 2 | r3 | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 603 / 2,269 ms |
+
+- **Control failure rate:** 0/20 in both invocations.
+- **Log completeness:** 77/77 and 75/75 (100%). Every request that succeeded at the client has its
+  Worker record, so a missing record means a request that never reached the Worker.
+- **Every failure** (8 of 8) was `ECONNRESET`, at 63–67 ms (invocation 1) or 65–588 ms
+  (invocation 2). August's 3 failures were "rejected at ~70 ms, no HTTP status", the same shape.
+- **Failures happened only in the first burst** of each invocation, when the client opens up to 20
+  new TLS connections at once. The second and third bursts reuse kept-alive connections and had
+  none.
+
+**Attribution: all 8 failures are `CLIENT_FAILED_NO_RECORD` with log completeness at 100%, so they
+never reached the Worker. Neither the Worker nor the database caused them. They are connection
+resets while the client opens many connections at once.** The reset happens between this client
+and Cloudflare's edge, on the same machine whose single connections to Cloudflare are sometimes
+reset too (`local-dev-playbook.md`, `#246`). The records cannot say whether the client's network
+or the edge sends it, only that the Worker never saw the request.
+
+**Next step.** This does not explain `#236`'s reported symptom. A browser sends a page's requests
+over one multiplexed HTTP/2 connection, so a shopper never opens 20 connections at once. What is
+left of `#236` is the browser render path named above (`useTransition`,
+`revalidateCartSurfaces()`, the RSC refetch). Re-scoping or closing `#236` is the owner's call.
+`#246` does not close it.
+
 ## Observability
+
+**Current state (2026-12-26, #246): persisted logs are proven, and kept on every Worker config.**
+
+- **Proven end to end.** `scripts/query-worker-logs.ts --probe` sent a request with a random
+  marker and found it in persisted logs through the telemetry query API:
+  - `aheed-store-staging`: `https://aheed-staging.merqify.com/api/health?logprobe=35fb378464edae8d3d`,
+    found after 19 s;
+  - `afc-store-staging`: `https://staging.aheedfoodcentre.co.uk/api/health?logprobe=daedb8f362640a2e97`,
+    found after 32 s.
+- **Coverage.** The four app Workers inherit the root block (`--settings` reports `logs.persist:
+  true`, `head_sampling_rate: 1`). `#246` added the block to the scheduler, inbound-email and
+  internal-docs configs, which kept no logs before (`observability: null`). `afc-mail-relay`
+  already had it. `tests/worker-observability.test.ts` finds every tracked `wrangler.toml`,
+  resolves the top level and every `[env.*]` through wrangler's own reader, and fails CI if any of
+  them loses persisted logs. It has no allowlist.
+- **Why `wrangler tail` failed.** Node's `fetch` to `api.cloudflare.com` is reset (`ECONNRESET`)
+  from the dev machine, so every wrangler call that reaches the API reports `fetch failed`, while
+  `curl` gets through (`local-dev-playbook.md`). It was never the setting, and never the token.
+- **The route to use:** `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars …`
+  (`query`, `probe`, `settings`). It uses the read-only `CLOUDFLARE_OBSERVABILITY_TOKEN`
+  (`env-setup.md` → "Workers Logs read token (#246)").
+
+### Post-ship sanity check: every Worker keeps logs (#246)
+
+Run from the repo root, with `secrets/merqify-staging.vars` holding `CLOUDFLARE_OBSERVABILITY_TOKEN`
+(use `secrets/merqify-production.vars` and the production names for production). A single
+`curl: (35)` or "never delivered" is this machine's connection, not the site: re-run once.
+
+1. **Quick:** `npx vitest run tests/worker-observability.test.ts`.
+   *Expected:* all pass (18 tests on 2026-12-27).
+2. **Deployed settings:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --settings aheed-scheduler-staging afc-scheduler-staging aheed-inbound-email-staging afc-inbound-email-staging aheed-kms-internal`.
+   *Expected:* every line `enabled true, logs.enabled true, persist true, head_sampling_rate 1`,
+   exit 0. For production, use `aheed-scheduler-production afc-scheduler-production
+   aheed-inbound-email afc-inbound-email`. Those pick the block up only at promotion.
+3. **A scheduler tick is kept:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --service aheed-scheduler-staging --since 30m`.
+   *Expected:* `events: 1` or more (the warm-up cron runs every 4 minutes). Straight after a
+   deploy it can read 0 for a few minutes.
+4. **A storefront request is findable:**
+   `npx tsx scripts/query-worker-logs.ts --env-file secrets/merqify-staging.vars --probe https://aheed-staging.merqify.com/api/health --service aheed-store-staging`.
+   *Expected:* `found after <n>s` within 180 s, exit 0.
+
+**Last run: 2026-12-27, staging, `f3fc411`.** All four steps passed. The probe was found in 18 s,
+and the first scheduler tick arrived about 4 minutes after deploy. Production has not been run
+yet; it is due at promotion.
+
+The rest of this section is the August history, kept as it was written.
 
 `wrangler.toml` now carries a top-level `[observability]` block, `enabled = true`,
 `head_sampling_rate = 1` (100%). The block is inheritable, so `staging` and `production` both take
@@ -280,8 +380,8 @@ it. `head_sampling_rate` is at 1 because at today's pre-launch volume a sampled 
 "what happened on that one broken request"; it should come **down** before launch rather than the
 block being removed.
 
-**No live request event is captured in this document, and no server-side latency figure appears
-above.** Both were attempted and both are blocked in this environment:
+**(Until 2026-12-26 — see the current state above.) No live request event is captured in this
+document, and no server-side latency figure appears above.** Both were attempted and both are blocked in this environment:
 
 - `npx wrangler tail --env staging --format json` authenticates with the project's stored token
   (`wrangler whoami` succeeds) but then fails with `fetch failed` / a connectivity warning before
@@ -301,6 +401,70 @@ the Cloudflare dashboard fallback required an interactive login unavailable to t
 the deploy. **Filed as #246** rather than left as an implicit Ship-stage promise — confirming
 persisted logs are arriving, and re-running #236's pattern C with server-side records, are both
 still open and need an environment that can reach Cloudflare's tail API or a human dashboard login.
+
+## Alerting (#437)
+
+**Current state (2026-12-28, Phase 0 slice 2 of #1931): each scheduler Worker emails the platform
+alert address.** The address and its config are described in `env-setup.md` → "Critical alerting
+(#437)". The emails go from the scheduler, not the app, because the app Worker cannot email about
+itself while it is down. Spec: `specs/2026-12-28-critical-alerting/`.
+
+| Condition | Kind | Checked | Breach | Worst case to email |
+|---|---|---|---|---|
+| **Site down** (per host) | ongoing | every 4 min, `GET /api/health/live` (no database), 10 s timeout | 2 failed checks in a row: network error, timeout, non-200, or `status` not `ok` | about 8 min plus cron delay |
+| **Database down** | ongoing | 15-min tick when the gate is open, `GET /api/health` | not 200 with `db.ok: true`, twice, 30 s apart | under 15 min (while the gate is open) |
+| **Error rate** | ongoing | 15-min tick when the gate is open, `/api/jobs/check-alerts` | `ErrorEvent` rows in 15 min ≥ `max(ceil(2 × 7-day average per 15 min), 10)` | under 20 min |
+| **Payment refused** | event | same | ≥ 1 `PaymentBindingRefusal` since the last check | next open tick |
+| **Payment stuck** | event | same | ≥ 1 `PaymentReconciliation` exhausted since the last check | next open tick |
+| **Stripe webhook missed** | event | same | ≥ 1 reconciliation that confirmed a payment (`CONFIRMED`) since the last check | next open tick |
+| **Checkout errors** | event | same | ≥ 1 `ErrorEvent` under `/checkout` or `/api/webhooks/stripe` since the last check | next open tick |
+
+**Email rules:**
+- An ongoing condition sends `[ALERT]`, a reminder every hour while it lasts, then one `[RESOLVED]`.
+- An event sends `[ALERT]` with its count, at most once an hour per kind; a suppressed run logs
+  `alert suppressed: …`.
+- Emails carry counts, hosts, times and one staff link, never an error message or customer data.
+
+**The 15-minute gate.** The database-backed check runs only when the tick wakes the database anyway:
+- a job was selected (an error marker, a payment due, an outbox);
+- the warm-up schedule says the database is awake;
+- a database-down or error-rate alert is still open, so its resolved email can go.
+
+It never runs on the daily `0 3 * * *` run. An ungated check would keep Neon awake about a third of
+the day (the cost #1324 removed). An error, even during a database outage, writes the KV marker
+that opens the gate, and events are counted from the last successful check, so none are lost
+while the gate is closed. The cost: a database failure overnight with no visitor and no job running
+is reported when the first visitor or job opens the gate. The 4-minute site check still runs at
+every hour.
+
+**Not covered here:** database saturation, and dead-letter queues (both Phase 4). Stripe webhook
+signature failures are covered only through their effect (`webhook missed`).
+
+### Sanity check: alerting after a deploy (#437)
+
+Run after each deploy that touches `workers/scheduler/` or the alert routes. Staging first; on
+production only steps 1-3. The rehearsals (4, 5) are for staging only.
+
+| # | Step | Expected |
+|---|---|---|
+| 1 | `curl -sS -i https://<host>/api/health/live \| head -1` for each host in the environment's `ALERT_PROBE_URLS` | `HTTP/1.1 200`, and the body has `"status":"ok"` and the deployed commit |
+| 2 | `MSYS_NO_PATHCONV=1 curl -sS -i -X POST https://<app host>/api/jobs/check-alerts \| head -1` | `401` (the token is set; `503` means it is not) |
+| 3 | Read the scheduler Worker's log messages (e.g. `aheed-scheduler-staging`) for the last 30 min. `query-worker-logs.ts --contains` matches the request URL, not the message, so it finds nothing here (`#1941`). Until that lands, query the telemetry API filtering on `$metadata.message` | `scheduler tick … alerts=ran` or `alerts=skipped` lines, and no `site check failed` or `alert email failed` |
+| 4 | Staging: `npx tsx scripts/verify-alerting.ts --env-file secrets/merqify-staging.vars --apply`, note the time | One `[ALERT] [STAGING] error rate` email within 20 min; then `--cleanup` deletes the same number of rows |
+| 5 | Staging: the same script with `--site-down` (points the deployed scheduler's first probe URL at `/api/health/live-verify-437`, a 404); later `--site-restore` (puts the committed list back). No wrangler: both use curl and the settings API | Each prints `ALERT_PROBE_URLS now: …` and exits 0; `[ALERT] [STAGING] site down: aheed-staging.merqify.com` within 12 min; `[RESOLVED]` within 12 min of the restore |
+
+Steps 4 and 5 need `CLOUDFLARE_API_TOKEN` (Workers KV Storage: Edit, Workers Scripts: Edit) and
+`CLOUDFLARE_ACCOUNT_ID` in `secrets/merqify-staging.vars`. They don't use wrangler: from the dev
+machine, wrangler's bundled fetch to `api.cloudflare.com` fails while curl gets through.
+
+**Last run:** 28 Dec 2026, staging, all five steps, after `deploy-staging` for `39958d02`:
+- steps 1-3 green on all three staging hosts;
+- step 4: `[ALERT]` sent at T + 4 min 23 s and `[RESOLVED]` after the cleanup;
+- step 5: `[ALERT]` at D1 + 4 min 36 s and `[RESOLVED]` at D2 + 3 min 15 s.
+
+The owner confirmed all four emails arrived in the `info-merqifyhub@googlegroups.com` inbox, with
+bodies carrying counts, host, times and the staff link only. Detail: the slice's `validation.md`
+Run 2. Production has not been run yet.
 
 ## Issues opened or updated by this baseline
 

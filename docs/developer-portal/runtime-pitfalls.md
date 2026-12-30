@@ -406,6 +406,21 @@ version-adjacent facts that break a build or a runtime rather than a policy.
   structure requires it (see `components/layout/StorefrontChrome.tsx` / `app/(landing)/`), same
   pattern as the existing `isPortal` prop. Re-check `@opennextjs/cloudflare`'s changelog before
   reaching for `proxy.ts` again — this note is only current as of `1.20.2`.
+- **React 19 resets a `<form action={fn}>` once the action settles, and a controlled `<select>`
+  does not survive it (`#1952`).**
+  - **Signature:** the success message appears, but a dropdown shows its OLD value while text that
+    reads the same state (a hint, a preview) shows the new one. The save worked; a reload shows it.
+  - **Cause:** the reset puts each `<select>` back on its `defaultSelected` option: the server-rendered
+    `selected` attribute, or the first option. React does not re-apply a controlled `value` unless
+    the state changes, and it already holds the new value. Uncontrolled fields (`defaultValue`,
+    `defaultChecked`) reset too, unless fresh props have already arrived.
+  - **Fix:** to keep what the user sees, submit through `onSubmit`: `preventDefault()`, then
+    `startTransition(() => formAction(new FormData(event.currentTarget)))`. There's no reset
+    without `action=`, so a failed save keeps the edits too. `components/staff/ThemeGalleryClient.tsx`
+    does this. The other approach, which `#1131`'s category form uses, is to echo the submitted
+    values back from the action and remount the form with a `key`.
+  - Other forms with the same shape are being checked in `#1956`. `build`, `typecheck` and a
+    test that never asserts the DOM after the action settles all stay green.
 - **ESLint 9 requires flat config** (`eslint.config.mjs`), not `.eslintrc.json`. `eslint-config-next`
   (bumped to match `next`'s major) exports flat-config-ready arrays directly:
   `eslint-config-next/core-web-vitals`. The `lint` script is plain `eslint .`, not `next lint`

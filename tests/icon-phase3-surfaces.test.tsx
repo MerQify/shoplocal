@@ -18,7 +18,8 @@ const ROOT = join(__dirname, "..");
 /** surface file -> [registry name, tone expression found in that file or null for "none, amber on dark"] */
 const SURFACES: Array<{ file: string; icons: Array<[IconName, string | null]> }> = [
   {
-    file: "app/(landing)/page.tsx",
+    // #1925 — the classic homepage body moved out of app/(landing)/page.tsx.
+    file: "components/themes/classic-grocery/ClassicHomePage.tsx",
     icons: [
       ["trust-delivery", 'tone="primary"'],
       ["trust-payment", 'tone="accent"'],

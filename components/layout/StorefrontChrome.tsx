@@ -3,10 +3,9 @@ import { Fragment, Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
 import { getStorefrontSession } from "@/lib/storefront-session";
 import { getRewardsDataForUser } from "@/lib/rewards-service";
-import { Header } from "@/components/layout/Header";
+import { resolveThemeComponents } from "@/components/themes/resolve";
 import { FloatingContact } from "@/components/layout/FloatingContact";
 import { AssistantLauncherProvider } from "@/components/assistant/AssistantLauncher";
-import { StorefrontFooter } from "@/components/layout/StorefrontFooter";
 import { getEmailEnv, getPlatformBrandingEnv, readOptional } from "@/lib/config";
 import { emailDomain } from "@/lib/email/policy";
 import { isOwnDomainHost } from "@/lib/client-setup/sender-suggestion";
@@ -56,11 +55,19 @@ export async function StorefrontChrome({
 
   // The homepage has no product tiles that open quick view.
   const QuickViewBoundary = isLanding ? Fragment : QuickViewProvider;
+  const theme = resolveThemeComponents(profile.activeThemeKey);
+  const ThemeHeader = theme.Header;
+  const ThemeFooter = theme.Footer;
 
   return (
     <ActiveSlotIconsProvider initialIcons={activeSlotIcons}>
       <QuickViewBoundary>
-        <div style={brandStyle(profile.primitives)} className="flex min-h-screen flex-col">
+        <div
+          style={brandStyle(profile.primitives)}
+          data-theme={theme.key}
+          data-font={profile.fontPreset}
+          className="flex min-h-screen flex-col"
+        >
           {/*
           #956 — inside the brand-style div, not around it: the feedback region
           is painted with `bg-primary`, and `brandStyle()` sets that token inline
@@ -69,10 +76,10 @@ export async function StorefrontChrome({
           <CartFeedbackProvider>
             {/* #1060 — one help-assistant panel, opened from FloatingContact or the footer. */}
             <AssistantLauncherProvider vendorName={profile.name}>
-              <Header isLanding={isLanding} />
+              <ThemeHeader isLanding={isLanding} />
               <div className="flex-1">{children}</div>
               {/* #1055 — vendor-configured footer; every value comes from `profile` (no extra query). */}
-              <StorefrontFooter
+              <ThemeFooter
                 profile={profile}
                 platformName={platformBranding.PLATFORM_NAME}
                 platformTagline={platformBranding.PLATFORM_TAGLINE}

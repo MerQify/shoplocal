@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.42.0"
-updated: 2026-12-06
+version: "1.44.0"
+updated: 2026-12-28
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -920,6 +920,53 @@ the script was run against staging for both cells; results are in
 6. Signed in as a store admin, `/staff/image-library` on `www.aheedfoodcentre.co.uk` → expected:
    the store's catalogue images are listed.
 
+### Workers Logs read token (#246)
+
+`CLOUDFLARE_OBSERVABILITY_TOKEN` lets `scripts/query-worker-logs.ts` (and `scripts/cart-burst.ts`)
+read persisted Workers Logs and each Worker's deployed observability settings. The deploy token,
+`CLOUDFLARE_API_TOKEN`, reads settings but gets `Forbidden` on the log query API. **Do not widen
+the deploy token instead.** It is the credential CI deploys with, and it should not gain read access
+to every request the Workers log.
+
+- **Permissions, exactly two:** Account · Workers Observability · Read, and Account · Workers
+  Scripts · Read. Nothing that can write.
+- **Account:** the MerQify account (`3ce00b…`). Every app Worker, scheduler, inbound-email Worker
+  and the internal-docs Worker of both cells is there. `afc-mail-relay` is in the Aheed Food Centre
+  account and is not covered.
+- **Where it lives:** `secrets/merqify-staging.vars` and `secrets/merqify-production.vars`, beside
+  the `CLOUDFLARE_ACCOUNT_ID` the scripts read with it. The scripts read only the file named by
+  `--env-file`, never the process environment.
+- **Where it never goes:** a Worker secret (`wrangler secret put`), a GitHub environment, `.env` or
+  `.dev.vars`. No CI job uses it, by the owner's choice (26 Dec 2026).
+- **Created:** 26 Dec 2026, by the owner, as an account API token named
+  `merqify-observability-read` (Manage Account → Account API Tokens → Create Token → Custom token).
+  To rotate it, create a new one with the same two permissions, replace the value in both files,
+  then delete the old one.
+
+### Neon API keys (#438)
+
+The Neon API keys live in two local, gitignored files, one per environment. Each key is
+**project-scoped**, so Neon refuses it outside its own project. This was checked on 29 Dec 2026:
+asked to list every project, each staging key was refused and named only its own.
+
+| File | Keys | Project | Read by |
+|---|---|---|---|
+| `secrets/neon-staging.vars` | `NEON_API_KEY_SHOPLOCAL_STAGING` | `bitter-rice-10528239` (`ep-damp-snow`) | `scripts/neon-restore-rehearsal.ts` |
+| | `NEON_API_KEY_AFC_STAGING` | `damp-butterfly-04422747` (`ep-shiny-thunder`) | `scripts/neon-restore-rehearsal.ts` |
+| `secrets/neon-production.vars` | `NEON_API_KEY_SHOPLOCAL_PRODUCTION`, `NEON_API_KEY_AFC_PRODUCTION` | the two production projects | **The owner only, from their own terminal.** No script the assistant runs reads it. |
+
+- **Created:** 29 Dec 2026, by the owner, in each project's Settings → API keys. An org-wide key
+  was tried first and revoked. Don't go back to one: it would put production in reach of every
+  script that holds it.
+- **Where they never go:** a Worker secret, a GitHub environment, `.env` or `.dev.vars`. No CI job
+  uses them.
+- **To rotate a key:** create a new key in the same project, replace the value in the file, then
+  revoke the old one. Paste the key into the file yourself, in an editor. A file that an assistant
+  session has open shows that session its new contents.
+- **`scripts/worker-rollback.ts`** uses no Neon key. It reads `CLOUDFLARE_API_TOKEN` and
+  `CLOUDFLARE_ACCOUNT_ID` from the Worker's own vars file (`merqify-staging.vars`,
+  `afc-staging.vars`, or a production file in the owner's terminal).
+
 ## Local development (`dev`)
 
 
@@ -1186,7 +1233,38 @@ environments (`staging`, `production`, `afc-staging`, `afc-production`) that mak
 already live before #1491 (read from the Cloudflare API, 2026-11-10), which is above the Workers Free
 plan's 5 per account, so this account's limit is higher. If a deploy is ever refused for the trigger
 count, the fallback is to move the 15-minute tick to `*/4` and gate the existing jobs by minute;
-see `specs/2026-11-10-db-warmup-ping/plan.md`. The application Worker has none.
+see `specs/2026-11-10-db-warmup-ping/plan.md`. The application Worker has none. `#437`'s alerting
+added no trigger: it runs on the existing `*/4` and `*/15` ticks.
+
+### Critical alerting (`#437`)
+
+Each scheduler Worker emails the owner when a host stops answering, the database fails, errors
+spike, or checkout and payments go wrong. The conditions and their timings are in
+`nfr-baseline.md` → "Alerting (#437)". All the config is **committed** in
+`workers/scheduler/wrangler.toml`; there is no secret to set beyond the existing
+`JOB_INVOCATION_TOKEN`.
+
+| Setting | Kind | Value |
+|---|---|---|
+| `ALERT_EMAIL` | `send_email` binding with `destination_address` | The one alert address. The binding cannot send anywhere else. |
+| `ALERT_EMAIL_TO` | var | The same address, because `send()` takes a `to`. A test fails if the two differ. |
+| `ALERT_EMAIL_FROM` | var | `no-reply@merqify.com`, the sender every app Worker already uses. |
+| `ALERT_ENVIRONMENT` | var | `staging` or `production`. Staging subjects carry `[STAGING]`. Unset (the local base config) turns alerting off. |
+| `ALERT_PROBE_URLS` | var | Comma-separated `https://<host>/api/health/live`, one per hostname. |
+
+**Owner step, once per Cloudflare account that runs a scheduler:** the alert address must be a
+verified **Email Routing destination address** in that account (Email → Email Routing →
+Destination addresses). Both cells' Workers run in the MerQify account.
+`info-merqifyhub@googlegroups.com`, the address in use since `#437`, is already verified there,
+because it is the inbound fallback inbox (`#1399`). Changing the address means verifying the new
+one first, then editing all four environments in one commit.
+
+The alert state lives in each environment's `JOB_SIGNALS` namespace:
+- `alert:<condition>` holds an open alert's first and last-sent times;
+- `alert-probe-failures:<hostname>` holds a host's consecutive failed checks;
+- `alert-check:since` holds the last successful check's time.
+
+Deleting a key is safe: the worst case is one repeated email, or one run that looks 24 hours back.
 
 ## Email: sending and receiving (`#1217`)
 

@@ -6,6 +6,168 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: fix the 29 Dec release notes for Gate 5 and the docs site** (#1959). They now list the
+  docs commit `07f79b7`, and two requirement lines cut off inside a code span are completed. An
+  unclosed `{` from one of them broke the internal docs site's build.
+
+- **Docs: release notes for the 29 Dec 2026 promotion** (`releases/2026-12-29-65c750b.md`, release
+  issue #1959).
+
+- **Docs: staging records for #1949 and #1952** (roadmap rows, handoff 1.183.0, sanity guides, a
+  CLAUDE.md rule on React 19's form reset) before the 29 Dec promotion.
+
+- **Fix: Themes settings keep the saved values on screen after Save (#1952).** On
+  `/staff/themes`, "Theme settings saved." appeared, but the Font preset and Hero style dropdowns
+  jumped back to their old values. The save itself always worked.
+  - **The cause:** React 19 resets a `<form action={fn}>` once the action settles, and the reset
+    moved the controlled dropdowns back to their first-render option.
+  - **The fix:** the form now submits through `onSubmit` (`formAction` inside `startTransition`),
+    so no reset runs. A failed save also keeps the admin's edits now.
+  - **Tested** by `tests/theme-settings-form.test.tsx`, which fails on the old component.
+  - Other forms with the same pattern are checked in #1956.
+
+- **Fix: two checkouts at once no longer leave one shopper on a blank page (#1949).** On a shared
+  cell database, `placeOrder`'s `Serializable` transaction could lose a serialization conflict
+  (`P2034`/`40001`). The server action then threw, and the shopper saw a blank page. The
+  staging suite found it as "1 flaky" on every run.
+  - **The fix:** the transaction is now retried up to 3 times, with a short jittered pause. Only
+    the transaction is retried: the Stripe session is still created once, after commit.
+  - **If every attempt conflicts,** the shopper sees "Lots of people are checking out right now.
+    Please try again — you haven't been charged."
+  - **Proven** with the real WebSocket adapter (`scripts/verify-serializable-retry.ts`), which
+    raises `P2034`.
+
+- **Docs: Phase 0 post-ship record (#438, #440, #1925, #1931).** Covers:
+  - the rollback runbook's sanity guide, and production Neon history now 7 days
+  - `protect-main` now requiring `staging-e2e / suite`
+  - #1925's staging checks 4–12, run on 29 Dec, which found bug #1952
+  - a CLAUDE.md rule: a secrets file the owner will fill is created with the shell, never the
+    assistant's file tools
+  - the roadmap row and handoff for #438
+
+- **Ops: rollback and Neon restore, rehearsed and timed on staging (#438).** This is Phase 0
+  slice 4.
+  - **`scripts/worker-rollback.ts`** rolls an app Worker back to the previous deployment, or
+    forward to a named version, over Cloudflare's API using `curl`, then waits for `/api/health`
+    to confirm the commit.
+  - **`scripts/neon-restore-rehearsal.ts`** branches a staging Neon project at a past point in
+    time, proves the branch holds the past, and always deletes it. It never restores in place.
+  - **Measured on 29 Dec:** rollbacks took 29 s (ShopLocal) and 17 s (AFC), against a 15-minute
+    target. Neon branches took 7 s and 19 s. A release from before the last migration ran
+    healthily on today's schema.
+  - **The runbook** gains "Rollback and restore (#438)": when to roll back, restore, or fix
+    forward, and what a failed migration looks like.
+  - **The Neon keys** are project-scoped, in `secrets/neon-staging.vars` and
+    `secrets/neon-production.vars` (`env-setup.md`).
+
+- **Ops: the staging suite no longer waits for Stripe's page to go quiet (#1945).** The third
+  post-deploy run hung on every attempt at a `networkidle` wait. Stripe's page keeps polling, so it
+  never goes idle, and the wait has no timeout of its own. The trace showed the stall. The card-form
+  poll already waits for what's needed.
+
+- **Ops: the staging suite leaves Stripe's currency toggle alone (#1945).** The second
+  post-deploy run reached Stripe's US page but failed on the hidden GBP radio, which Stripe
+  re-renders. Adaptive Pricing keeps the session in GBP whatever is shown, so the helper no longer
+  touches it. Unticking Link falls back to clicking its label.
+- **Ops: the staging suite pays on Stripe's US layout too (#1945).** The first post-deploy run
+  failed journey 2 on all three hosts. GitHub's runners are in the US, and Stripe showed them a
+  different page: no "Card" button, a USD/GBP toggle, a US billing country with ZIP, and Link
+  opt-in. `e2e/support/stripe-checkout.ts` now searches every frame, clicks "Card" only when it
+  exists, sets the billing country to GB, and unticks Link. The suite runs with the
+  en-GB locale and London time.
+
+- **Ops: a staging regression suite now gates every promotion (#440).** Phase 0 slice 3
+  (#1931). Playwright 1.66.1 (exact pin), Chromium only, runs five journeys on
+  `aheed-staging.merqify.com`, `srimart-staging.merqify.com` and `staging.aheedfoodcentre.co.uk`:
+  1. search and add to basket
+  2. guest checkout paid with Stripe's test card
+  3. signed-in checkout, then the order under the account
+  4. guest order lookup, found and refused
+  5. staff moving the order on one step
+
+  On SriMart only, Aheed's staff account is also refused SriMart's order queue.
+  - **When it runs:** after every staging deploy (`deploy-staging` job `e2e`), and on every PR
+    into `main`, as `staging-e2e / suite`. Both wait for the hosts to report the expected commit.
+  - **Data:** dedicated `e2e-…@example.com` accounts (`scripts/e2e-accounts.ts`). Every e2e order
+    is deleted after each run, and tracked stock is put back (`scripts/e2e-cleanup.ts`). Both
+    scripts refuse any database not in `E2E_DB_HOSTS`.
+  - **Owner steps:** in the runbook's "Staging regression suite (#440)".
+  - **Live run:** 19 passed on staging, 28 Dec 2026.
+
+- **Docs: `#437`'s post-ship record.** Roadmap change-log rows for `#437` and for `#246` (whose
+  row was missing; `sdd:audit` now exits clean), and the `#437` scope bullet updated. The handoff's
+  Phase 0 entry is brought to the shipped state. `local-dev-playbook.md` records that wrangler
+  stays unusable from the dev machine even when plain Node fetch works, plus the curl and REST
+  route for KV and Worker settings, and the `--contains` trap (`#1941`). Docs only.
+
+- **Ops: the alerting rehearsals no longer need wrangler (#437).** From the dev machine,
+  wrangler's fetch to the Cloudflare API fails, so neither staging rehearsal could run. Two changes
+  to `scripts/verify-alerting.ts`:
+  - `--apply` now writes its KV marker with curl;
+  - new `--site-down` and `--site-restore` modes change the staging scheduler's probe list through
+    the Workers settings API, keep every other binding (secrets as `inherit`) and read the result
+    back.
+
+  Both rehearsals ran on staging on 28 Dec 2026, and the alert emails were sent within 5 minutes.
+  Spec R17 and R18 amended.
+
+- **Ops: critical production alerting by email (#437).** Phase 0 slice 2 (#1931). Each scheduler
+  Worker now emails the platform alert address when:
+  - a host stops answering (2 failed checks of the new database-free `/api/health/live`, 4 minutes
+    apart);
+  - the database fails (`/api/health` failing twice, 30 seconds apart);
+  - errors exceed twice their 7-day baseline, with a floor of 10 in 15 minutes;
+  - a payment is refused, gets stuck or has its Stripe webhook missed;
+  - checkout pages or the Stripe webhook throw.
+
+  At most one email per condition an hour, plus a resolved email for ongoing ones. Counts only,
+  never error text or customer details. The 15-minute check runs only when the database is woken
+  anyway, so Neon still sleeps, and no Cron Trigger was added. The address is committed as the
+  binding's `destination_address`, so the binding cannot email anyone else. Staging alerts are on,
+  tagged `[STAGING]`. `scripts/verify-alerting.ts` rehearses an error-rate breach on staging. No
+  migration. Spec: `specs/2026-12-28-critical-alerting/`.
+
+- **Docs: post-ship sanity-check guide for persisted Workers Logs (#246)** in
+  `docs/developer-portal/nfr-baseline.md`.
+
+- **Ops: persisted Workers Logs, proven and on every Worker (#246).** Phase 0 slice 2 (#1931).
+  `scripts/query-worker-logs.ts` reads Workers Logs back (query, marker probe, settings check) with
+  a local-only read token, `CLOUDFLARE_OBSERVABILITY_TOKEN` (`env-setup.md`). A staging probe
+  request was found in the kept logs within 19-32 s. The scheduler, inbound-email and internal-docs
+  Workers now keep logs too: until now they kept none. A new test fails CI if any Worker config
+  loses them. `scripts/cart-burst.ts` re-ran #236's concurrent add-to-basket test on staging with
+  server-side records. All 8 failures were connection resets that never reached the Worker, so
+  neither the Worker nor the database caused them (`nfr-baseline.md`). #236 stays open for the
+  browser half. No store, page or database changes. Spec: `specs/2026-12-26-persisted-workers-logs/`.
+
+- **CI: migrations must only add (#1932).** Phase 0 of the Target Architecture (#1931). A new
+  `npm run migrations:check` step in `quality.yml` fails on a migration that would break the
+  still-running Worker during a deploy or lose data: dropping a table, type or column, changing a
+  column type, `SET NOT NULL`, a required column without a default, a rename, deleting rows, or
+  dropping a hand-authored `pg_trgm` index. A migration the owner has approved passes with a line
+  `-- approved-destructive: #NNN <reason>`. Editing or deleting one of the 109 applied migrations
+  also fails, against the hashes in `scripts/migration-baseline.json`. No store, page or database
+  changes. Spec: `specs/2026-12-26-add-only-migrations/`.
+
+- **Docs: #1925 Document pass and the 23 Dec promotion close-out** (sanity-check guide in the admin
+  guide, roadmap rows, release `promotion` fields, handoff Last Verified), carried from the
+  post-merge Document stage.
+
+- **Feature: storefront themes (#1925).** A store admin can now choose one of three storefront
+  themes on the new **Themes** page (`/staff/themes`): **Classic Grocery** (today's storefront and
+  the default), **Modern Grocery** (a bar of category links under the header and a browse-first
+  homepage with a hero in three shapes, deals strip and category grid) and **Restaurant &
+  Takeaway** (a bar of menu-section links and a menu-first homepage). Each theme can be previewed
+  with the store's real homepage data before it is applied, and switched back at any time. There
+  is also a choice of five fonts, and on/off switches for the homepage sections a theme uses.
+  Switching theme changes only the header and homepage; products, categories, prices, promotions,
+  delivery, accounts, basket and checkout are untouched, and so are category, product and search
+  pages. One additive migration (`20261225120000_multi_theme_storefronts`) adds six `VendorConfig`
+  columns that default every store to Classic Grocery + Poppins, so nothing changes until a store
+  chooses. Only Poppins is preloaded. The restaurant theme is a layout on today's commerce:
+  item options, ASAP ordering and a pause switch are follow-ons. Spec:
+  `specs/2026-12-25-multi-theme-storefronts/`.
+
 - **Docs: release notes for the 23 Dec 2026 promotion** (`releases/2026-12-23-036ddd2.md`, release issue #1920).
 
 - **Docs: staging records for #1915 and #1917** (roadmap rows, handoff) before the 23 Dec promotion.

@@ -77,3 +77,8 @@ docs/StockList.xls
 # Catalogue backups and import manifests
 .backups/
 .import-manifests/
+
+# #440 staging regression suite: Playwright output and per-host session state
+/playwright-report/
+/test-results/
+/e2e/.state/

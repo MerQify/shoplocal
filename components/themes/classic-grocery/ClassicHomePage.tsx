@@ -1,0 +1,253 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { getCategoryRepository } from "@/lib/categories-service";
+import { PromotionHero } from "@/components/layout/PromotionHero";
+import { DepartmentScroller } from "@/components/layout/DepartmentScroller";
+import { formatPrice } from "@/components/product/format-price";
+import {
+  CustomerFeedbackCards,
+  ReviewLinkGroup,
+} from "@/components/storefront/CustomerFeedbackCards";
+import { getCustomerFeedbackRepository } from "@/lib/customer-feedback-service";
+import { getVendorReviewLinkRepository } from "@/lib/vendor-review-links-service";
+import { Icon } from "@/components/icons/Icon";
+import { IconMedallion } from "@/components/icons/IconMedallion";
+import type { ThemeHomePageProps } from "@/components/themes/home-data";
+
+/** How many approved cards the stack holds. Beyond this the fan is unreadable anyway. */
+export const FEEDBACK_CARD_LIMIT = 12;
+
+/**
+ * `classic-grocery` homepage (#1925) — the storefront every vendor starts on, moved here verbatim
+ * from `app/(landing)/page.tsx` so the landing page can pick a homepage per theme.
+ *
+ * P8.5f: the landing page is hero-first. The department scroller and the New Arrivals / Featured
+ * Products rows live on `/categories`, and the postcode checker in the header. What remains is
+ * the one thing this page is FOR: the vendor's hero and the three platform-true trust claims.
+ *
+ * Returns a fragment: the caller owns the page's `PageContainer` (and so its one `<main>`).
+ */
+export function ClassicHomePage({
+  profile,
+  livePromotions,
+  newPromotionIds,
+  cdnBaseUrl,
+  freeDeliveryThresholdPence,
+  minimumOrderPence,
+}: ThemeHomePageProps) {
+  const localityName = profile?.localityName ?? "";
+  const vendorName = profile?.name ?? "Welcome";
+
+  return (
+    <>
+      {/* Hero Brand & Banner */}
+      <section className="relative rounded-3xl bg-primary text-white p-6 md:p-10 overflow-hidden shadow-xl border border-black/10">
+        {/* Background glow placeholder */}
+        <div className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full blur-3xl pointer-events-none" />
+
+        {/* Two columns once this vendor has live promotions to show; a single
+          column when they don't, so the hero never renders an empty well or fallback icons. */}
+        <div
+          className={`relative z-10 gap-8 ${livePromotions.length > 0 ? "lg:grid lg:grid-cols-2 lg:items-stretch" : ""}`}
+        >
+          <div className="max-w-2xl space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 bg-black/25 border border-white/20 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm backdrop-blur-sm">
+                <IconMedallion icon3d="delivery-van" size={24} className="-my-1" decorative />
+                <span>
+                  {profile?.offerCollection
+                    ? `Local Delivery across ${localityName} & Click & Collect`
+                    : `Local Delivery across ${localityName}`}
+                </span>
+              </div>
+              {/* #1658 — was hard-coded for every vendor, so an electronics shop claimed certified
+                halal (the #239 incident again). Only a vendor that has switched on both Halal and
+                HMC certification makes this claim, and it no longer says "100%". */}
+              {profile?.showHalalLabel && profile.showHmcCertification && (
+                <div className="inline-flex items-center gap-2 bg-black/25 border border-white/20 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm backdrop-blur-sm">
+                  <IconMedallion icon3d="halal-certified" size={24} className="-my-1" decorative />
+                  <span>HMC certified halal</span>
+                </div>
+              )}
+            </div>
+
+            {/* The ONE slot that keeps a fallback rather than hiding: this is the
+            page's h1, and an empty h1 is an accessibility defect. The old
+            fallback was Aheed's own copy ("Fresh Produce, Halal Meat &
+            Cultural Staples."), so a vendor with no tagline advertised
+            another's trade; the vendor's name is neutral and always true. */}
+            <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white leading-tight">
+              {profile?.tagline ?? vendorName}
+            </h1>
+
+            {/* #239: this paragraph was a hardcoded grocery claim. A vendor with
+            no heroSubtitle renders nothing here rather than borrowing
+            another's voice. */}
+            {profile?.heroSubtitle && (
+              <p className="text-white/80 text-sm md:text-base font-normal leading-relaxed">
+                {profile.heroSubtitle}
+              </p>
+            )}
+
+            {/* Two badges, both DERIVED. The halal badge and a "Same-Day Local
+            Dispatch" promise were removed rather than made per-vendor: the
+            first belongs in bannerNote, and the second is a service claim no
+            data in this system backs, for any vendor. */}
+            <div className="pt-2 flex flex-wrap gap-3 text-xs font-medium text-white/90">
+              {freeDeliveryThresholdPence !== null && (
+                <span className="flex items-center gap-1.5 bg-black/20 px-2.5 py-1 rounded-lg">
+                  <IconMedallion
+                    icon3d="delivery-van"
+                    size={16}
+                    decorative
+                    className="-my-0.5 shrink-0"
+                  />
+                  <span>Free delivery over {formatPrice(freeDeliveryThresholdPence)}</span>
+                </span>
+              )}
+              {minimumOrderPence > 0 && (
+                <span className="flex items-center gap-1.5 bg-black/20 px-2.5 py-1 rounded-lg">
+                  <IconMedallion
+                    icon3d="secure-checkout"
+                    size={16}
+                    decorative
+                    className="-my-0.5 shrink-0"
+                  />
+                  {/* #1083 — "delivery": collection has its own minimum, often none. */}
+                  <span>{formatPrice(minimumOrderPence)} minimum delivery order</span>
+                </span>
+              )}
+            </div>
+
+            {/* P8.5f: the postcode checker that used to sit here now lives in
+              the header (components/layout/PostcodeChecker.tsx), where its
+              answer is carried in a cookie and survives navigation instead of
+              vanishing with the `?postcode=` query string. */}
+          </div>
+
+          {/* Promotion Hero (#1412): renders only genuine active promotions within
+            their date window. When 0 promotions are live, no second column renders,
+            omitting fallback department glyphs and regular-price spotlights. */}
+          {livePromotions.length > 0 && (
+            <div className="mt-8 lg:mt-0 lg:h-full">
+              <PromotionHero
+                promotions={livePromotions}
+                cdnBaseUrl={cdnBaseUrl}
+                newPromotionIds={newPromotionIds}
+              />
+            </div>
+          )}
+        </div>
+      </section>
+
+      <Suspense fallback={null}>
+        <ShopByDepartment />
+      </Suspense>
+
+      {/* Trust Values Strip — P7.5c+f (#239) & 3D Icon upgrade (#1245). */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="group bg-white p-4 rounded-2xl border border-black/10 flex items-center gap-3.5 shadow-sm hover:shadow-md transition-shadow">
+          <div className="shrink-0 group-hover:scale-105 motion-reduce:group-hover:scale-100 transition-transform">
+            <IconMedallion icon3d="delivery-van" size={48} tint="action" decorative />
+            <span className="hidden">
+              <Icon name="trust-delivery" tone="primary" />
+            </span>
+          </div>
+          <div>
+            <h3 className="font-bold text-xs text-black/90 uppercase tracking-wide">
+              {profile?.offerCollection ? "Delivery & Collection" : "Local Delivery"}
+            </h3>
+            <p className="text-[11px] text-black/60 leading-tight">
+              {profile?.offerCollection
+                ? `Delivered across ${localityName} or pick up in-store`
+                : `Delivered across ${localityName}`}
+            </p>
+          </div>
+        </div>
+
+        <div className="group bg-white p-4 rounded-2xl border border-black/10 flex items-center gap-3.5 shadow-sm hover:shadow-md transition-shadow">
+          <div className="shrink-0 group-hover:scale-105 motion-reduce:group-hover:scale-100 transition-transform">
+            <IconMedallion icon3d="secure-checkout" size={48} tint="accent" decorative />
+            <span className="hidden">
+              <Icon name="trust-payment" tone="accent" />
+            </span>
+          </div>
+          <div>
+            <h3 className="font-bold text-xs text-black/90 uppercase tracking-wide">
+              Secure Checkout
+            </h3>
+            <p className="text-[11px] text-black/60 leading-tight">Card payments by Stripe</p>
+          </div>
+        </div>
+
+        <div className="group bg-white p-4 rounded-2xl border border-black/10 flex items-center gap-3.5 shadow-sm hover:shadow-md transition-shadow">
+          <div className="shrink-0 group-hover:scale-105 motion-reduce:group-hover:scale-100 transition-transform">
+            <IconMedallion icon3d="order-updates" size={48} tint="danger" decorative />
+            <span className="hidden">
+              <Icon name="trust-updates" tone="danger" />
+            </span>
+          </div>
+          <div>
+            <h3 className="font-bold text-xs text-black/90 uppercase tracking-wide">
+              Order Updates
+            </h3>
+            <p className="text-[11px] text-black/60 leading-tight">Status changes by email</p>
+          </div>
+        </div>
+      </section>
+
+      <Suspense fallback={null}>
+        <HomeFeedback />
+      </Suspense>
+    </>
+  );
+}
+
+async function ShopByDepartment() {
+  const categories = await getCategoryRepository().listTopLevel();
+  if (!categories.length) return null;
+  return (
+    <section className="rounded-2xl border border-black/10 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="text-lg font-bold text-primary">Shop by department</h2>
+        <Link
+          href="/categories"
+          prefetch={false}
+          className="text-xs font-semibold text-action hover:underline"
+        >
+          View all ({categories.length}) &rarr;
+        </Link>
+      </div>
+      <DepartmentScroller categories={categories} use3D />
+    </section>
+  );
+}
+
+async function HomeFeedback() {
+  const feedbackRepo = getCustomerFeedbackRepository();
+  const [approvedFeedback, feedbackSummary, reviewLinks] = await Promise.all([
+    feedbackRepo.listApproved(FEEDBACK_CARD_LIMIT),
+    feedbackRepo.approvedSummary(),
+    getVendorReviewLinkRepository().listActive(),
+  ]);
+  return (
+    <>
+      {/* P9.2 (#818) — first-party customer feedback, below the fold.
+          Both parts render independently: the cards disappear entirely when nothing is
+          approved (#239's null-hides rule), while the outbound review links stay, because
+          at launch there is no feedback yet and the links are the only social proof there
+          is. Nothing here is fetched from Google, Trustpilot or any other platform. */}
+      <CustomerFeedbackCards
+        feedback={approvedFeedback}
+        summary={feedbackSummary}
+        reviewLinks={reviewLinks}
+      />
+      {/* No approved feedback: the cards section renders nothing at all (R36 — an empty
+          frame reads as broken), but the outbound links are NOT part of that section and
+          still render. Discovery of /feedback in this state is the account area's link,
+          which is sufficient because only a signed-in customer can submit in the first
+          place. */}
+      {approvedFeedback.length === 0 && <ReviewLinkGroup reviewLinks={reviewLinks} />}
+    </>
+  );
+}

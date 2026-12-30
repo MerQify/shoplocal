@@ -127,9 +127,16 @@ not added as a token — it's near-identical to the already-existing `--color-su
 
 ## Typography
 
-One family — **Poppins** — at two weights: SemiBold (600) for headings, Regular (400) for body.
-Loaded via `next/font/google` (self-hosted at build time; no runtime request to Google Fonts, which
-matters running on Workers). No second family; the brand kit never specifies one.
+**Poppins** is the default family, at two weights: SemiBold (600) for headings, Regular (400) for
+body. Loaded via `next/font/google` (self-hosted at build time; no runtime request to Google Fonts,
+which matters running on Workers).
+
+**Font presets (`#1925`).** A store can choose its storefront family on `/staff/themes`: Poppins
+(the default), Plus Jakarta Sans, Inter, DM Sans, or Playfair Display headings with DM Sans body.
+All five are bundled the same way in `app/layout.tsx`, and only Poppins is preloaded, so a store on
+the default pays nothing for the others. The preset is applied by `data-font` on the storefront
+wrapper (`app/globals.css` redefines `--font-sans` per preset); the staff panel always uses
+Poppins.
 
 The brand kit's explicit type scale (H1 32px Bold, H2 24px Semibold, H3 18px Semibold, Body 14px
 Regular, Small 12px Regular) maps to Tailwind's existing utility scale rather than new CSS

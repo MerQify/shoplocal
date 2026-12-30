@@ -327,7 +327,7 @@ describe("scheduled handler gating (#1324 R7)", () => {
     await scheduler.scheduled(TICK, { ...ENV, JOB_SIGNALS: kv({}) }, CTX);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(tickLines()).toEqual([
-      `scheduler tick cron=*/15 * * * * ran=none skipped=${SWEEP_PATH},${REAPER_PATH},${DATA_RETENTION_PATH},${ERROR_RATE_PATH},${CONTACT_OUTBOX_PATH},${NOTIFICATION_OUTBOX_PATH},${REFRESH_WARMUP_PATH},${REFRESH_METADATA_PATH}`,
+      `scheduler tick cron=*/15 * * * * ran=none skipped=${SWEEP_PATH},${REAPER_PATH},${DATA_RETENTION_PATH},${ERROR_RATE_PATH},${CONTACT_OUTBOX_PATH},${NOTIFICATION_OUTBOX_PATH},${REFRESH_WARMUP_PATH},${REFRESH_METADATA_PATH} alerts=skipped`,
     ]);
   });
 
@@ -351,7 +351,7 @@ describe("scheduled handler gating (#1324 R7)", () => {
     const lines = tickLines();
     expect(lines).toHaveLength(2);
     for (const line of lines) {
-      expect(line).toMatch(/^scheduler tick cron=.+ ran=\S+ skipped=\S+$/);
+      expect(line).toMatch(/^scheduler tick cron=.+ ran=\S+ skipped=\S+ alerts=(ran|skipped)$/);
     }
     expect(lines[1]).toContain("skipped=none");
   });
