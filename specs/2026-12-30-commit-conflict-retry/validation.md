@@ -42,3 +42,34 @@ one at a time in the process environment, and print the host only (`CLAUDE.md`).
 1. Open the first `deploy-staging` run after the merge on GitHub Actions and look at `e2e / suite`.
    *Expected:* success. A flaky journey 2 is a **Fail** only if R10's log check finds a `40001`
    unhandled error in the same window. A Stripe-side delay with no such error is not this bug.
+
+## Run 1: 30 Dec 2026 (not independent)
+
+**This run is not independent.** It ran in the same session that found the cause, wrote the spec
+and built the slice, on Opus 5.5, with no `/clear`, under the owner's in-session rule. Every row
+was re-run here rather than taken from the build notes.
+
+**Pre-flight checks** (worktree `shoplocal-wt-1952` at `b6066595`, with its own `node_modules`):
+- **Lint, `format:check` and `tsc --noEmit`** all exit 0.
+- **`npx vitest run --maxWorkers=4`** exits 0: 584 files and 8419 tests passed, 11 skipped, with
+  no failures. Build's 2 load failures (`halal-claims`) did not recur.
+- **`npm run build`** exits 0, with 201 client files parsing on Safari 15.4.
+- **Callers:** `graft callers isSerializationConflict` finds only `runSerializableWithRetry`
+  (which `placeOrder` reaches through `withSerializableRetry`), the probe and the tests.
+
+| Req | Result | Evidence |
+|---|---|---|
+| R1 | Pass | `errorCodes` exported at `serializable-retry.ts:45`, `MAX_ATTEMPTS = 3`. The `errorCodes` tests cover every case R1 lists, including `cause: null`, `cause` as a string, and non-objects. |
+| R2 | Pass | `true` for `P2034`, `40001` and the commit-time shape. `false` for `P2002`, `23505`, `cause.originalCode` `23505` and `40P01`, a kind with no code, `{}`, `undefined`, `null` and a string. |
+| R3 | Pass | The source diff changes only `errorCodes` and the body of `isSerializationConflict`. The test file's diff removes 0 lines. Every existing case still passes. |
+| R4 | Pass | The catch calls `errorCodes` and checks the four codes. The function is otherwise unchanged (diff: one import, three lines). |
+| R5 | Pass | `repository-purity` and `repository-client-injection` pass. |
+| R6 | Pass | `serializable-retry.test.ts` passes. With `origin/staging`'s `serializable-retry.ts` plus a stub `errorCodes` returning `[]`, its 7 new cases fail. The source was restored. |
+| R7 | Pass | `orders.test.ts` and `repository-auth-rate-limit.test.ts` pass. With the old source, both new cases fail: 9 failed and 132 passed across the three files. |
+| R8 | Pass | Throwaway branch `verify-1958-20261230T150346` (`br-soft-fog-zautl3tw`, `ep-long-lake-zayfyst3`) of project `bitter-rice-10528239`, deleted afterwards; the branch list is back to `staging` only. Run from the main checkout with the worktree's script. **Output:** `name=DriverAdapterError code=undefined cause.originalCode=40001 thrown by the commit`, retry `attempts = 2`, `ALL CHECKS PASSED`, exit 0. The statement-time step still gives `P2034`. `$disconnect()` timed out after 5 s, as recorded in `#1964`. At Build, the same probe with the old check printed `FAIL … TransactionWriteConflict`, exit 1. |
+| R9 | Pass | `#1958` appears in `runtime-pitfalls.md:66` and in `CLAUDE.md:86`, at the two-adapters bullet, naming `cause.originalCode`. |
+| R10 | **Unverified (Ship)** | Runs after the merge to `staging`. |
+| R11 | Pass | The `CHANGELOG.md` diff shows the `#1958` entry. |
+| R12 | Pass locally; **CI pending (Ship)** | The local gates above pass, and `kms:validate` and `kms:check-generated` are clean. The five changed and new docs compile as MDX (`@mdx-js/mdx`). The full `kms/site-internal` Next build was not run; CI's `docs-gates` builds it. |
+
+**Verdict:** every row that can run before the merge passes. R10 and R12's CI half run at Ship.
