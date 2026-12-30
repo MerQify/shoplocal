@@ -80,6 +80,10 @@ Every rule here fails **silently**. Evidence: `docs/developer-portal/runtime-pit
   `$executeRaw` comes back as `P2010` ("raw query failed", with the Postgres code nested inside).
   The same conflict inside a model operation comes back as `P2034`. `#1949`'s first probe used a
   raw scratch table, saw `P2010`, and would have pushed the helper to accept the wrong code.
+  **And at the same POINT:** a conflict Postgres raises at `COMMIT` arrives as a raw
+  `DriverAdapterError` with **no `.code`**, its SQLSTATE in `cause.originalCode`. `#1949`'s probe
+  forced its conflict at a statement, so the commit-time shape escaped the retry on staging
+  (`#1958`). Read codes through `errorCodes()` in `lib/repositories/serializable-retry.ts`.
 - **`engineType = "client"`**; runtime code imports from **`@prisma/client/wasm`**, Node scripts
   from the bare specifier. Same for `@aheed/reference-client/wasm`.
 - **Validate DB-touching code with `npm run preview`, never `npm run dev`** — `next dev` cannot load

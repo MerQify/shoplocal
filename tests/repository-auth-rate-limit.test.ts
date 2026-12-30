@@ -73,6 +73,23 @@ describe("checkAuthRateLimit", () => {
     expect(transaction.mock.calls[0][1]).toEqual({ isolationLevel: "ReadCommitted" });
   });
 
+  it("fails closed, without throwing, when the conflict's code is in cause.originalCode (#1958)", async () => {
+    const transaction = vi.fn().mockRejectedValue({
+      name: "DriverAdapterError",
+      message: "could not serialize access due to read/write dependencies among transactions",
+      cause: {
+        originalCode: "40001",
+        originalMessage:
+          "could not serialize access due to read/write dependencies among transactions",
+        kind: "TransactionWriteConflict",
+      },
+    });
+    expect(
+      await checkAuthRateLimit({ ...mockPrisma, $transaction: transaction }, "vendor", "source"),
+    ).toEqual({ allowed: false });
+    expect(transaction).toHaveBeenCalledTimes(3);
+  });
+
   // #468
   describe("retention sweep", () => {
     it("sweeps stale rows when the allowed call wins the random draw", async () => {
