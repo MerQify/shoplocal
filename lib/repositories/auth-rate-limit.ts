@@ -1,5 +1,6 @@
 import type { getPrismaWs } from "@/lib/db";
 import { ATTEMPT_RECORD_RETENTION_HOURS } from "@/lib/data-retention";
+import { errorCodes } from "@/lib/repositories/serializable-retry";
 
 export const AUTH_RATE_LIMIT_WINDOW_MS = 60_000;
 const WINDOW_MS = AUTH_RATE_LIMIT_WINDOW_MS;
@@ -69,8 +70,9 @@ export async function checkAuthRateLimit(
         { isolationLevel: "ReadCommitted" },
       );
     } catch (error) {
-      const code = (error as { code?: string })?.code;
-      if (code !== "P2034" && code !== "40001" && code !== "23505" && code !== "P2002") throw error;
+      // #1958: the code can sit in `cause.originalCode` (a raw DriverAdapterError), not `code`.
+      const retryable = ["P2034", "40001", "23505", "P2002"];
+      if (!errorCodes(error).some((code) => retryable.includes(code))) throw error;
     }
   }
   return { allowed: false };

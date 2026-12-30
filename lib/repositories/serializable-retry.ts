@@ -37,11 +37,27 @@ export class SerializationRetryExhausted extends Error {
   }
 }
 
-/** True for a serialization conflict from either adapter, and for nothing else. */
-export function isSerializationConflict(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
+/**
+ * The codes an error carries: `code`, then `cause.originalCode` (#1958). A conflict Postgres raises
+ * at COMMIT reaches the caller as the adapter's raw `DriverAdapterError`, which has no `code` and
+ * keeps the SQLSTATE in `cause.originalCode`; a conflict at a statement is mapped to `P2034`.
+ */
+export function errorCodes(error: unknown): string[] {
+  if (typeof error !== "object" || error === null) return [];
+  const codes: string[] = [];
   const code = (error as { code?: unknown }).code;
-  return code === "P2034" || code === "40001";
+  if (typeof code === "string") codes.push(code);
+  const cause = (error as { cause?: unknown }).cause;
+  if (typeof cause === "object" && cause !== null) {
+    const originalCode = (cause as { originalCode?: unknown }).originalCode;
+    if (typeof originalCode === "string") codes.push(originalCode);
+  }
+  return codes;
+}
+
+/** True for a serialization conflict from either adapter, at a statement or at COMMIT, and nothing else. */
+export function isSerializationConflict(error: unknown): boolean {
+  return errorCodes(error).some((code) => code === "P2034" || code === "40001");
 }
 
 export type RetryOptions = {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  errorCodes,
   isSerializationConflict,
   MAX_ATTEMPTS,
   pauseBefore,
@@ -178,5 +179,91 @@ describe("withSerializableRetry (the client form)", () => {
     await expect(
       withSerializableRetry(client, { ...h.options, onExhausted: () => busy }).$transaction(),
     ).rejects.toBe(busy);
+  });
+});
+
+/**
+ * #1958 — a conflict Postgres raises at COMMIT. Prisma's commit path throws the adapter's raw
+ * `DriverAdapterError`: no `code`, and the SQLSTATE in `cause.originalCode`. This is the exact shape
+ * `aheed-store-staging` logged on 29 Dec 2026, 22:05:01Z.
+ */
+const commitTimeConflict = () => ({
+  name: "DriverAdapterError",
+  message: "could not serialize access due to read/write dependencies among transactions",
+  cause: {
+    originalCode: "40001",
+    originalMessage: "could not serialize access due to read/write dependencies among transactions",
+    kind: "TransactionWriteConflict",
+  },
+});
+
+describe("errorCodes (#1958 R1)", () => {
+  it("reads `code` only", () => {
+    expect(errorCodes({ code: "P2034" })).toEqual(["P2034"]);
+  });
+
+  it("reads `cause.originalCode` only", () => {
+    expect(errorCodes({ cause: { originalCode: "40001" } })).toEqual(["40001"]);
+  });
+
+  it("reads both, `code` first", () => {
+    expect(errorCodes({ code: "P2034", cause: { originalCode: "40001" } })).toEqual([
+      "P2034",
+      "40001",
+    ]);
+  });
+
+  it("returns [] when neither is a string", () => {
+    expect(errorCodes({})).toEqual([]);
+    expect(errorCodes({ code: 7, cause: { originalCode: 40001 } })).toEqual([]);
+  });
+
+  it("does not throw on a missing, null or non-object cause", () => {
+    expect(errorCodes({ cause: null })).toEqual([]);
+    expect(errorCodes({ cause: "40001" })).toEqual([]);
+    expect(errorCodes({ code: "P2034", cause: undefined })).toEqual(["P2034"]);
+  });
+
+  it("returns [] for a non-object", () => {
+    for (const e of [undefined, null, "40001", 40001]) expect(errorCodes(e)).toEqual([]);
+  });
+});
+
+describe("isSerializationConflict at COMMIT (#1958 R2)", () => {
+  it("accepts the commit-time DriverAdapterError shape", () => {
+    expect(isSerializationConflict(commitTimeConflict())).toBe(true);
+  });
+
+  it("rejects another code in cause.originalCode", () => {
+    expect(isSerializationConflict({ cause: { originalCode: "23505" } })).toBe(false);
+    expect(isSerializationConflict({ cause: { originalCode: "40P01" } })).toBe(false);
+  });
+
+  it("rejects a conflict kind with no code", () => {
+    expect(isSerializationConflict({ cause: { kind: "TransactionWriteConflict" } })).toBe(false);
+  });
+
+  it("rejects an empty object", () => {
+    expect(isSerializationConflict({})).toBe(false);
+  });
+});
+
+describe("runSerializableWithRetry at COMMIT (#1958 R6)", () => {
+  it("retries the commit-time shape once, then succeeds (2 calls, one log line)", async () => {
+    const h = harness();
+    const fn = vi.fn().mockRejectedValueOnce(commitTimeConflict()).mockResolvedValueOnce("ok");
+    await expect(runSerializableWithRetry(fn, h.options)).resolves.toBe("ok");
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(h.lines).toHaveLength(1);
+    expect(h.lines[0]).toMatch(/^\[serializable-retry\] placeOrder: attempt 1 of 3 conflicted/);
+  });
+
+  it("gives up after 3 commit-time conflicts with SerializationRetryExhausted", async () => {
+    const h = harness();
+    const fn = vi.fn().mockRejectedValue(commitTimeConflict());
+    await expect(runSerializableWithRetry(fn, h.options)).rejects.toBeInstanceOf(
+      SerializationRetryExhausted,
+    );
+    expect(fn).toHaveBeenCalledTimes(3);
   });
 });
