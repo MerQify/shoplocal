@@ -11,7 +11,7 @@
 
 # Artifact Index
 
-_Generated from front-matter across the repo. Last build: `2026-12-30T10:55:46.027Z` · commit `947162a0` · `463` artifacts._
+_Generated from front-matter across the repo. Last build: `2026-12-30T13:21:35.920Z` · commit `dc1d4d21` · `464` artifacts._
 
 **Legend** — Status: `draft` → `review` → `approved` → `deprecated` ·
 Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre).
@@ -446,6 +446,7 @@ Visibility: `internal` (dev/staff site, behind Access) · `public` (help centre)
 | [Checkout: retry a serialization conflict instead of showing a blank page (plan)](specs/2026-12-29-checkout-serializable-retry/plan.md) | spec | 1.0.0 | 2026-12-29 | draft | internal | #1949. placeOrder retries its Serializable transaction up to 3 times on a serialization conflict (P2034/40001). If every attempt conflicts, the shopper sees a 'please try again' message instead of a blank page. |
 | [Rollback and Neon restore, rehearsed and timed on staging (plan)](specs/2026-12-29-rollback-restore-rehearsal/plan.md) | spec | 1.0.0 | 2026-12-29 | draft | internal | Phase 0 slice 4 (#438). Two scripts, a Worker rollback over Cloudflare's API and a non-destructive Neon point-in-time branch, rehearsed and timed on both staging cells, plus the runbook that says when to roll back, restore, or do neither. |
 | [Themes: the settings form keeps the saved values after Save (plan)](specs/2026-12-29-theme-form-keeps-saved-values/plan.md) | spec | 1.0.0 | 2026-12-29 | draft | internal | #1952. The /staff/themes settings form submits through onSubmit instead of action=, so React 19's automatic form reset no longer snaps the font and hero dropdowns back to their pre-save values. |
+| [Checkout: also retry a serialization conflict raised at COMMIT (plan)](specs/2026-12-30-commit-conflict-retry/plan.md) | spec | 1.0.0 | 2026-12-30 | draft | internal | #1958. A Serializable checkout that loses at COMMIT throws Prisma's raw DriverAdapterError with 40001 in cause.originalCode, which #1949's retry did not recognise. The conflict check now reads both places, proven on the real WebSocket adapter. |
 | [System Architecture — MerQify Platform](specs/architecture.md) | doc | 1.50.0 | 2026-11-20 | approved | internal | The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design. |
 | [ADR-001 — Hosting, Database & Egress](specs/decisions/ADR-001-hosting.md) | adr | 2.0.0 | 2026-08-06 | approved | internal | Revised hosting decision — Cloudflare Workers + Neon Serverless Postgres + R2, superseding the original GCP Cloud Run + Cloud SQL design, for a vendor-agnostic serverless origin. |
 | [ADR-002 — Authentication Library](specs/decisions/ADR-002-auth-library.md) | adr | 1.0.0 | 2026-08-06 | approved | internal | Decision to use Better Auth (self-hosted, bearer tokens, RBAC) for email/password and Google Sign-In, rejecting hosted IdPs like Clerk/Auth0 for the MVP. |
