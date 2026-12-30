@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: close out the 29 Dec 2026 release** (#1959). The release file names promotion PR #1961
+  and its issue, the roadmap records the production promotion (`12804ac`) for every slice it carried,
+  and the handoff says Phase 0 is in production with only the production alert proof (#1931) left.
+
 - **Docs: fix the 29 Dec release notes for Gate 5 and the docs site** (#1959). They now list the
   docs commit `07f79b7`, and two requirement lines cut off inside a code span are completed. An
   unclosed `{` from one of them broke the internal docs site's build.

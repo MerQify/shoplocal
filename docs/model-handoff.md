@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.183.0"
-updated: 2026-12-29
+version: "1.184.0"
+updated: 2026-12-30
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -39,20 +39,17 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
-- **2026-12-26: production is on `19c967c`** (promotion PR #1922, 23 Dec, release
-  `releases/2026-12-23-036ddd2.md`, issue `#1920`, still open). It carries Ending Soon, the Offers
-  widget, no-stacking discount codes, bundle Quick View, the editable referral offer, consistent
-  shopper cards and festive bonus rewards; the roadmap row lists every issue. Its migrations were
-  additive. Rewards are not switched on in production, by the owner's choice (23 Dec), so that is
-  not a gap. Not confirmed since 22 Dec: whether staff updated the "Aheed Rewards" promotion text
-  (it said "in 30 days"). Staff should check each AI bonus picture for stray text.
-
-  **`staging` is `6a4b0f6`: production plus `#1925` storefront themes** (PR #1930,
-  `specs/2026-12-25-multi-theme-storefronts/`). Migration `20261225120000_multi_theme_storefronts` is
-  additive and ran on both staging databases; every store reads `classic-grocery` / `POPPINS`, so
-  nothing changes until an admin picks a theme. The owner's browser checks (steps 4-12 in the admin
-  guide's Themes section) have not run. Promotion needs the owner. Follow-ups: `#1926`-`#1929`,
-  `#1899`, `#1900`, then `#1880`.
+- **2026-12-30: production is on `12804ac`** (promotion PR #1961, release
+  `releases/2026-12-29-65c750b.md`, issue `#1959`, closed after the post-release checks). It carries
+  storefront themes (`#1925`) and the Themes form fix (`#1952`), the checkout conflict retry
+  (`#1949`), and all four Phase 0 safety-net slices (`#1932`, `#246`, `#437`, `#440`/`#1945`,
+  `#438`); the roadmap row lists every slice. The one migration was additive. Every store still
+  reads `classic-grocery` / `POPPINS`, so shoppers see no change until an admin picks a theme.
+  Production alert emails are now live: an email to the owner is a real signal. `staging` and
+  `main` are level (staging `947162a` holds only the release docs). Owner-only checks not reported
+  yet: no alert email in the 30 minutes after the deploy, and Classic Grocery shown Active on
+  production `/staff/themes`. Follow-ups: `#1926`-`#1929`, `#1956`, `#1958`, `#1899`, `#1900`,
+  then `#1880`. Rewards stay off in production by the owner's choice (23 Dec).
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
@@ -1663,23 +1660,17 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; slice 1 and
-  `#246` MERGED TO STAGING, NOT PROMOTED; slice 2 (`#437`) MERGED TO STAGING AND REHEARSED, NOT
-  PROMOTED (28 Dec); slice 3 (`#440`) MERGED TO STAGING, POST-DEPLOY SUITE GREEN, NOT PROMOTED
-  (29 Dec); slice 4 (`#438`) MERGED TO STAGING AND REHEARSED, NOT PROMOTED (29 Dec). ALL FOUR
-  SLICES ARE ON STAGING, AND BOTH OWNER STEPS ARE DONE (29 Dec).**
-  - **What's left:** the promotion, then a production alert proof. The gate needs 5 consecutive
-    green staging deploys, and there are now 5 by run conclusion: `33030b3`, `f9a960d`, `3bb5ad1`,
-    `b13b6ad` (`#1949`'s fix) and `65c750b` (`#1952`, run 52621463869).
-  - **One caveat for the owner:** the 5th run passed with **18 passed, 1 flaky**. Aheed's guest
-    checkout timed out waiting for Stripe once, then passed on retry. That's tracked as `#1958`
-    (Backlog, P10). Whether a flaky-but-green run counts toward the gate is the owner's call;
-    nothing has been decided.
-  - **The plan (owner, 29 Dec):** `#1952` makes the 5th green deploy, then the promotion.
-  - **`#1952` (Themes form kept old dropdown values after Save) is on `staging`:** PR #1957, squash
-    `65c750b`, `specs/2026-12-29-theme-form-keeps-saved-values/`, In Review. The form submits through
-    `onSubmit`, so React 19's form reset no longer runs. Its SC-1 browser check needs the owner's
-    sign-in and hasn't run. `#1956` audits the other forms with the same shape.
+- **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; ALL FOUR
+  SLICES (`#1932`, `#246`, `#437`, `#440`, `#438`) PROMOTED TO PRODUCTION 30 Dec 2026 (PR #1961,
+  `12804ac`).**
+  - **What's left:** only the production alert proof, the last step of umbrella `#1931` (still
+    open, In Progress). Production commands need the owner. The gate's consecutive green staging
+    deploys reached 7 before the promotion (`33030b3`, `f9a960d`, `3bb5ad1`, `b13b6ad`, `65c750b`,
+    `07f79b7`, `947162a`); one (`65c750b`) had 1 flaky, tracked as `#1958` (Backlog), and the owner
+    chose on 29 Dec to promote and investigate it afterwards.
+  - **`#1952` (Themes form kept old dropdown values after Save) is in production**
+    (`specs/2026-12-29-theme-form-keeps-saved-values/`); its browser check RC-17 passed on staging.
+    `#1956` audits the other forms with the same shape.
   - **The plan:** the architecture is a Claude Docs doc
     (https://claude.ai/artifact/Atw65NSRH2QyMxR3keZzmo); every ADR in it is still Proposed. Only
     Phase 0 is approved. Umbrella issue `#1931` has the slice order and the owner steps. Nothing
