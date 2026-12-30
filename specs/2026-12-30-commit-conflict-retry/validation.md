@@ -73,3 +73,25 @@ was re-run here rather than taken from the build notes.
 | R12 | Pass locally; **CI pending (Ship)** | The local gates above pass, and `kms:validate` and `kms:check-generated` are clean. The five changed and new docs compile as MDX (`@mdx-js/mdx`). The full `kms/site-internal` Next build was not run; CI's `docs-gates` builds it. |
 
 **Verdict:** every row that can run before the merge passes. R10 and R12's CI half run at Ship.
+
+## Ship record: 30 Dec 2026
+
+- **PR #1966** into `staging`, squash-merged as `b67a1859` at 15:40:56Z. CI passed `quality`
+  (lint, typecheck, format and full vitest), `kms` and `docs-gates`.
+- **`deploy-staging` run 52783186248** passed `quality`, `kms`, `deploy`, `deploy-afc` and
+  `e2e / suite`. `/api/health` on aheed-staging, srimart-staging and staging.aheedfoodcentre.co.uk
+  reports `b67a185`, with `db.ok` `true` and the reference database reachable (2 sources).
+- **R10: Pass.** `e2e / suite` (15:50:17Z to 15:53:45Z) reported **19 passed, 0 flaky**.
+  - Neither `aheed-store-staging` nor `afc-store-staging` logged an `Unhandled request error` in
+    that window.
+  - `aheed-store-staging` logged one real retry at 15:52:24Z:
+    `[serializable-retry] placeOrder: attempt 1 of 3 conflicted; retrying in 103ms`. The two shops'
+    checkouts collided, and the retry caught it.
+- **R12 (CI half): Pass.**
+- **`ErrorEvent` check** (shared-cell staging database, read-only): 0 events whose message contains
+  `write conflict` or `TransactionWriteConflict` since 15:50Z.
+  - All-time there are exactly two `TransactionWriteConflict` events, both on `/checkout` and both
+    before the fix: 29 Dec 22:05:01Z (the `#1958` run) and 30 Dec 11:17:20Z.
+  - The commit-time conflict **is** recorded as an `ErrorEvent`, which answers `#1965`. But its
+    message is only `TransactionWriteConflict`, so `#1949`'s R12 filter (`'%write conflict%'`)
+    could never have counted it.

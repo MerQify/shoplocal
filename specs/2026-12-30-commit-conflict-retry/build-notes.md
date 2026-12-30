@@ -108,8 +108,9 @@ Decisions). Built on Opus 5.5 in the same session that found the cause and wrote
   call, so shoppers aren't affected. But if the connection is really held, a retried checkout
   uses one more WebSocket per attempt, 3 at most, against the isolate's socket limit. Unproven
   either way.
-- **Whether the unhandled error reached `ErrorEvent` is unknown (`#1965`).** It was found only in
-  Worker logs. Not part of this fix.
+- **Whether the unhandled error reached `ErrorEvent` was unknown at Build (`#1965`).** *Answered at
+  Ship (30 Dec):* it did, as `ErrorEvent` message `TransactionWriteConflict` (see `validation.md`'s
+  Ship record).
 - **Full vitest at Build:**
   - Two full runs: 2 failed of 8430, then 1 (`halal-claims`, a 5 s timeout).
   - `halal-claims` passes alone (3 of 3).

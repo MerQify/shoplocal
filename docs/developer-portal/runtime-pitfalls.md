@@ -72,7 +72,9 @@ are in `local-dev-playbook.md`. Design intent — what was decided and why — s
   checked only `.code`, and its real-adapter probe forced the conflict at a statement, so on staging
   (29 Dec 2026) two concurrent checkouts left one shopper on an error page with no retry. Read codes
   through `errorCodes()` (`lib/repositories/serializable-retry.ts`), which returns `.code` and
-  `cause.originalCode`. `scripts/verify-serializable-retry.ts` forces both failure points.
+  `cause.originalCode`. `scripts/verify-serializable-retry.ts` forces both failure points. The
+  `ErrorEvent` it leaves has the message `TransactionWriteConflict` only, so a search for
+  `'%write conflict%'` misses it. Search for both strings.
   **Constraint violations differ too (`#1211`, 2026-10-22):** a `CHECK` violation (`Product_restricted_inactive_check`) surfaces as `.code = "23514"` through `PrismaNeonHttp`, but through `PrismaNeon` (WebSocket) it carries **no `.code` at all**, only the message `new row for relation "Product" violates check constraint …`. A predicate on this error must not rely on `.code` alone; nothing ships one yet.
 - **Validate DB-touching code with `npm run preview` (OpenNext + local Workers/Miniflare), never
   `npm run dev`.** Plain `next dev` runs in real Node, which cannot load `@prisma/client/wasm`'s
