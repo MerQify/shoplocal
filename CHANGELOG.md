@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: fix the 29 Dec release notes for Gate 5 and the docs site** (#1959). They now list the
+  docs commit `07f79b7`, and two requirement lines cut off inside a code span are completed. An
+  unclosed `{` from one of them broke the internal docs site's build.
+
 - **Docs: release notes for the 29 Dec 2026 promotion** (`releases/2026-12-29-65c750b.md`, release
   issue #1959).
 
