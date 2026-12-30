@@ -6,6 +6,12 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Checkout retries a serialization conflict raised at COMMIT** (#1958). When two checkouts
+  collide at commit, the adapter reports the conflict as a raw `DriverAdapterError` with `40001` in
+  `cause.originalCode`, not `.code`, so #1949's retry missed it and the shopper got an error page.
+  `errorCodes()` now reads both places, for checkout and the sign-in rate limit. Proven on the real
+  WebSocket adapter with a forced write-skew conflict.
+
 - **Docs: close out the 29 Dec 2026 release** (#1959). The release file names promotion PR #1961
   and its issue, the roadmap records the production promotion (`12804ac`) for every slice it carried,
   and the handoff says Phase 0 is in production with only the production alert proof (#1931) left.
