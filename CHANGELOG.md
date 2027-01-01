@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Cookie-less storefront pages are served from Cloudflare's edge for 10 minutes** (#1969).
+  Crawlers send no cookies, and they were keeping Neon awake around the clock with no trading
+  ($35.18 in December), because every storefront page queried the database. `worker.ts` now puts
+  `lib/edge-page-cache.ts` in front of OpenNext. A `GET` with no cookie for an allowlisted public
+  page (home, categories, products, bundles, search, help, terms, privacy, WhatsApp offers,
+  sitemap, robots) is answered from the Workers Cache API without running Next or Prisma. The key
+  is the URL plus the Worker version, so a deploy never serves old pages. Only clean 200s are
+  stored, a cache error falls back to the live page, and anyone with a cookie always gets a live
+  page. `robots.txt` also disallows `/search`.
+
 - **Docs: #1958 shipped to staging** (#1958). The checkout-retry sanity check in the operator runbook
   covers conflicts at COMMIT and searches `ErrorEvent` for `TransactionWriteConflict` too; the slice
   records its Ship run, and the roadmap records the staging merge.

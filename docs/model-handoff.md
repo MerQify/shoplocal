@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.185.0"
-updated: 2026-12-30
+version: "1.186.0"
+updated: 2027-01-01
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -1666,6 +1666,24 @@ mistake them for backlog.
 ## In-Flight Work
 
 All facts in this section require live verification:
+
+- **`#1969` anonymous edge page cache, BUILT 1 Jan 2027, not yet validated or pushed** (worktree
+  `E:\GitRepositories\shoplocal-wt-1969`, branch `feature/1969-anonymous-edge-cache`,
+  `specs/2027-01-01-anonymous-edge-cache/`).
+  - **Why it exists:** Neon billed **$35.18 for December 2026 with no trading**. About 17.7k
+    crawler requests a week kept databases awake, because every storefront page queried Neon, even
+    for a visitor with no cookies, and Neon only suspends after 5 idle minutes.
+  - **Standing change:** the Worker's `main` is now **`worker.ts`**, not `.open-next/worker.js`.
+    It wraps OpenNext with `lib/edge-page-cache.ts`, and the rule is in `specs/architecture.md`
+    §3.4 "Caching".
+  - **The open risk:** the AFC cell is on zone routes, where Cloudflare doesn't document the Cache
+    API. R13 checks `staging.aheedfoodcentre.co.uk` for a real HIT.
+  - **Owner actions still open (on `#1969`):** the Neon usage-by-project breakdown for December
+    (it decides whether this fix is enough), scale-to-zero on with a 0.25 CU minimum on every
+    project, blocking AI *training* crawlers in Cloudflare AI Crawl Control while keeping the search
+    ones, and Cloudflare Access on staging. If Access goes on before R13, validation needs a service
+    token.
+  - **Follow-ups:** `#1970` (purge on staff edit) and `#1971` (merge the facet count probes).
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; ALL FOUR
   SLICES (`#1932`, `#246`, `#437`, `#440`, `#438`) PROMOTED TO PRODUCTION 30 Dec 2026 (PR #1961,
