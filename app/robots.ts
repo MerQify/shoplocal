@@ -30,8 +30,11 @@ import { isDecommissionedHost } from "@/lib/page-metadata";
  * developer page. `/` was previously allowed wholesale, so these were crawlable in production.
  * `/login`, `/register` and the password routes are intentionally absent — they are harmless to
  * crawl, and `app/sitemap.ts` simply never lists them.
+ *
+ * #1969 — `/search` too. Its filter combinations are endless, each one is a fresh render (and a
+ * fresh edge-cache key, `lib/edge-page-cache.ts`), and the sitemap already leaves it out.
  */
-const DISALLOWED_PATHS = ["/account", "/cart", "/checkout", "/orders/lookup", "/dev"];
+const DISALLOWED_PATHS = ["/account", "/cart", "/checkout", "/orders/lookup", "/dev", "/search"];
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const host = (await headers()).get("host");
