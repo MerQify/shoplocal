@@ -6,6 +6,10 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 2 Jan 2027 promotion** (#1976). `releases/2027-01-02-7d72e00.md`
+  covers #1958 (checkout commit-time retry) and #1969 (edge cache for cookie-less pages), with
+  staging checks RC-1 to RC-3, post-release checks and rollback. Release issue #1976.
+
 - **Docs: #1969 shipped to staging** (#1969). The operator runbook gains "Anonymous edge page cache
   (#1969)": how to read `x-edge-page-cache`, purge, switch the cache off, and the post-ship sanity
   check. `runtime-pitfalls.md` records that the Cache API works on zone routes and under preview.
