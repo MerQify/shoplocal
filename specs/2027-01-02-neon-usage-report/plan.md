@@ -74,7 +74,7 @@ Rejected alternatives:
   report says they are not included.
 - **Cloudflare request counts and bot-versus-human traffic.** They would explain *why* a database
   woke, but need production Cloudflare tokens, which are also used from the owner's terminal only.
-  That is a follow-up, filed at Build notes if still wanted.
+  That is a follow-up, `#1979`.
 - **Org-wide billing.** Neon's consumption API needs an org key, which the owner revoked on 29 Dec
   and does not want back.
 - **Projects the owner has no key for** (image hub, UK location reference database, dev). The
