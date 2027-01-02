@@ -407,6 +407,25 @@ export function getJobsEnv(): JobsEnv {
 }
 
 /**
+ * #1975 — the token the owner's daily Neon usage collector sends to `POST /api/platform/neon-usage`.
+ *
+ * Deliberately NOT `JOB_INVOCATION_TOKEN`: that one lives with the scheduler Worker and unlocks every
+ * job route, while this one sits on the owner's machine in an unattended task and may only add usage
+ * rows. Optional everywhere: without it the route answers 503 and nothing else is affected.
+ */
+const neonUsageSchema = z.object({
+  NEON_USAGE_INGEST_TOKEN: z.string().min(1).optional(),
+});
+
+export type NeonUsageEnv = z.infer<typeof neonUsageSchema>;
+
+export function getNeonUsageEnv(): NeonUsageEnv {
+  return neonUsageSchema.parse({
+    NEON_USAGE_INGEST_TOKEN: readEnv("NEON_USAGE_INGEST_TOKEN") || undefined,
+  });
+}
+
+/**
  * #955 — whether this environment may be indexed by search engines.
  *
  * KEPT OUT OF `schema`/`getEnv()` ABOVE, for the same reason email and payments are: that schema

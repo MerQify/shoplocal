@@ -4,8 +4,8 @@ title: "Environment Setup — Secrets & Config (staging / production / dev)"
 audience: [dev]
 type: doc
 status: approved
-version: "1.44.0"
-updated: 2026-12-28
+version: "1.45.0"
+updated: 2027-01-02
 visibility: internal
 summary: How to configure all required secrets/env vars for an environment with one command (scripts/configure-env.mjs), plus DB isolation, the reference-database bootstrap, per-vendor host/branding/auth-cookie setup, and the local-only per-developer dev tier.
 tags: [runbook, secrets, config, cloudflare, github, ops]
@@ -23,7 +23,7 @@ all values are present, and **never prints secret values**.
 | Store | Set by | Consumed by | Variables |
 |---|---|---|---|
 | **GitHub environment secrets** | `gh secret set … --env <env>` | CI deploy workflows (`.github/workflows/deploy-*.yml`) | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `DIRECT_URL` |
-| **Cloudflare Worker secrets** | `wrangler secret put … --env <env>` | the running app at runtime (`lib/config`) | `DATABASE_URL`, `INBOUND_EMAIL_TOKEN` *(also pushed to the inbound-email Worker, `#1217`)*, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `CDN_BASE_URL`, `AUTH_COOKIE_FAMILY_DOMAIN` *(optional — see slice 3c)*, `STRIPE_SECRET_KEY` *(optional)*, `STRIPE_WEBHOOK_SECRET` *(optional)*, `RESEND_API_KEY`, `EMAIL_VERIFIED_DOMAINS`, `EMAIL_ALLOWED_RECIPIENTS` *(all optional, `#1217`)*, `TELEGRAM_BOT_TOKEN` *(optional, `#1390`)*, `JOB_INVOCATION_TOKEN` |
+| **Cloudflare Worker secrets** | `wrangler secret put … --env <env>` | the running app at runtime (`lib/config`) | `DATABASE_URL`, `INBOUND_EMAIL_TOKEN` *(also pushed to the inbound-email Worker, `#1217`)*, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION`, `CDN_BASE_URL`, `AUTH_COOKIE_FAMILY_DOMAIN` *(optional — see slice 3c)*, `STRIPE_SECRET_KEY` *(optional)*, `STRIPE_WEBHOOK_SECRET` *(optional)*, `RESEND_API_KEY`, `EMAIL_VERIFIED_DOMAINS`, `EMAIL_ALLOWED_RECIPIENTS` *(all optional, `#1217`)*, `TELEGRAM_BOT_TOKEN` *(optional, `#1390`)*, `JOB_INVOCATION_TOKEN`, `NEON_USAGE_INGEST_TOKEN` *(optional, `staging` and `production` only, `#1975`)* |
 
 Beyond the original list: **`S3_REGION`** is required by ADR-003's storage contract, and
 **`BETTER_AUTH_URL`** is now only a **fallback** origin — since ADR-004 slice 3c, `getAuth()` derives
@@ -960,6 +960,16 @@ asked to list every project, each staging key was refused and named only its own
   script that holds it.
 - **Where they never go:** a Worker secret, a GitHub environment, `.env` or `.dev.vars`. No CI job
   uses them.
+- **`scripts/neon-usage-report.ts` (`#1975`) is the one reader of `neon-production.vars`,** and only
+  when run with `--include-production` from the owner's "MerQify Neon usage" scheduled task
+  (operator runbook, "Daily Neon usage report (#1975)"). It sends GETs only to Neon, and pushes only
+  figures to the platform. The same file holds `NEON_PROJECT_ID_<NAME>` beside each key, and
+  `NEON_USAGE_INGEST_TOKEN_PRODUCTION`. `neon-staging.vars` holds `NEON_USAGE_INGEST_TOKEN_STAGING`.
+- **`NEON_USAGE_INGEST_TOKEN`** is that push's credential on the platform Worker (`staging` and
+  `production` only; the AFC cell has none). It lets the caller add rows to `NeonUsageSnapshot` and
+  nothing else. Without it, `POST /api/platform/neon-usage` answers 503. It is a Worker secret only,
+  with no GitHub secret, and `configure-env` doesn't set it: put it with
+  `wrangler secret put NEON_USAGE_INGEST_TOKEN --env <env>` or in the dashboard.
 - **To rotate a key:** create a new key in the same project, replace the value in the file, then
   revoke the old one. Paste the key into the file yourself, in an editor. A file that an assistant
   session has open shows that session its new contents.

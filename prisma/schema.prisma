@@ -2574,6 +2574,28 @@ model AiUsageEvent {
   @@index([vendorId, createdAt])
 }
 
+// #1975 — one Neon project's CUMULATIVE billing-period figures at one moment, pushed once a day by
+// the owner's collector (scripts/neon-usage-report.ts) to POST /api/platform/neon-usage. Platform-wide
+// ops data, so no vendorId. Day figures are differences between snapshots (lib/neon-usage.ts).
+// CU limits are thousandths of a compute unit (0.25 CU = 250), kept as integers.
+model NeonUsageSnapshot {
+  id                    String   @id @default(uuid())
+  snapshotAt            DateTime
+  name                  String
+  projectId             String
+  periodStart           DateTime
+  computeCuSeconds      Int
+  activeSeconds         Int
+  endpointCount         Int
+  minCuMilli            Int
+  maxCuMilli            Int
+  suspendTimeoutSeconds Int
+  createdAt             DateTime @default(now())
+
+  @@unique([projectId, snapshotAt])
+  @@index([snapshotAt])
+}
+
 model ListNormalisationAttempt {
   id        String   @id @default(uuid())
   vendorId  String
