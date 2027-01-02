@@ -4,8 +4,8 @@ title: System Architecture — MerQify Platform
 audience: [dev]
 type: doc
 status: approved
-version: "1.50.0"
-updated: 2026-11-20
+version: "1.51.0"
+updated: 2027-01-01
 visibility: internal
 summary: The technical source of truth for infrastructure and Clean Architecture layering — Cloudflare Workers + Neon + S3-compatible storage, vendor-agnostic and multi-tenant (vendor-scoped) by design.
 tags: [architecture, cloudflare, neon, clean-architecture, multi-tenancy]
@@ -775,16 +775,42 @@ database rather than the app.
   explicitly** — `force-dynamic` governs Next's rendering, not what sits in front of the Worker, and
   the two are easy to confuse because the symptom (a stale page) looks identical. Storefront routes
   are deliberately left cacheable.
-- **Storefront HTML is NOT edge-cached today, measured 2026-09-23 (#876).** "Deliberately left
-  cacheable" above means only that `next.config.mjs` adds no `Cache-Control` to them. It does not
-  mean anything caches them. On production and staging, `/`, two category pages and
-  `/search?q=rice` all return `Cache-Control: private, no-cache, no-store, max-age=0,
-  must-revalidate` (Next's own header for per-request dynamic rendering), with no `cf-cache-status`
-  and no `Age`. So a server-rendered stock count or price is fresh at render time. `#400`'s
-  proposal to move stock badges to an async fetch rested on the opposite assumption and was dropped
-  on this measurement. Re-measure before designing anything around storefront edge caching.
+- **Cookie-less storefront pages are edge-cached for 10 minutes by the Worker itself** (`#1969`,
+  2027-01-01), so crawler traffic stops keeping Neon awake. `worker.ts` is the Worker's `main`, and
+  it hands every request to `lib/edge-page-cache.ts` in front of OpenNext's generated handler. This
+  is not `middleware.ts`, which cannot ship here. The rule:
+  - **Eligible** means a `GET` with no `Cookie` header at all and no `Authorization`, with none of
+    Next's router or action headers (`RSC`, `Next-Action`, `Next-Router-Prefetch`,
+    `Next-Router-State-Tree`) and no `_rsc` query, for a path on an **allowlist**: `/`, `/search`,
+    `/terms`, `/privacy`, `/whatsapp-offers`, `/sitemap.xml`, `/robots.txt`, and everything under
+    `/categories`, `/products`, `/bundles` and `/help`. A new route is therefore never cached by
+    default. An ineligible request's response is returned untouched.
+  - **Stored** means a 200 with no `Set-Cookie`, an HTML/XML/plain-text type, and no React error
+    digest (`data-dgst`) in the body. A failed streamed `<Suspense>` boundary still answers 200, so
+    the status alone would cache a Neon blip. The copy is stored through `ctx.waitUntil` while the
+    client gets a tee of the stream.
+  - **Keyed** by the request URL (so per host and per vendor) plus `__epc=<Worker version id>`, from
+    the `CF_VERSION_METADATA` binding, which every `[env.*]` declares. A deploy never serves the
+    previous build's HTML, and no purge is needed.
+  - **TTL** is `EDGE_PAGE_CACHE_TTL_SECONDS` = 600, the owner's choice. **This cache is bounded by
+    its TTL and is NOT invalidated on write**, an exception to the last bullet of this list. A staff
+    edit reaches a cookie-less visitor within 10 minutes, while anyone with a cookie (staff,
+    signed-in shoppers, anyone who has used the cart) always gets a live render. Cart and checkout
+    always read live.
+  - **Fails open.** Any `caches.default` error is logged with `[edge-page-cache]` and the page is
+    rendered live. A missing version binding makes every request ineligible.
+  - **Observable.** An eligible request's response carries `x-edge-page-cache: HIT|MISS`, and a served
+    hit still tells browsers `private, no-cache, no-store`.
+  - **Limits.** The Cache API is per data centre with no tiered cache, so the first request in each
+    location renders live. Purge-by-URL cannot clear these custom-keyed entries, but
+    purge-everything and purge-by-host can.
+
+  *History:* measured 2026-09-23 (`#876`), storefront HTML was not edge-cached at all. `/`, two
+  category pages and `/search?q=rice` returned Next's `private, no-cache, no-store, max-age=0,
+  must-revalidate` with no `cf-cache-status` and no `Age`. `#400`'s proposal to move stock badges to
+  an async fetch rested on the opposite assumption and was dropped on that measurement.
   `docs/developer-portal/runtime-pitfalls.md`'s edge-caching section explains why a header alone
-  never proves a cache forms.
+  never proves a cache forms, which is why `#1969` checks for real HITs on staging.
 - Optional **edge KV** for hot reads (categories, homepage rails) behind a `CacheService` port; if
   absent it falls through to the DB. KV ↔ Redis is a one-file swap.
 - **Cloudflare KV is in use for one thing: the job activity markers** (`#1324`). The `JOB_SIGNALS`

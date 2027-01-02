@@ -4,8 +4,8 @@ title: "Runtime Pitfalls — code that passes every check and still fails on Wor
 audience: [dev]
 type: doc
 status: approved
-version: "1.6.0"
-updated: 2026-11-18
+version: "1.7.0"
+updated: 2027-01-01
 visibility: internal
 summary: The failure catalogue for this stack — Prisma and Neon on V8 isolates, storage credentials, edge caching, dependency traps, Workers AI and Better Auth. Everything here passes lint, typecheck, test and build, and fails at runtime anyway.
 tags: [runtime, workers, prisma, troubleshooting]
@@ -321,8 +321,10 @@ pitfalls rather than in `specs/architecture.md` §3.1.
 
 - **A `Cache-Control: public, max-age=N` header on a Worker route's response does NOT make
   Cloudflare cache it at the edge — that needs an explicit zone-level Cache Rule or the Worker
-  calling the Cache API (`caches.default.put()`/`.match()`) itself, neither of which exists anywhere
-  in this repo.** Confirmed live in P2.6 slice 5 (#568, #599, 2026-09-05): `/api/search/suggest`
+  calling the Cache API (`caches.default.put()`/`.match()`) itself.** The repo has no Cache Rule.
+  Its one Cache API use is `lib/edge-page-cache.ts` (`#1969`), which covers cookie-less storefront
+  page GETs only and never `/api/*`. So `/api/search/suggest`'s header below still caches nothing.
+  Confirmed live in P2.6 slice 5 (#568, #599, 2026-09-05): `/api/search/suggest`
   emits exactly that header, but six requests against two vendor hosts on staging — including four
   rapid repeats against one host — never once returned a `cf-cache-status` or `Age` header. Every
   request reached the Worker fresh. This is the CDN-caches-static-assets rule from the Storage
@@ -335,6 +337,14 @@ pitfalls rather than in `specs/architecture.md` §3.1.
   argument around "Cloudflare will cache this by default," check a real deployed response's headers
   for `cf-cache-status`/`Age` across repeated requests** — a `Cache-Control` header alone proves the
   route is willing to be cached, never that anything upstream of the Worker actually will.
+- **The Cache API refuses some responses without saying so, and `lib/edge-page-cache.ts` is built
+  around that** (`#1969`, Cloudflare docs read 2027-01-01). Three rules apply. First, `cache.put()`
+  rejects a response whose `Cache-Control` forbids caching, with a 413, and its promise resolves the
+  same way whether or not anything was stored. That is why the stored copy's `Cache-Control` is
+  rewritten to `public, s-maxage=600` rather than keeping Next's `private, no-store`. Second, a
+  response with `Set-Cookie` is never cached. Third, the cache is per data centre, is not tiered,
+  and a custom-keyed entry cannot be purged by URL. Prove a cache with repeated requests showing
+  `x-edge-page-cache: HIT` on a deployed host, not by reading the code.
 
 
 ## Framework and dependency traps

@@ -4,8 +4,8 @@ title: "Staff Daily Operations Playbook"
 audience: [staff]
 type: runbook
 status: approved
-version: "2.38.1"
-updated: "2026-12-22"
+version: "2.39.0"
+updated: "2027-01-01"
 visibility: internal
 summary: "How to use every page in the Staff Panel: picking and dispatching orders, managing catalogue products, categories, brands, filters, bundles, promotions, inventory, search dictionary, customer feedback, enquiries & inbox, and runbooks. One section per menu item."
 tags: ["staff", "guide", "ui", "fulfillment", "inventory", "catalogue", "synonyms", "feedback", "enquiries", "inbox"]
@@ -780,6 +780,13 @@ and you can search again, pick one, and use it as the main image or an extra one
 add the net content if the item is sold by weight or volume, choose the department it belongs in,
 upload a photo, then set its opening stock. After that, staff keep the stock figure current from the
 Inventory page and you only return here when something about the product itself changes.
+
+**When shoppers see a change:** You see a change straight away, and so does any signed-in shopper.
+Someone who is **not signed in** and has not used the cart may see the previous price, stock or
+photo for **up to 10 minutes**, because those pages are kept briefly at Cloudflare so search engines
+don't keep the database awake. Adding to the cart and checking out always use the live price and
+stock. To check a change as a new visitor would see it, wait 10 minutes before opening it in a
+private window.
 
 **Important fields and filters:** Price is entered in pounds and pence. The unit label is what the
 shopper sees next to the price, so make it match how you actually sell the item. **Net content
