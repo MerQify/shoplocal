@@ -1,6 +1,8 @@
 #:schema node_modules/wrangler/config-schema.json
 name = "aheed-store"
-main = ".open-next/worker.js"
+# #1969 — `worker.ts` wraps OpenNext's generated `.open-next/worker.js` with the anonymous edge
+# page cache (lib/edge-page-cache.ts). Every [env.*] inherits `main`; none may override it.
+main = "worker.ts"
 compatibility_date = "2025-03-25"
 compatibility_flags = ["nodejs_compat"]
 
@@ -51,6 +53,12 @@ binding = "ASSETS"
 binding = "JOB_SIGNALS"
 id = "local-job-signals"
 
+# #1969 — the Worker version id puts each deploy's pages under their own edge-cache keys, so a
+# deploy never serves HTML built for the previous build's chunks. A binding, so it is not
+# inherited: every [env.*] below repeats it (tests/edge-page-cache-config.test.ts).
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 # ---- Staging -------------------------------------------------------------
 [env.staging]
 name = "aheed-store-staging"
@@ -77,6 +85,9 @@ bucket_name = "shoplocal-images-staging"
 [[env.staging.kv_namespaces]]
 binding = "JOB_SIGNALS"
 id = "20aab8dee7f342809679d36f1d96fc6c"
+
+[env.staging.version_metadata]
+binding = "CF_VERSION_METADATA"
 
 # #767/#771 — NOT a secret, just non-sensitive config, so it belongs in committed config rather
 # than a dashboard-only binding. A dashboard-added plain-text var (no `[vars]` entry, no
@@ -141,6 +152,9 @@ bucket_name = "shoplocal-images-production"
 binding = "JOB_SIGNALS"
 id = "ba3dd6efb50445bc9cf856664fe6c1c5"
 
+[env.production.version_metadata]
+binding = "CF_VERSION_METADATA"
+
 # See the identical [env.staging.vars] block above for why this is committed config rather than
 # a dashboard binding.
 #
@@ -196,6 +210,9 @@ custom_domain = true
 binding = "JOB_SIGNALS"
 id = "9b5c84f21e294e1ca00b78bb1af62328"
 
+[env.afc-staging.version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [env.afc-staging.vars]
 UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"
 PLATFORM_NAME = "Aheed Food Centre"
@@ -242,6 +259,9 @@ custom_domain = true
 [[env.afc-production.kv_namespaces]]
 binding = "JOB_SIGNALS"
 id = "21b5000fa6c34de09e644599d3d103f7"
+
+[env.afc-production.version_metadata]
+binding = "CF_VERSION_METADATA"
 
 [env.afc-production.vars]
 UK_LOCATION_REF_POSTCODE_AREAS = "MK,RG"

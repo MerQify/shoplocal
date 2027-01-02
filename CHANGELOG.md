@@ -6,6 +6,39 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: release notes for the 2 Jan 2027 promotion** (#1976). `releases/2027-01-02-7d72e00.md`
+  covers #1958 (checkout commit-time retry) and #1969 (edge cache for cookie-less pages), with
+  staging checks RC-1 to RC-3, post-release checks and rollback. Release issue #1976.
+
+- **Docs: #1969 shipped to staging** (#1969). The operator runbook gains "Anonymous edge page cache
+  (#1969)": how to read `x-edge-page-cache`, purge, switch the cache off, and the post-ship sanity
+  check. `runtime-pitfalls.md` records that the Cache API works on zone routes and under preview.
+  The slice records its validation and Ship runs, and the roadmap records the staging merge.
+
+- **Cookie-less storefront pages are served from Cloudflare's edge for 10 minutes** (#1969).
+  Crawlers send no cookies, and they were keeping Neon awake around the clock with no trading
+  ($35.18 in December), because every storefront page queried the database. `worker.ts` now puts
+  `lib/edge-page-cache.ts` in front of OpenNext. A `GET` with no cookie for an allowlisted public
+  page (home, categories, products, bundles, search, help, terms, privacy, WhatsApp offers,
+  sitemap, robots) is answered from the Workers Cache API without running Next or Prisma. The key
+  is the URL plus the Worker version, so a deploy never serves old pages. Only clean 200s are
+  stored, a cache error falls back to the live page, and anyone with a cookie always gets a live
+  page. `robots.txt` also disallows `/search`.
+
+- **Docs: #1958 shipped to staging** (#1958). The checkout-retry sanity check in the operator runbook
+  covers conflicts at COMMIT and searches `ErrorEvent` for `TransactionWriteConflict` too; the slice
+  records its Ship run, and the roadmap records the staging merge.
+
+- **Checkout retries a serialization conflict raised at COMMIT** (#1958). When two checkouts
+  collide at commit, the adapter reports the conflict as a raw `DriverAdapterError` with `40001` in
+  `cause.originalCode`, not `.code`, so #1949's retry missed it and the shopper got an error page.
+  `errorCodes()` now reads both places, for checkout and the sign-in rate limit. Proven on the real
+  WebSocket adapter with a forced write-skew conflict.
+
+- **Docs: close out the 29 Dec 2026 release** (#1959). The release file names promotion PR #1961
+  and its issue, the roadmap records the production promotion (`12804ac`) for every slice it carried,
+  and the handoff says Phase 0 is in production with only the production alert proof (#1931) left.
+
 - **Docs: fix the 29 Dec release notes for Gate 5 and the docs site** (#1959). They now list the
   docs commit `07f79b7`, and two requirement lines cut off inside a code span are completed. An
   unclosed `{` from one of them broke the internal docs site's build.

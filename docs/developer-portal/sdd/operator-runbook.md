@@ -4,8 +4,8 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.4.0"
-updated: 2026-12-28
+version: "1.5.0"
+updated: 2027-01-02
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
@@ -1342,25 +1342,53 @@ rewritten (`CLAUDE.md`, "Windows shell").
    - **If it comes back,** check the run's Workers Logs for `[serializable-retry]` lines, which
      show how many retries happened. Then count `ErrorEvent`s whose message contains "write
      conflict". A message saying "Lots of people are checking out" means all 3 attempts lost.
+   - **It came back once, after `#1949`** (29 Dec 2026, Aheed, `#1958`): the first attempt timed
+     out waiting for Stripe. The Workers Logs had **no** `[serializable-retry]` line, but an
+     `Unhandled request error` for `POST /checkout`: a `DriverAdapterError` with
+     `cause.originalCode` `40001`, thrown at `COMMIT`. The retry only checked `.code`, so a
+     conflict raised at commit escaped it. **Since `#1958`** (staging `b67a185`, 30 Dec 2026),
+     the check reads `cause.originalCode` too (`runtime-pitfalls.md`). If a flaky journey 2 has
+     an `Unhandled request error` in its window, read that event's `error` field: it names the
+     code.
 
-**Checking the #1949 retry still works** (post-ship sanity check, `#1949`):
+**Checking the checkout retry still works** (post-ship sanity check, `#1949` and `#1958`):
 1. **Quick:** the latest `deploy-staging` run's `e2e / suite` log ends `N passed` with no
    `flaky` or `Retry #` line:
    `gh run view --job <e2e job id> --log | grep -E "passed|flaky|Retry #"`.
    *Expected:* `19 passed`, and no `flaky`.
-2. **Quick:** a read-only count of `ErrorEvent` rows with `message ILIKE '%write conflict%'`
-   since that run started, on the shared-cell staging database (`ep-damp-snow`).
+2. **Quick:** a read-only count of `ErrorEvent` rows whose `message` contains `write conflict`
+   **or** `TransactionWriteConflict` (case-insensitive) since that run started, on the shared-cell
+   staging database (`ep-damp-snow`). A conflict at `COMMIT` is recorded with the message
+   `TransactionWriteConflict` only, so a `'%write conflict%'` filter alone never counts it
+   (`#1958`).
    *Expected:* `0`.
-3. **Live, optional:** `npx tsx scripts/verify-serializable-retry.ts --env-file <file>` against a
-   non-deployed database, such as a throwaway branch of the ShopLocal staging Neon project that
-   you delete afterwards.
-   *Expected:* the real code `P2034`, a `[serializable-retry] … attempt 1 of 3 conflicted` line,
-   then `withSerializableRetry retried a live conflict and committed: attempts = 2`, and
-   `ALL CHECKS PASSED`.
+3. **Quick (`#1958`):** query the persisted Workers Logs of `aheed-store-staging` and
+   `afc-store-staging` over the `e2e / suite` job's window, filtering `$metadata.message` for
+   `Unhandled request error`, then for `serializable-retry`. `scripts/query-worker-logs.ts
+   --contains` can't do this, because it matches the request URL (`#1941`); filter on
+   `$metadata.message` through the Workers observability query API.
+   *Expected:* no `Unhandled request error` whose `error.cause.originalCode` is `40001`. A
+   `[serializable-retry] placeOrder: attempt 1 of 3 conflicted` line is fine: it means a
+   collision happened and was retried.
+4. **Live, optional:** run `scripts/verify-serializable-retry.ts` against a non-deployed
+   database, such as a throwaway branch of the ShopLocal staging Neon project
+   (`bitter-rice-10528239`; its project-scoped key returns 404 on `/projects`, so address the
+   project id directly) that you delete afterwards. Run it **from the main checkout** (its
+   deployed-host refusal reads `secrets/*.vars` there), with a current Prisma client:
+   `npx tsx <worktree>/scripts/verify-serializable-retry.ts --env-file <file>`.
+   *Expected:* the statement-time code `P2034`; then
+   `Commit-time case … name=DriverAdapterError code=undefined cause.originalCode=40001 thrown by the commit`;
+   each case's `withSerializableRetry … committed: attempts = 2`; and `ALL CHECKS PASSED`, exit 0.
+   `note: $disconnect() did not finish within 5 s` is expected (`#1964`).
 
-Last run: 29 Dec 2026 after PR #1954 (`b13b6ad`, deploy run 52587888046). Steps 1 and 2 passed:
-19 passed, 0 flaky, and 0 write-conflict events, against 4 earlier that day. Step 3 passed twice
-at Build and Validate, on throwaway branches.
+Last run: 30 Dec 2026 after PR #1966 (`b67a185`, deploy run 52783186248). Steps 1 and 3 passed:
+19 passed, 0 flaky; no `Unhandled request error` on either staging Worker from 15:50 to 15:54Z;
+and one real retry, `[serializable-retry] placeOrder: attempt 1 of 3 conflicted; retrying in
+103ms` on `aheed-store-staging` at 15:52:24Z. The two shops' checkouts collided, and the retry
+caught it. Step 2 passed: 0 events since 15:50Z. All-time there are exactly two
+`TransactionWriteConflict` events, both on `/checkout` before the fix (29 Dec 22:05:01Z, the
+`#1958` run, and 30 Dec 11:17:20Z). Step 4 passed at Build and at Validate, on throwaway
+branches.
 
 **Counting green deploys in a row** (the Phase 0 gate, `#1931`):
 
@@ -1607,6 +1635,59 @@ creates and deletes a staging branch. Step 5 changes what staging serves, for ab
 
 **Last run: 29 Dec 2026.** Steps 1–4 passed after PR #1951 merged. Step 5 is the rehearsal
 recorded in the tables above.
+
+## Anonymous edge page cache (#1969)
+
+Every app Worker's `main` is `worker.ts`, which passes each request through
+`lib/edge-page-cache.ts` before OpenNext. A cookie-less `GET` of a public storefront page is
+answered from Cloudflare's Cache API for 10 minutes, so it runs no Next, no Prisma and no Neon. The
+rule and its reasons are in `specs/architecture.md` §3.4 ("Caching"), and the traps are in
+`runtime-pitfalls.md` ("Cloudflare edge caching of Worker routes"). What an operator needs:
+
+- **Reading it.** An eligible request's response has `x-edge-page-cache: HIT` or `MISS`. An
+  ineligible one has no such header: any cookie, `/staff`, `/account`, `/cart`, `/checkout`, `/api`,
+  or `HEAD`. A `HIT` still sends browsers `private, no-cache, no-store`, so `cf-cache-status` never
+  shows it, and the dashboard's cache analytics don't count it.
+- **"A shopper still sees the old price."** If they aren't signed in, that's expected for up to 10
+  minutes after a staff edit. Signed-in staff always see the live page. To clear it sooner,
+  **Purge Everything** (or purge by hostname) on the zone. Purge-by-URL can't reach these entries,
+  because their key carries an extra `__epc` parameter. Purge on edit is `#1970`.
+- **After a deploy** nothing needs purging. The key includes the Worker version id, so the new
+  version starts cold and never serves the old build's HTML.
+- **Switching it off** in an emergency: revert `wrangler.toml`'s `main` to
+  `.open-next/worker.js` and deploy. Or roll the Worker back (above) to a version from before
+  `bb76d4d`.
+- **Each data centre has its own copy** (no tiered cache), so the first visitor in each location
+  gets a `MISS`.
+
+### Checking it still works (post-ship sanity check, `#1969`)
+
+Use `curl -sS -i <url> | grep -iE '^(HTTP|x-edge-page-cache)'`. Send a `GET`, never `curl -I`.
+In Git Bash, don't add `-o /dev/null` or `-o NUL` (`CLAUDE.md`, "Windows shell"). These steps only
+read.
+
+1. **Quick:** `https://staging.aheedfoodcentre.co.uk/categories`, twice.
+   *Expected:* `200` with `MISS` (or `HIT` if it's already warm), then `200` with `HIT`. This host
+   is a zone **route**, like the live `www.aheedfoodcentre.co.uk`. `MISS` twice means the cache
+   isn't working there.
+2. **Quick:** the same on `https://aheed-staging.merqify.com/categories` and
+   `https://srimart-staging.merqify.com/categories`.
+   *Expected:* the second request shows `HIT`.
+3. **Quick:** step 1 again with `-H 'Cookie: probe=1'`, and then `/staff`.
+   *Expected:* no `x-edge-page-cache` header on either. `/staff` answers `307` to `/login`.
+4. **Quick:** a `HIT` response's body ends in `</html>` and contains no `data-dgst`. Check with
+   `curl -sS <url> | tail -c 20` and `curl -sS <url> | grep -c data-dgst`.
+   *Expected:* `</html>`, and `0`.
+5. **Live** (needs a staff sign-in): change one product's price, then open that product in a
+   private window.
+   *Expected:* staff see the new price at once. The private window shows it within 10 minutes.
+   Put the price back afterwards.
+
+On production, use `www.aheedfoodcentre.co.uk`, `aheed.merqify.com` and `srimart.merqify.com`.
+
+**Last run: 2 Jan 2027** on staging, after PR #1972 (`bb76d4d`, deploy run 53269659922). Steps
+1–4 passed: `MISS` then `HIT` on all three hosts, and on an AFC product page. The cached bodies
+were complete, and on AFC they were the same size as the live render. Step 5 has not been run.
 
 ## Keeping this runbook current
 

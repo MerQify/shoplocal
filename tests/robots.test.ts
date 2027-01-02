@@ -97,4 +97,10 @@ describe("app/robots.ts (#955)", () => {
       expect(disallowed as string[]).toContain(path);
     }
   });
+
+  it("keeps crawlers off /search's endless filter combinations (#1969 R11)", async () => {
+    const result = await run();
+
+    expect(result.rules.disallow as string[]).toContain("/search");
+  });
 });

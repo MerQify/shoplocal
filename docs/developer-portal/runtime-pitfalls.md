@@ -4,8 +4,8 @@ title: "Runtime Pitfalls — code that passes every check and still fails on Wor
 audience: [dev]
 type: doc
 status: approved
-version: "1.6.0"
-updated: 2026-11-18
+version: "1.8.0"
+updated: 2027-01-02
 visibility: internal
 summary: The failure catalogue for this stack — Prisma and Neon on V8 isolates, storage credentials, edge caching, dependency traps, Workers AI and Better Auth. Everything here passes lint, typecheck, test and build, and fails at runtime anyway.
 tags: [runtime, workers, prisma, troubleshooting]
@@ -63,6 +63,18 @@ are in `local-dev-playbook.md`. Design intent — what was decided and why — s
   Prisma's own docs or `PrismaClientKnownRequestError`'s shape under the WebSocket adapter would
   suggest** — reproduce it live (a real duplicate/invalid submission through `npm run preview`), not
   by constructing the error object from a guess.
+  **A serialization conflict at `COMMIT` has no `.code` at all (`#1958`, 2026-12-30).** Under
+  `Serializable`, Postgres can abort a transaction at `COMMIT` rather than at a statement, when the
+  conflict is a read/write dependency between two transactions (write skew). Prisma's commit path
+  then throws the adapter's raw `DriverAdapterError`:
+  `{ name: "DriverAdapterError", cause: { originalCode: "40001", kind: "TransactionWriteConflict" } }`.
+  A conflict at a statement in a model operation is mapped to `P2034` instead. `#1949`'s retry
+  checked only `.code`, and its real-adapter probe forced the conflict at a statement, so on staging
+  (29 Dec 2026) two concurrent checkouts left one shopper on an error page with no retry. Read codes
+  through `errorCodes()` (`lib/repositories/serializable-retry.ts`), which returns `.code` and
+  `cause.originalCode`. `scripts/verify-serializable-retry.ts` forces both failure points. The
+  `ErrorEvent` it leaves has the message `TransactionWriteConflict` only, so a search for
+  `'%write conflict%'` misses it. Search for both strings.
   **Constraint violations differ too (`#1211`, 2026-10-22):** a `CHECK` violation (`Product_restricted_inactive_check`) surfaces as `.code = "23514"` through `PrismaNeonHttp`, but through `PrismaNeon` (WebSocket) it carries **no `.code` at all**, only the message `new row for relation "Product" violates check constraint …`. A predicate on this error must not rely on `.code` alone; nothing ships one yet.
 - **Validate DB-touching code with `npm run preview` (OpenNext + local Workers/Miniflare), never
   `npm run dev`.** Plain `next dev` runs in real Node, which cannot load `@prisma/client/wasm`'s
@@ -309,8 +321,10 @@ pitfalls rather than in `specs/architecture.md` §3.1.
 
 - **A `Cache-Control: public, max-age=N` header on a Worker route's response does NOT make
   Cloudflare cache it at the edge — that needs an explicit zone-level Cache Rule or the Worker
-  calling the Cache API (`caches.default.put()`/`.match()`) itself, neither of which exists anywhere
-  in this repo.** Confirmed live in P2.6 slice 5 (#568, #599, 2026-09-05): `/api/search/suggest`
+  calling the Cache API (`caches.default.put()`/`.match()`) itself.** The repo has no Cache Rule.
+  Its one Cache API use is `lib/edge-page-cache.ts` (`#1969`), which covers cookie-less storefront
+  page GETs only and never `/api/*`. So `/api/search/suggest`'s header below still caches nothing.
+  Confirmed live in P2.6 slice 5 (#568, #599, 2026-09-05): `/api/search/suggest`
   emits exactly that header, but six requests against two vendor hosts on staging — including four
   rapid repeats against one host — never once returned a `cf-cache-status` or `Age` header. Every
   request reached the Worker fresh. This is the CDN-caches-static-assets rule from the Storage
@@ -323,6 +337,20 @@ pitfalls rather than in `specs/architecture.md` §3.1.
   argument around "Cloudflare will cache this by default," check a real deployed response's headers
   for `cf-cache-status`/`Age` across repeated requests** — a `Cache-Control` header alone proves the
   route is willing to be cached, never that anything upstream of the Worker actually will.
+- **The Cache API refuses some responses without saying so, and `lib/edge-page-cache.ts` is built
+  around that** (`#1969`, Cloudflare docs read 2027-01-01). Three rules apply. First, `cache.put()`
+  rejects a response whose `Cache-Control` forbids caching, with a 413, and its promise resolves the
+  same way whether or not anything was stored. That is why the stored copy's `Cache-Control` is
+  rewritten to `public, s-maxage=600` rather than keeping Next's `private, no-store`. Second, a
+  response with `Set-Cookie` is never cached. Third, the cache is per data centre, is not tiered,
+  and a custom-keyed entry cannot be purged by URL. Prove a cache with repeated requests showing
+  `x-edge-page-cache: HIT` on a deployed host, not by reading the code.
+  **It works on zone routes as well as Custom Domains.** Cloudflare's docs mention only Custom
+  Domains, but `staging.aheedfoodcentre.co.uk` (a route, like the live AFC host) gave `MISS` then
+  `HIT` on 2 Jan 2027 (`bb76d4d`). **It also works under `npm run preview`**, where the
+  `CF_VERSION_METADATA` binding is present (`local`), and `/robots.txt` needs no database. Don't
+  look for a hit in `cf-cache-status` or the dashboard's cache analytics: the Worker serves it and
+  sends `private, no-store`, so neither records it.
 
 
 ## Framework and dependency traps
