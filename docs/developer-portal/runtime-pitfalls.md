@@ -4,8 +4,8 @@ title: "Runtime Pitfalls — code that passes every check and still fails on Wor
 audience: [dev]
 type: doc
 status: approved
-version: "1.7.0"
-updated: 2027-01-01
+version: "1.8.0"
+updated: 2027-01-02
 visibility: internal
 summary: The failure catalogue for this stack — Prisma and Neon on V8 isolates, storage credentials, edge caching, dependency traps, Workers AI and Better Auth. Everything here passes lint, typecheck, test and build, and fails at runtime anyway.
 tags: [runtime, workers, prisma, troubleshooting]
@@ -345,6 +345,12 @@ pitfalls rather than in `specs/architecture.md` §3.1.
   response with `Set-Cookie` is never cached. Third, the cache is per data centre, is not tiered,
   and a custom-keyed entry cannot be purged by URL. Prove a cache with repeated requests showing
   `x-edge-page-cache: HIT` on a deployed host, not by reading the code.
+  **It works on zone routes as well as Custom Domains.** Cloudflare's docs mention only Custom
+  Domains, but `staging.aheedfoodcentre.co.uk` (a route, like the live AFC host) gave `MISS` then
+  `HIT` on 2 Jan 2027 (`bb76d4d`). **It also works under `npm run preview`**, where the
+  `CF_VERSION_METADATA` binding is present (`local`), and `/robots.txt` needs no database. Don't
+  look for a hit in `cf-cache-status` or the dashboard's cache analytics: the Worker serves it and
+  sends `private, no-store`, so neither records it.
 
 
 ## Framework and dependency traps

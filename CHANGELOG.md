@@ -6,6 +6,11 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Docs: #1969 shipped to staging** (#1969). The operator runbook gains "Anonymous edge page cache
+  (#1969)": how to read `x-edge-page-cache`, purge, switch the cache off, and the post-ship sanity
+  check. `runtime-pitfalls.md` records that the Cache API works on zone routes and under preview.
+  The slice records its validation and Ship runs, and the roadmap records the staging merge.
+
 - **Cookie-less storefront pages are served from Cloudflare's edge for 10 minutes** (#1969).
   Crawlers send no cookies, and they were keeping Neon awake around the clock with no trading
   ($35.18 in December), because every storefront page queried the database. `worker.ts` now puts

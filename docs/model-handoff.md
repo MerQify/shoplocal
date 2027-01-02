@@ -4,8 +4,8 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.186.0"
-updated: 2027-01-01
+version: "1.187.0"
+updated: 2027-01-02
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
 tags: [handoff, orientation, roadmap, backlog, operations]
@@ -57,6 +57,10 @@ reconciliation. If overall project state did not materially change, leave this f
   (CLAUDE.md, Database). Production still has that bug, though it is rare: it needs two checkouts
   at once on one cell. So `#1958` is worth promoting soon. No migration. Follow-ups: `#1964`,
   `#1926`-`#1929`, `#1956`, `#1899`, `#1900`, then `#1880`.
+
+  **Also ahead since 2 Jan 2027: `#1969`, the anonymous edge page cache** (PR #1972, `bb76d4d`;
+  In-Flight Work below). It targets December's $35.18 Neon bill, so it is also worth promoting
+  soon. No migration.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
@@ -1667,22 +1671,26 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **`#1969` anonymous edge page cache, BUILT 1 Jan 2027, not yet validated or pushed** (worktree
-  `E:\GitRepositories\shoplocal-wt-1969`, branch `feature/1969-anonymous-edge-cache`,
-  `specs/2027-01-01-anonymous-edge-cache/`).
+- **`#1969` anonymous edge page cache, ON STAGING since 2 Jan 2027, not in production** (PR
+  #1972, squash `bb76d4d`; `specs/2027-01-01-anonymous-edge-cache/`; board In Review). It reaches
+  production at the next `staging → main` promotion, and `#1969` closes then.
   - **Why it exists:** Neon billed **$35.18 for December 2026 with no trading**. About 17.7k
     crawler requests a week kept databases awake, because every storefront page queried Neon, even
     for a visitor with no cookies, and Neon only suspends after 5 idle minutes.
   - **Standing change:** the Worker's `main` is now **`worker.ts`**, not `.open-next/worker.js`.
     It wraps OpenNext with `lib/edge-page-cache.ts`, and the rule is in `specs/architecture.md`
     §3.4 "Caching".
-  - **The open risk:** the AFC cell is on zone routes, where Cloudflare doesn't document the Cache
-    API. R13 checks `staging.aheedfoodcentre.co.uk` for a real HIT.
+  - **Verified on staging:** `MISS` then `HIT` on all three staging hosts, including the AFC zone
+    route, so the live Aheed site gets the saving too. A cookie or `/staff` gets no cache. The
+    post-ship check is in the operator runbook, "Anonymous edge page cache (#1969)". The owner's
+    SC-2 price-change check (the 10-minute TTL) has not been run.
+  - **The saving is not measured yet.** After promotion, compare Neon compute-hours per project
+    against December's $35.18.
   - **Owner actions still open (on `#1969`):** the Neon usage-by-project breakdown for December
     (it decides whether this fix is enough), scale-to-zero on with a 0.25 CU minimum on every
     project, blocking AI *training* crawlers in Cloudflare AI Crawl Control while keeping the search
-    ones, and Cloudflare Access on staging. If Access goes on before R13, validation needs a service
-    token.
+    ones, and Cloudflare Access on staging. If Access goes on, every staging check (`#1969`'s and
+    the e2e suite's) will need a service token.
   - **Follow-ups:** `#1970` (purge on staff edit) and `#1971` (merge the facet count probes).
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; ALL FOUR
