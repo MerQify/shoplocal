@@ -78,3 +78,51 @@ production (gate 5, `specs/sdd-workflow.md` → Release).
    *Expected:* it may still show the old price, but it shows the new one within 10 minutes of the
    first private-window visit. **Fail** if it still shows the old price after 11 minutes. Put the
    price back afterwards.
+
+## Validation results: 2 Jan 2027
+
+Run in the session that built the slice (Opus 5.5, under the owner's below-60% rule), so it is
+**not independent**. Every row was re-run, not taken from the build notes.
+
+| Req | Result | Evidence |
+|-----|--------|----------|
+| R1 | Pass | `main = "worker.ts"` is the only `main` line. `worker.ts`'s `fetch` is one call into `handleWithEdgePageCache`, with no `if`, header read or cache method call. |
+| R2 | Pass | Five `version_metadata` tables, each with `binding = "CF_VERSION_METADATA"`. Mutation: deleting `[env.afc-staging.version_metadata]` (table count 5 → 4) made the config test fail, 1 of 6. The file was restored and the tree is clean. |
+| R3–R10 | Pass | Every case this table lists is in `tests/edge-page-cache.test.ts` and passes. R5 asserts `__epc=<version>` on 2 of the 5 keys; the other 3 share the same version. The client branch is a `tee()`, and the streaming test returns before the body finishes. |
+| R11 | Pass | `"/search"` is in `DISALLOWED_PATHS`, and the test passes. |
+| R12 | Pass | The §3.4 bullet names the file, the 600 s TTL, `__epc` and fail-open; #876 is kept as history. The pitfalls claim is gone. The staff guide has the 10-minute sentence. `kms:assemble:internal` and the `kms/site-internal` build exit 0. |
+| R13 | Pass (Ship) | **Preview pre-check:** a real `workerd` with the binding (`local`) gave `/robots.txt` `MISS` then `HIT`; a cookie got no header; `/staff` got no header; a database-down 500 was not stored. **Staging:** see the ship record below. |
+| R14 | Pass | No `middleware.ts` or `proxy.ts`. The one `runtime = "edge"` line in the diff is R14's own text in this spec. |
+| R15 | Pass | The `CHANGELOG.md` `[Unreleased]` entry cites `#1969`. |
+| R16 | Pass | Locally, lint, format, typecheck and build exit 0. Vitest `--maxWorkers=4` had 2 failures in untouched files (`halal-claims`, `image-library-client`), both slow timeouts, and both pass when re-run. CI's `quality` (full vitest on Linux) passed on PR #1972. |
+
+**Beyond the rows:**
+- **Cross-vendor poisoning:** tenant resolution reads `Host`, which is also the key's host, so a
+  page can't be cached under another vendor's key.
+- **Forged headers:** `x-forwarded-proto` reaches only a signed-in user's referral URL, never an
+  anonymous render.
+- **Per-request values:** there is no CSP nonce, so no per-request value is shared.
+- **`data-dgst` is still unproven:** a real streamed failure that answers 200 could not be
+  reproduced. A fully-down database gives a 500, which is not stored.
+
+## Ship record: 2 Jan 2027
+
+- **PR #1972** into `staging`, squash-merged as `bb76d4da` at 08:02:37Z. CI passed `quality`,
+  `kms` and `docs-gates`.
+- **`deploy-staging` run 53269659922** passed `quality`, `kms`, `deploy`, `deploy-afc` and
+  `e2e / suite` (**19 passed, 0 flaky**). `/api/health` on aheed-staging and
+  staging.aheedfoodcentre.co.uk reports `bb76d4d`, with `db.ok` `true` and the reference database
+  reachable, with its sources listed.
+- **R13: Pass.**
+  - `/categories`, cookie-less, gave `MISS` → `HIT` → `HIT` on `staging.aheedfoodcentre.co.uk` (the
+    zone route) and on `aheed-staging.merqify.com`, and `MISS` → `HIT` on
+    `srimart-staging.merqify.com`.
+  - `/products/punjabi-samosa` on AFC gave `MISS` → `HIT`.
+  - `-H 'Cookie: probe=1'` returned no header. `/staff` returned `307` to `/login` with no header.
+  - A `HIT` body ends in `</html>`, has no `data-dgst`, and shows the same `<title>` as the live
+    render. On AFC it was the same byte size (357,375).
+  - Several requests failed with `curl: (35) Recv failure: Connection was reset`. This was local
+    network noise, and each passed on retry.
+- **SC-1:** steps 1–4 are the checks above, and they pass. **SC-2 (owner, staff sign-in): not run.**
+- The board moved to **In Review**. The post-ship guide is on `#1969` and in the operator runbook,
+  "Anonymous edge page cache (#1969)".

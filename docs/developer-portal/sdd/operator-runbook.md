@@ -4,8 +4,8 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.4.0"
-updated: 2026-12-28
+version: "1.5.0"
+updated: 2027-01-02
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
 tags: [runbook, sdd, workflow, process, operations]
@@ -1635,6 +1635,59 @@ creates and deletes a staging branch. Step 5 changes what staging serves, for ab
 
 **Last run: 29 Dec 2026.** Steps 1–4 passed after PR #1951 merged. Step 5 is the rehearsal
 recorded in the tables above.
+
+## Anonymous edge page cache (#1969)
+
+Every app Worker's `main` is `worker.ts`, which passes each request through
+`lib/edge-page-cache.ts` before OpenNext. A cookie-less `GET` of a public storefront page is
+answered from Cloudflare's Cache API for 10 minutes, so it runs no Next, no Prisma and no Neon. The
+rule and its reasons are in `specs/architecture.md` §3.4 ("Caching"), and the traps are in
+`runtime-pitfalls.md` ("Cloudflare edge caching of Worker routes"). What an operator needs:
+
+- **Reading it.** An eligible request's response has `x-edge-page-cache: HIT` or `MISS`. An
+  ineligible one has no such header: any cookie, `/staff`, `/account`, `/cart`, `/checkout`, `/api`,
+  or `HEAD`. A `HIT` still sends browsers `private, no-cache, no-store`, so `cf-cache-status` never
+  shows it, and the dashboard's cache analytics don't count it.
+- **"A shopper still sees the old price."** If they aren't signed in, that's expected for up to 10
+  minutes after a staff edit. Signed-in staff always see the live page. To clear it sooner,
+  **Purge Everything** (or purge by hostname) on the zone. Purge-by-URL can't reach these entries,
+  because their key carries an extra `__epc` parameter. Purge on edit is `#1970`.
+- **After a deploy** nothing needs purging. The key includes the Worker version id, so the new
+  version starts cold and never serves the old build's HTML.
+- **Switching it off** in an emergency: revert `wrangler.toml`'s `main` to
+  `.open-next/worker.js` and deploy. Or roll the Worker back (above) to a version from before
+  `bb76d4d`.
+- **Each data centre has its own copy** (no tiered cache), so the first visitor in each location
+  gets a `MISS`.
+
+### Checking it still works (post-ship sanity check, `#1969`)
+
+Use `curl -sS -i <url> | grep -iE '^(HTTP|x-edge-page-cache)'`. Send a `GET`, never `curl -I`.
+In Git Bash, don't add `-o /dev/null` or `-o NUL` (`CLAUDE.md`, "Windows shell"). These steps only
+read.
+
+1. **Quick:** `https://staging.aheedfoodcentre.co.uk/categories`, twice.
+   *Expected:* `200` with `MISS` (or `HIT` if it's already warm), then `200` with `HIT`. This host
+   is a zone **route**, like the live `www.aheedfoodcentre.co.uk`. `MISS` twice means the cache
+   isn't working there.
+2. **Quick:** the same on `https://aheed-staging.merqify.com/categories` and
+   `https://srimart-staging.merqify.com/categories`.
+   *Expected:* the second request shows `HIT`.
+3. **Quick:** step 1 again with `-H 'Cookie: probe=1'`, and then `/staff`.
+   *Expected:* no `x-edge-page-cache` header on either. `/staff` answers `307` to `/login`.
+4. **Quick:** a `HIT` response's body ends in `</html>` and contains no `data-dgst`. Check with
+   `curl -sS <url> | tail -c 20` and `curl -sS <url> | grep -c data-dgst`.
+   *Expected:* `</html>`, and `0`.
+5. **Live** (needs a staff sign-in): change one product's price, then open that product in a
+   private window.
+   *Expected:* staff see the new price at once. The private window shows it within 10 minutes.
+   Put the price back afterwards.
+
+On production, use `www.aheedfoodcentre.co.uk`, `aheed.merqify.com` and `srimart.merqify.com`.
+
+**Last run: 2 Jan 2027** on staging, after PR #1972 (`bb76d4d`, deploy run 53269659922). Steps
+1–4 passed: `MISS` then `HIT` on all three hosts, and on an AFC product page. The cached bodies
+were complete, and on AFC they were the same size as the live render. Step 5 has not been run.
 
 ## Keeping this runbook current
 
