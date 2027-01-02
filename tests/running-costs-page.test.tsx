@@ -19,6 +19,8 @@ const redirect = vi.fn((to: string) => {
 
 vi.mock("@/lib/auth-rbac", () => ({ requireVendorRole }));
 vi.mock("@/lib/ai-usage-service", () => ({ getPlatformAiNeuronsToday }));
+// #1975: the Neon usage section reads the database; its own test is tests/neon-usage-section.test.tsx.
+vi.mock("@/lib/neon-usage-service", () => ({ getNeonUsageReport: vi.fn(async () => null) }));
 vi.mock("next/navigation", () => ({ redirect }));
 // #1309: the review panel's actions reach the database and the network; the page test needs neither.
 vi.mock("@/app/(admin)/staff/platform/costs/actions", () => ({
@@ -283,7 +285,7 @@ describe("heading, advisory banner and print (#1309 R25, #1313 R26)", () => {
 });
 
 describe("sections (R26)", () => {
-  it("renders the nine sections in order, each with date, stale count and CSV", async () => {
+  it("renders the ten sections in order, each registry section with date, stale count and CSV", async () => {
     vi.setSystemTime(BUILD_DAY);
     const container = await renderPage();
     const sections = [...container.querySelectorAll("[data-section]")].map((s) =>
@@ -291,6 +293,8 @@ describe("sections (R26)", () => {
     );
     expect(sections).toEqual([
       "costs",
+      // #1975: live data from the daily collector, not a registry, so no date/stale/CSV header.
+      "neon-usage",
       "production",
       "competitors",
       "models",

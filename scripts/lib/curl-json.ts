@@ -54,6 +54,11 @@ export type JsonRequest = {
   url: string;
   /** Sent as `Authorization: Bearer …` through stdin, never as an argument. */
   token?: string;
+  /**
+   * Sends `token` in this header instead of `Authorization: Bearer`, still through stdin (#1975: the
+   * platform's job-style routes read `x-job-token`).
+   */
+  tokenHeader?: string;
   body?: unknown;
   /** Default true. `false` makes exactly one attempt; `"before-send"` retries only `BEFORE_SEND_CODES`. */
   retry?: boolean | "before-send";
@@ -80,7 +85,10 @@ export function buildCurlCall(req: JsonRequest): { args: string[]; stdin: string
   let stdin = "";
   if (req.token !== undefined) {
     const escaped = req.token.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    stdin = `header = "Authorization: Bearer ${escaped}"\n`;
+    const header = req.tokenHeader
+      ? `${req.tokenHeader}: ${escaped}`
+      : `Authorization: Bearer ${escaped}`;
+    stdin = `header = "${header}"\n`;
     args.push("-K", "-");
   }
   args.push("-H", "Accept: application/json");

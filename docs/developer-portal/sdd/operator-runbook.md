@@ -4,7 +4,7 @@ title: SDD Operator Runbook
 audience: [dev]
 type: runbook
 status: approved
-version: "1.5.0"
+version: "1.6.0"
 updated: 2027-01-02
 visibility: internal
 summary: Human-executable manual for the SDD delivery loop — Orient, Propose, Spec, Build, Document, Validate, Fix, Ship, Release, Document — covering what each stage does behind the scenes, how to run it by hand, how to verify it worked, and how to diagnose and recover when it doesn't.
@@ -1688,6 +1688,85 @@ On production, use `www.aheedfoodcentre.co.uk`, `aheed.merqify.com` and `srimart
 **Last run: 2 Jan 2027** on staging, after PR #1972 (`bb76d4d`, deploy run 53269659922). Steps
 1–4 passed: `MISS` then `HIT` on all three hosts, and on an AFC product page. The cached bodies
 were complete, and on AFC they were the same size as the live render. Step 5 has not been run.
+**Production, 2 Jan 2027,** after promotion PR #1978 (`93210b1`, run 53278803801): steps 1–4
+passed on all three production hosts, and `robots.txt` lists `Disallow: /search` (release issue
+#1976).
+
+## Daily Neon usage report (#1975)
+
+Neon bills each project for compute while it is awake, and the owner wants to see, day by day,
+whether bot traffic still drives that. The production Neon keys are owner-only (`env-setup.md`,
+"Neon API keys"), so the report is collected on the owner's machine and only the figures are sent
+to the platform:
+
+1. **A Windows scheduled task** ("MerQify Neon usage") runs `scripts/neon-usage-task.ps1` once a day.
+   The wrapper updates an ops checkout to `origin/main` and runs `scripts/neon-usage-report.ts
+   --include-production --push production`.
+2. **The collector** reads each project with `GET /projects/<id>` and `/endpoints` only. It keeps a
+   CSV backup in `%LOCALAPPDATA%\MerQify\neon-usage\` and POSTs the figures (never a key) to
+   `https://aheed.merqify.com/api/platform/neon-usage`, with `NEON_USAGE_INGEST_TOKEN`.
+3. **Platform admin → Costs** (`/staff/platform/costs`) shows them under "Neon usage (daily)".
+
+### One-off setup (owner)
+
+Run these in your own PowerShell, not as `!` commands in a Claude session: they read and write the
+production key file.
+
+1. **An ops checkout on `origin/main`.** It needs no `npm ci`: the collector uses only Node's
+   built-ins, and `npx -y tsx@4` fetches tsx.
+   `git -C E:\GitRepositories\shoplocal worktree add --detach E:\GitRepositories\shoplocal-ops origin/main`
+2. **Project ids next to the keys.** In `secrets\neon-production.vars`, beside each
+   `NEON_API_KEY_<NAME>`, add `NEON_PROJECT_ID_<NAME>="<project id>"`. It's the id in the Neon
+   console's project URL. Ids are not secret. A key with no id is skipped, and the run says which
+   variable is missing. The two staging ids are built in.
+3. **The ingest token**, one random value used in two places:
+   - generate it: `[Convert]::ToBase64String((1..32 | % { Get-Random -Max 256 }))`;
+   - put it on the production Worker:
+     `npx wrangler secret put NEON_USAGE_INGEST_TOKEN --env production` (paste the value), or use
+     the dashboard → `aheed-store-production` → Settings → Variables and Secrets;
+   - add it to `secrets\neon-production.vars` as `NEON_USAGE_INGEST_TOKEN_PRODUCTION="<value>"`.
+
+   It can only add usage rows, so it gives no reach into Neon or the shops' data. It is a Worker
+   secret only, with no GitHub secret (`env-setup.md`).
+4. **A first run by hand:**
+   `powershell -NoProfile -ExecutionPolicy Bypass -File E:\GitRepositories\shoplocal-ops\scripts\neon-usage-task.ps1`,
+   then read `%LOCALAPPDATA%\MerQify\neon-usage\task.log`.
+   *Expected:* one line per project, then `pushed to aheed.merqify.com: written <n>, skipped 0`, and
+   `exit 0`.
+5. **The daily task:**
+   `schtasks /Create /TN "MerQify Neon usage" /SC DAILY /ST 08:30 /F /TR "powershell -NoProfile -ExecutionPolicy Bypass -File E:\GitRepositories\shoplocal-ops\scripts\neon-usage-task.ps1"`.
+   It runs while you're signed in to Windows. A missed day only leaves a gap: the next run's figures
+   still cover it.
+
+**To add a project** (the image hub, the UK location reference database, a dev project): create a
+key in that project's Settings → API keys, then add `NEON_API_KEY_<NAME>` and
+`NEON_PROJECT_ID_<NAME>` to `secrets\neon-production.vars`. It appears after the next run.
+
+### Reading the report
+
+Each project shows the **last day**, the **7-day average**, **month to date** and **projected month**.
+Each figure is in dollars, CU-hours and hours awake. The figures are compute only, at the Launch
+rate ($0.106 per CU-hour); storage and data transfer are not included. "Not enough data" means the
+project has only been recorded once so far. A warning appears if the newest snapshot is over 36
+hours old, which means the task has stopped: read `task.log`.
+
+| Flag | Means | Do |
+|---|---|---|
+| `AWAKE` | Awake more than 6 hours in the last day. | Find what wakes it: bots on a page the edge cache doesn't cover (`#1969`), a scheduled job, or a monitor calling a route that reads the database. Block AI training crawlers in Cloudflare if it's bots. |
+| `MAX_CU` | An endpoint can autoscale above 2 CU. | Set its max autoscaling to 1–2 CU in the Neon console, in that branch's compute settings. |
+| `RISING` | The last day cost over 50% (and over $0.05) more than the 7-day average. | Look at that day's traffic and deploys before it becomes the new normal. |
+
+### Checking it still works (post-ship sanity check, `#1975`)
+
+1. **Quick:** `npx tsx scripts/neon-usage-report.ts --help`.
+   *Expected:* exit 0, naming both push hosts.
+2. **Quick, staging:** `npx tsx scripts/neon-usage-report.ts --push staging --secrets-dir <main clone>\secrets --out <temp dir>`.
+   *Expected:* the two staging projects, then `pushed to aheed-staging.merqify.com: written 2,
+   skipped 0`.
+3. **Live:** Platform admin → Costs on that host shows "Neon usage (daily)" with those projects, and
+   the newest snapshot from a minute ago.
+
+**Last run:** not yet (this slice is in Build).
 
 ## Keeping this runbook current
 

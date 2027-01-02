@@ -6,6 +6,16 @@ every branch merges.
 
 ## [Unreleased]
 
+- **Platform admin → Costs shows each Neon project's daily compute** (#1975). The owner's machine
+  runs `scripts/neon-usage-report.ts` once a day from a Windows scheduled task
+  (`scripts/neon-usage-task.ps1`). It reads each Neon project with GETs only, using the owner-only
+  keys, and sends just the figures to the new `POST /api/platform/neon-usage`, which is guarded by
+  its own `NEON_USAGE_INGEST_TOKEN`, into the new `NeonUsageSnapshot` table (add-only migration).
+  The "Neon usage (daily)" section shows each project's last day, 7-day average, month to date and
+  projected month (dollars, CU-hours, hours awake), a 14-day trend, and AWAKE / MAX_CU / RISING
+  flags with what to do. It warns when the daily report stops. It shows compute only. The owner's
+  one-off setup is in the operator runbook.
+
 - **Docs: release notes for the 2 Jan 2027 promotion** (#1976). `releases/2027-01-02-7d72e00.md`
   covers #1958 (checkout commit-time retry) and #1969 (edge cache for cookie-less pages), with
   staging checks RC-1 to RC-3, post-release checks and rollback. Release issue #1976.

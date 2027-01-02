@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requireVendorRole } from "@/lib/auth-rbac";
 import { getPlatformAiNeuronsToday } from "@/lib/ai-usage-service";
+import { getNeonUsageReport } from "@/lib/neon-usage-service";
+import type { UsageReport } from "@/lib/neon-usage";
 import {
   estimatedPaidChargeCents,
   formatUsdCents,
@@ -19,6 +21,7 @@ import {
 import { assumptionValue } from "@/lib/pricing/assumptions";
 import { analyseV2, COMMITTED, newestDate, type StaleRegistry } from "@/lib/pricing/committed";
 import { PanelRefusal } from "@/components/staff/PanelRefusal";
+import { NeonUsageSection } from "@/components/staff/NeonUsageSection";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { PricingReviewPanel } from "@/components/staff/PricingReviewPanel";
 import { PricingWhatIf } from "@/components/staff/PricingWhatIf";
@@ -243,6 +246,14 @@ export default async function PlatformCostsPage() {
     usage = null;
   }
 
+  // #1975 — the same rule: a failed read is "unavailable", never an empty report.
+  let neonUsage: UsageReport | null = null;
+  try {
+    neonUsage = await getNeonUsageReport(now);
+  } catch {
+    neonUsage = null;
+  }
+
   return (
     <PageContainer width="wide">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -258,7 +269,7 @@ export default async function PlatformCostsPage() {
           <p className="mt-1 text-sm text-slate-500">
             What the platform costs, what competitors charge, what we could charge, and which
             business model fits. Figures come from registries maintained in the codebase and updated
-            by pull request; only Workers AI usage is read live.
+            by pull request; only Workers AI usage and the daily Neon usage snapshots are read live.
           </p>
         </div>
         <PrintButton label="Print / Save as PDF" />
@@ -432,6 +443,8 @@ export default async function PlatformCostsPage() {
           )}
         </div>
       </section>
+
+      <NeonUsageSection report={neonUsage} />
 
       <ProductionSection
         analysis={analysis}

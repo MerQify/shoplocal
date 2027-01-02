@@ -97,6 +97,8 @@ export const MODEL_PLAN: Record<string, { class: Classification; reason: string 
   ErrorEvent: { class: "skip", reason: "log" },
   SearchQueryLog: { class: "skip", reason: "log" },
   AiUsageEvent: { class: "skip", reason: "log" },
+  // #1975 — the owner's daily Neon figures for the environment's own projects; re-collected, not moved.
+  NeonUsageSnapshot: { class: "skip", reason: "log (per-environment Neon usage snapshots)" },
   AssistantConversation: { class: "skip", reason: "log" },
   ProductRestrictionAuditLog: { class: "skip", reason: "audit log of the old database" },
   VendorRoleAuditLog: { class: "skip", reason: "audit log of the old database" },

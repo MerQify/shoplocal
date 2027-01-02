@@ -4,7 +4,7 @@ title: "Model handoff: repository orientation snapshot"
 audience: [dev]
 type: doc
 status: approved
-version: "1.187.0"
+version: "1.188.0"
 updated: 2027-01-02
 visibility: internal
 summary: "Concise project-state handoff for fresh-session recovery, covering current position, owner priorities, blockers, reconciliation gaps, and the volatile facts Orient must verify live."
@@ -39,7 +39,19 @@ reconciliation. If overall project state did not materially change, leave this f
 
 ## Last Verified
 
-- **2026-12-30: production is on `12804ac`** (promotion PR #1961, release
+- **2027-01-02: production is on `93210b1`** (promotion PR #1978, release
+  `releases/2027-01-02-7d72e00.md`, issue `#1976`). It carries:
+  - **the edge cache for cookie-less storefront pages** (`#1969`): the Worker `main` is `worker.ts`,
+    and `MISS` then `HIT` was verified on all three production hosts;
+  - **the checkout commit-time retry** (`#1958`).
+
+  No migration. `#1976` stays open for the owner's check 5, the 7-day Neon check and RC-1 to RC-3.
+  **The owner capped every Neon project at 1–2 CU** the same day (it was 8). **The Neon saving is not
+  measured yet.** `#1975` (the daily usage report in Platform admin → Costs) is being built to
+  measure it, in `specs/2027-01-02-neon-usage-report/`. Follow-ups: `#1970`, `#1971`, `#1974`,
+  `#1964`.
+
+- **2026-12-30: production was on `12804ac`** (promotion PR #1961, release
   `releases/2026-12-29-65c750b.md`, issue `#1959`, closed after the post-release checks). It carries
   storefront themes (`#1925`) and the Themes form fix (`#1952`), the checkout conflict retry
   (`#1949`), and all four Phase 0 safety-net slices (`#1932`, `#246`, `#437`, `#440`/`#1945`,
@@ -49,18 +61,6 @@ reconciliation. If overall project state did not materially change, leave this f
   not reported yet: no alert email in the 30 minutes after the deploy, and Classic Grocery shown
   Active on production `/staff/themes`. Rewards stay off in production by the owner's choice
   (23 Dec).
-
-  **`staging` is ahead of production by `#1958`** (PR #1966, `b67a185`, 30 Dec;
-  `specs/2026-12-30-commit-conflict-retry/`), plus the release close-out docs (#1963). The
-  29 Dec "Stripe flake" was a real checkout bug: a serialization conflict raised at `COMMIT`
-  escaped `#1949`'s retry, because Prisma reports it with the code in `cause.originalCode`
-  (CLAUDE.md, Database). Production still has that bug, though it is rare: it needs two checkouts
-  at once on one cell. So `#1958` is worth promoting soon. No migration. Follow-ups: `#1964`,
-  `#1926`-`#1929`, `#1956`, `#1899`, `#1900`, then `#1880`.
-
-  **Also ahead since 2 Jan 2027: `#1969`, the anonymous edge page cache** (PR #1972, `bb76d4d`;
-  In-Flight Work below). It targets December's $35.18 Neon bill, so it is also worth promoting
-  soon. No migration.
 
 - **2026-12-12: AFC go-live day. Production is on `0448d36`** (promotion PR #1841, release
   `releases/2026-12-12-025f28d.md`, issue `#1839`). It carries `#1837`: the company name is always
@@ -1671,26 +1671,28 @@ mistake them for backlog.
 
 All facts in this section require live verification:
 
-- **`#1969` anonymous edge page cache, ON STAGING since 2 Jan 2027, not in production** (PR
-  #1972, squash `bb76d4d`; `specs/2027-01-01-anonymous-edge-cache/`; board In Review). It reaches
-  production at the next `staging → main` promotion, and `#1969` closes then.
-  - **Why it exists:** Neon billed **$35.18 for December 2026 with no trading**. About 17.7k
-    crawler requests a week kept databases awake, because every storefront page queried Neon, even
-    for a visitor with no cookies, and Neon only suspends after 5 idle minutes.
-  - **Standing change:** the Worker's `main` is now **`worker.ts`**, not `.open-next/worker.js`.
-    It wraps OpenNext with `lib/edge-page-cache.ts`, and the rule is in `specs/architecture.md`
-    §3.4 "Caching".
-  - **Verified on staging:** `MISS` then `HIT` on all three staging hosts, including the AFC zone
-    route, so the live Aheed site gets the saving too. A cookie or `/staff` gets no cache. The
-    post-ship check is in the operator runbook, "Anonymous edge page cache (#1969)". The owner's
-    SC-2 price-change check (the 10-minute TTL) has not been run.
-  - **The saving is not measured yet.** After promotion, compare Neon compute-hours per project
-    against December's $35.18.
-  - **Owner actions still open (on `#1969`):** the Neon usage-by-project breakdown for December
-    (it decides whether this fix is enough), scale-to-zero on with a 0.25 CU minimum on every
-    project, blocking AI *training* crawlers in Cloudflare AI Crawl Control while keeping the search
-    ones, and Cloudflare Access on staging. If Access goes on, every staging check (`#1969`'s and
-    the e2e suite's) will need a service token.
+- **`#1975` daily Neon usage report, IN BUILD (2 Jan 2027)** (branch
+  `feature/1975-neon-usage-report`, worktree `E:\GitRepositories\shoplocal-wt-1969`,
+  `specs/2027-01-02-neon-usage-report/`).
+  - **The design:** the owner's machine collects each Neon project's figures with the owner-only
+    keys (a Windows scheduled task) and pushes only the numbers to `POST /api/platform/neon-usage`.
+    That route is guarded by its own `NEON_USAGE_INGEST_TOKEN`. Platform admin → Costs shows them.
+    A Neon key never reaches a Worker or CI.
+  - **It carries a migration** (`NeonUsageSnapshot`, add-only), so promoting it means running
+    `migrate deploy` on both production cells.
+  - **Owner setup after it ships:** the operator runbook, "Daily Neon usage report (#1975)".
+- **`#1969` anonymous edge page cache: IN PRODUCTION since 2 Jan 2027** (PR #1978, `93210b1`).
+  - **Standing change:** the Worker's `main` is **`worker.ts`**, not `.open-next/worker.js`
+    (`specs/architecture.md` §3.4 "Caching").
+  - **Why it exists:** Neon billed $35.18 for December 2026 with no trading, because crawlers kept
+    the databases awake.
+  - **Owner actions still open (on `#1969`/`#1975`):**
+    - block AI *training* crawlers in Cloudflare AI Crawl Control, keeping the search ones;
+    - put staging behind Cloudflare Access (every staging check, `#1969`'s and the e2e suite's,
+      will then need a service token);
+    - read Neon's usage by project.
+
+    Max CU 1–2 is done.
   - **Follow-ups:** `#1970` (purge on staff edit) and `#1971` (merge the facet count probes).
 
 - **Phase 0 safety net of the MerQify Target Architecture v1.0 — APPROVED 26 Dec 2026; ALL FOUR
